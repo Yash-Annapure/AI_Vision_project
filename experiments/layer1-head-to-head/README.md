@@ -6,12 +6,14 @@ Status: **rule written, not run yet.** The result section is filled in only afte
 
 Which click-to-mask model should layer 1 use? We want the best outline quality for the least clicking, at a speed that feels instant on an ordinary CPU.
 
-## Prediction (written before the run)
+## Prediction (written before the run, 2026-11-11)
 
-_To be filled in by me before anything runs (replace this line; the notebook won't start quality or timing while it's here):_
-- Quality per model: 1-click IoU, and quality after 5 clicks (mIoU@5, the main measure):
-- CPU speed (time to open one image):
-- Does the smallest-mask trick help, hurt, or make no difference?
+What I had seen when writing this: one defect in the pipeline check (candle/000: first-click IoU 0.01–0.53, roughly 0.5–0.7 after 5 clicks) and my own tries in the Segment Anything (SAM 3) web demo.
+
+- **First click:** I think first click quality is going to be decent, roughly 0.3 to 0.8, because the model sam2.1.tiny we are using was able to identify the defect approximately.
+- **After 5 clicks (mIoU@5):** detection quality would not improve that much, but the detection of the whole object mask may have very slight improvement. The mIoU will be around 0.6 to 0.8, because when I tested SAM3 it was able to achieve that. Obviously I don't expect that from these models, but from at least SAM2.
+- **Speed on my laptop:** might be a few seconds, maybe up to 5–6 seconds, mainly because it will depend on the model size.
+- **Smallest-mask trick:** picking the smallest mask will definitely help us narrow down the defect area, BUT it might need adjustment; we'll have to see.
 
 ## Models
 
