@@ -1,0 +1,8 @@
+AI_Vision_project_requirements.pdf
+.vibe-wise
+report_notes.md
+data/
+weights/
+.venv/
+.cache/
+__pycache__/

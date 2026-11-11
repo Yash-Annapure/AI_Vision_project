@@ -1,0 +1,12 @@
+# Order: torch + torchvision first (CUDA wheel on the data lab, CPU wheel on the laptop), then this file,
+# then the model packages (README, "How to run").
+setuptools
+wheel
+numpy
+opencv-python-headless
+pillow
+scipy
+pandas
+psutil
+timm
+omegaconf
