@@ -525,13 +525,15 @@ def summarize(_args):
         lines.append("No model has timing results that pass the speed gate yet.")
     else:
         best = max(passing, key=miou5.get)
-        faster = [m for m in passing if speed[m][0] < speed[best][0] and miou5[m] >= miou5[best] - 0.02
-                  and not sig_worse.get((m, best), False)]
-        winner = min(faster, key=lambda m: speed[m][0]) if faster else best
         lines += [f"- Passed the speed gate (median click <= 1 s, median open <= 10 s): {', '.join(passing)}",
-                  f"- Highest mIoU@5: **{best}** ({miou5[best]:.3f})",
-                  f"- Faster, at most 0.02 lower and not significantly worse: {', '.join(faster) or 'none'}",
-                  f"- Rule outcome: **{winner}** (to be confirmed by me after reading the results)"]
+                  f"- Highest mIoU@5: **{best}** ({miou5[best]:.3f})"]
+        for margin, label in ((0.02, "official"), (0.05, "speed-friendly check")):
+            faster = [m for m in passing if speed[m][0] < speed[best][0] and miou5[m] >= miou5[best] - margin
+                      and not sig_worse.get((m, best), False)]
+            winner = min(faster, key=lambda m: speed[m][0]) if faster else best
+            lines += [f"- Margin {margin} ({label}): faster, at most {margin} lower and not significantly worse: "
+                      f"{', '.join(faster) or 'none'} -> **{winner}**"]
+        lines.append("- Official outcome = the 0.02 line (to be confirmed by me after reading the results)")
     (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote results.md")
 

@@ -67,7 +67,7 @@ The same defects are used for every model, so models are compared **in pairs, de
 
 ## Decision rule (fixed 2026-11-11, before the run)
 
-I favour speed. The 0.02 margin in step 3 stands unless I change it **before** the results are opened (step 8); after that it stays as written.
+I favour speed. The 0.02 margin in step 3 stands unless I change it **before** the results are opened (step 8); after that it stays as written. Because I favour speed, the summary also shows the outcome with a **0.05** margin, as a second view (also fixed before the run). The 0.02 outcome is the official one; if the two disagree, I say which I follow and why.
 
 Response-time limits from usability research: 0.1 s feels instant, 1 s keeps the user's flow, 10 s loses their attention (Nielsen 1993, based on Miller 1968 and Card et al. 1991).
 
