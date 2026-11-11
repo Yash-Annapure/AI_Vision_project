@@ -28,7 +28,7 @@ If a model can't be installed on a machine, it is dropped for that machine and t
 
 ## Data
 
-- VisA, defect ("anomaly") images only, using VisA's own index `split_csv/1cls.csv`.
+- VisA, defect ("anomaly") images only: every image in each product's `Data/Images/Anomaly` folder (the same 100 per product that VisA's own index `split_csv/1cls.csv` lists).
 - **Held out, never used here:** Fryum and Pipe fryum. They stay untouched until the final unseen-product test.
 - Used: the other 10 products (PCB1–4, Macaroni1–2, Capsules, Candles, Cashew, Chewing gum), all of their defect images (~1,000).
 - One test case = one connected defect region of one defect type (VisA masks store a defect-type id per pixel). Regions smaller than 16 pixels are skipped as noise, and the number skipped is reported.
@@ -39,11 +39,12 @@ Based on the standard interactive-segmentation protocol (NoC with a 20-click cap
 
 1. **First click:** a positive click at the deepest point inside the defect (the point farthest from its edge). This is not the geometric centre, which can fall outside C-shaped regions.
 2. **First-click mask choice:** each model returns 3 candidate masks. We record three rules: *most confident* (SAM's default), *smallest*, and *best-of-3* (an upper bound that cheats by looking at the answer).
-3. **Later clicks:** each goes at the deepest point of the biggest mistake. It's positive if part of the defect is missing, negative if extra area is included. Only one mask is used from then on, and the previous mask is fed back in (SAM's own method). Up to 20 clicks; this is run for both the *most confident* and *smallest* first-click rules.
+3. **Later clicks:** each goes at the deepest point of the biggest mistake. It's positive if part of the defect is missing, negative if extra area is included. Only one mask is used from then on, and the previous mask is fed back in (SAM's own method). Up to 20 clicks; this is run for both the *most confident* and *smallest* first-click rules. A sequence stops early once it reaches 90% and at least 5 clicks are done (enough for NoC@85/90 and mIoU@1/3/5), or when the mask is already perfect.
 4. **Click-position robustness:** 5 extra first clicks per defect at random points inside it (fixed seed), scoring the 1-click IoU. Real users don't hit the exact centre.
 5. **Per-defect extras:** defect size (as a share of the image) and a contrast score (colour difference in CIELAB between the defect and a thin ring of pixels around it).
 6. **Where it runs:** quality on the data lab GPU, in float32 so results match the CPU. Timing on my laptop's CPU (AMD Ryzen 7 5800H, 8 cores, 8 threads), on the same 30 images for every model: images 000–002 of each of the 10 products. Before trusting the GPU numbers, the 1-click IoU on those 30 images is compared between the laptop CPU and the data-lab GPU, and they must match.
-7. **Timing method:** model loading (cold start) is timed separately; 3 warm-up images are discarded; then the time to open each image (encoder) and the time per click (decoder, 5 clicks per image) are recorded; we report the median and the 90th percentile, plus peak memory.
+7. **Timing method:** each model runs in a fresh process. Weights are downloaded before the clock starts; model loading (cold start) is timed separately; 3 warm-up runs on the first image are not recorded; then the time to open each image (encoder) and the time per click (decoder, 5 clicks per image) are recorded; we report the median and the 90th percentile, plus peak memory.
+8. **Safety checks:** `selftest` checks the click logic on made-up shapes; `smoke` makes every model click one real defect before the long run; loading stops with an error if a photo carries an EXIF rotation tag (it would no longer line up with its mask).
 
 ## Measures (what each number means)
 
@@ -60,7 +61,7 @@ Based on the standard interactive-segmentation protocol (NoC with a 20-click cap
 
 ## Statistics
 
-The same defects are used for every model, so models are compared **in pairs, defect by defect**: the difference in NoC@90 and 1-click IoU with a 95% bootstrap confidence interval (resampling whole images, 5,000 resamples), a Wilcoxon signed-rank test with Holm correction across the model pairs, and win/loss/tie counts. Breakdowns by product, defect type and defect size (< 0.1%, 0.1–1%, > 1% of the image), plus IoU against the contrast score.
+The same defects are used for every model, so models are compared **in pairs, defect by defect** on NoC@90 (the decision metric): the difference with a 95% bootstrap confidence interval (resampling whole images, 5,000 resamples), a Wilcoxon signed-rank test with Holm correction across the model pairs, and win/loss/tie counts. Breakdowns by product, defect type and defect size (< 0.1%, 0.1–1%, > 1% of the image), plus IoU against the contrast score.
 
 ## Decision rule (draft, to confirm before the run)
 
@@ -81,7 +82,7 @@ Response-time limits from usability research: 0.1 s feels instant, 1 s keeps the
 
 ## How to run
 
-Order: `selftest` → `fetch` → `quality` (data lab) → `timing` (laptop) → `summarize`. Run from the repo root. `fetch` streams the 1.9 GB VisA archive and keeps only the defect images and masks of the 10 products we use, so no big file lands on disk. Weights go to `weights/`, data to `data/`; both are git-ignored.
+Order: `selftest` → `fetch` → `smoke` → `quality` (data lab) → `timing` (laptop) → `summarize`. Run from the repo root. `fetch` streams the 1.9 GB VisA archive and keeps only the defect images and masks of the 10 products we use, so no big file lands on disk. Weights go to `weights/`, data to `data/`; both are git-ignored.
 
 Install notes:
 - The model packages are installed with `--no-build-isolation`, so SAM 2's build reuses the torch we already installed instead of downloading another one.
@@ -104,6 +105,7 @@ uv pip install --no-deps git+https://github.com/mit-han-lab/efficientvit.git
 uv pip freeze > experiments/layer1-head-to-head/env_datalab.txt
 python experiments/layer1-head-to-head/run.py selftest
 python experiments/layer1-head-to-head/run.py fetch
+python experiments/layer1-head-to-head/run.py smoke --device cuda
 # only after my prediction is in this README:
 nohup python experiments/layer1-head-to-head/run.py quality --device cuda > quality.log 2>&1 &
 tail -f quality.log    # Ctrl+C stops watching, not the run
@@ -123,12 +125,13 @@ $env:SAM2_BUILD_CUDA = "0"; uv pip install --no-build-isolation git+https://gith
 uv pip install --no-deps git+https://github.com/mit-han-lab/efficientvit.git
 uv pip freeze > experiments/layer1-head-to-head/env_laptop.txt
 python experiments/layer1-head-to-head/run.py fetch --timing-only
+python experiments/layer1-head-to-head/run.py smoke --device cpu
 python experiments/layer1-head-to-head/run.py timing --threads 8
 ```
 
-Clean-up afterwards: `Remove-Item -Recurse -Force .venv, .cache, data, weights`
+Then copy the `quality_*.csv` files from the data lab into this folder and, still inside the environment, run `python experiments/layer1-head-to-head/run.py summarize`.
 
-Then copy the `quality_*.csv` files from the data lab into this folder and run `python experiments/layer1-head-to-head/run.py summarize`.
+Clean-up only after that (summarize needs the environment): `deactivate; Remove-Item -Recurse -Force .venv, .cache, data, weights`
 
 ## Result
 

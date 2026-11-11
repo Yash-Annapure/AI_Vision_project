@@ -3,6 +3,7 @@
 What is measured and why: README.md next to this file. Order:
   python run.py selftest                  # checks the click logic, no models needed
   python run.py fetch [--timing-only]     # streams VisA, keeps only the defect images we use
+  python run.py smoke --device cuda       # each model clicks one defect: install problems show in a minute
   python run.py quality --device cuda     # data lab: every defect, every model
   python run.py timing --threads 8        # laptop CPU: speed, each model in a fresh process
   python run.py summarize                 # results.md from the CSVs
@@ -140,13 +141,19 @@ def cases(visa, stats, only=None):
             yield prod_dir.name, img_path, regions
 
 
-def load_model(name, device):
-    import torch
-    kind, cfg, url = MODELS[name]
+def weights(name):
+    url = MODELS[name][2]
     ckpt = WEIGHTS / url.rsplit("/", 1)[1]
     if not ckpt.exists():
+        import torch
         WEIGHTS.mkdir(exist_ok=True)
         torch.hub.download_url_to_file(url, str(ckpt))
+    return ckpt
+
+
+def load_model(name, device):
+    kind, cfg, _ = MODELS[name]
+    ckpt = weights(name)
     if kind == "sam2":
         from sam2.build_sam import build_sam2
         from sam2.sam2_image_predictor import SAM2ImagePredictor
@@ -169,7 +176,9 @@ def load_model(name, device):
 
 
 def rgb_of(path):
-    return np.array(Image.open(path).convert("RGB"))
+    im = Image.open(path)
+    assert im.getexif().get(274, 1) == 1, f"{path} has an EXIF rotation tag, so its mask may not line up"
+    return np.array(im.convert("RGB"))
 
 
 def contrast(lab, region):
@@ -213,6 +222,19 @@ def fetch(args):
             tar.extract(m, args.visa, **safe)
             kept += 1
     print(f"kept {kept} files in {args.visa}")
+
+
+def smoke(args):
+    """Load every model and click one defect, so install or format problems show up in a minute, not mid-run."""
+    import torch
+    prod, img_path, regions = next(c for c in cases(args.visa, {"skipped": 0}) if c[2])
+    defect, gt = regions[0]
+    for name in args.models:
+        pred = load_model(name, args.device)
+        with torch.inference_mode():
+            pred.set_image(rgb_of(img_path))
+            ious = run_clicks(pred, gt, "score")
+        print(f"{name}: {prod}/{img_path.name} '{defect}': 1-click IoU {ious[0]:.3f}, {noc(ious, 0.90)} clicks to 90%")
 
 
 def quality(args):
@@ -259,6 +281,7 @@ def timing(args):
         return
     import torch
     torch.set_num_threads(args.threads)
+    weights(args.model)  # download first, so it never counts as load time
     t0 = time.perf_counter()
     pred = load_model(args.model, "cpu")
     load_s = time.perf_counter() - t0
@@ -434,7 +457,7 @@ def summarize(_args):
     lines += ["", "## 6. Does contrast matter?", "",
               "Spearman correlation between the defect's contrast (colour difference to its surroundings) and 1-click IoU. "
               "+1 = higher contrast always gives better outlines, 0 = no link. Plus 1-click IoU per contrast third.", ""]
-    q["contrast_third"] = q.groupby("model").contrast.transform(lambda c: pd.qcut(c, 3, labels=["low", "mid", "high"]))
+    q["contrast_third"] = pd.qcut(q.contrast, 3, labels=["low", "mid", "high"])  # same defects for every model
     lines.append(md_table(["Model", "Spearman rho", "IoU low contrast", "IoU mid", "IoU high"],
                           [[m, spearmanr(d.contrast, d.iou1_score).statistic]
                            + [q[(q.model == m) & (q.contrast_third == t3)].iou1_score.mean() for t3 in ("low", "mid", "high")]
@@ -470,7 +493,7 @@ def summarize(_args):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["selftest", "fetch", "quality", "timing", "summarize"])
+    ap.add_argument("cmd", choices=["selftest", "fetch", "smoke", "quality", "timing", "summarize"])
     ap.add_argument("--visa", type=Path, default=DATA, help="folder with the VisA product folders")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--threads", type=int, default=8)
@@ -478,4 +501,5 @@ if __name__ == "__main__":
     ap.add_argument("--model", help=argparse.SUPPRESS)  # internal: timing runs one model per process
     ap.add_argument("--timing-only", action="store_true", help="fetch only images 000-002 per product")
     a = ap.parse_args()
-    {"selftest": selftest, "fetch": fetch, "quality": quality, "timing": timing, "summarize": summarize}[a.cmd](a)
+    {"selftest": selftest, "fetch": fetch, "smoke": smoke, "quality": quality, "timing": timing,
+     "summarize": summarize}[a.cmd](a)
