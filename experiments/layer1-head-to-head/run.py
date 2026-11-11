@@ -176,6 +176,33 @@ def load_model(name, device):
     return EfficientViTSamPredictor(create_efficientvit_sam_model(cfg, True, str(ckpt)).to(device).eval())
 
 
+def find_cases(visa, keys):
+    """(product, image_path, defect, mask) for each (product, image, region) key, e.g. rows of a results CSV."""
+    keys = {(p, f"{int(i):03d}", int(r)) for p, i, r in keys}
+    return [(p, path, d, g) for p, path, regions in cases(visa, {"skipped": 0}, only={k[1] for k in keys})
+            for r, (d, g) in enumerate(regions) if (p, path.stem, r) in keys]
+
+
+def draw(ax, rgb, gt, mask=None, click=None, title=""):
+    """Zoom in on a defect: VisA's outline in green, a model mask shaded red, the click as a star.
+    Returns the zoom box (x0, y0, x1, y1) so a caller can mark it on the whole photo."""
+    ys, xs = np.nonzero(gt)
+    pad = max(60, 3 * max(np.ptp(ys), np.ptp(xs)))
+    y0, x0, y1, x1 = max(ys.min() - pad, 0), max(xs.min() - pad, 0), ys.max() + pad, xs.max() + pad
+    ax.imshow(rgb[y0:y1, x0:x1])
+    if mask is not None:
+        m = mask[y0:y1, x0:x1].astype(float)
+        ax.imshow(np.dstack([m, 0 * m, 0 * m, 0.35 * m]))  # red wash, so a mask filling the whole zoom still shows
+        if 0 < m.mean() < 1:
+            ax.contour(m, levels=[0.5], colors="red", linewidths=1.5)
+    ax.contour(gt[y0:y1, x0:x1], levels=[0.5], colors="lime", linewidths=2)
+    if click is not None:
+        ax.plot(click[0] - x0, click[1] - y0, marker="*", color="white", markeredgecolor="black", markersize=13)
+    ax.set_title(title, fontsize=9)
+    ax.axis("off")
+    return x0, y0, x1, y1
+
+
 def rgb_of(path):
     im = Image.open(path)
     assert im.getexif().get(274, 1) == 1, f"{path} has an EXIF rotation tag, so its mask may not line up"
