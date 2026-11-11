@@ -370,9 +370,9 @@ def holm(ps):
     return adj
 
 
-def summarize(_args):
+def load_results():
+    """Quality rows (one per model x defect) with the derived columns, plus timing rows (None if not run yet)."""
     import pandas as pd
-    from scipy.stats import spearmanr, wilcoxon
     q = pd.concat([pd.read_csv(p) for p in sorted(HERE.glob("quality_*.csv"))], ignore_index=True)
     q["img"] = q["product"] + "/" + q["image"].astype(str).str.zfill(3)
     for rule in RULES:
@@ -380,8 +380,20 @@ def summarize(_args):
         q[f"noc85_{rule}"] = curves.map(lambda v: noc(v, 0.85))
         q[f"noc90_{rule}"] = curves.map(lambda v: noc(v, 0.90))
         q[f"nof90_{rule}"] = curves.map(lambda v: float(max(v) < 0.90))
+        # padded to 20 clicks: after a sequence stops (>= 90% or perfect), later clicks keep its last IoU
+        q[f"curve_{rule}"] = curves.map(lambda v: v + [v[-1]] * (MAX_CLICKS - len(v)))
         for k in (1, 3, 5):
-            q[f"miou{k}_{rule}"] = curves.map(lambda v, k=k: v[min(k, len(v)) - 1])
+            q[f"miou{k}_{rule}"] = q[f"curve_{rule}"].map(lambda v, k=k: v[k - 1])
+    q["size"] = pd.cut(q.area_frac, [0, 0.001, 0.01, 1], labels=["< 0.1%", "0.1-1%", "> 1%"])
+    q["contrast_third"] = pd.qcut(q.contrast, 3, labels=["low", "mid", "high"])  # same defects for every model
+    files = sorted(HERE.glob("timing_*.csv"))
+    return q, pd.concat([pd.read_csv(p) for p in files], ignore_index=True) if files else None
+
+
+def summarize(_args):
+    import pandas as pd
+    from scipy.stats import spearmanr, wilcoxon
+    q, t = load_results()
     models = sorted(q.model.unique())
     by = {m: q[q.model == m] for m in models}
     lines = ["# Layer 1 head-to-head: results", "",
@@ -410,10 +422,8 @@ def summarize(_args):
                          f"{100 * d[f'nof90_{rule}'].mean():.1f}%"])
         lines.append(md_table(["Model", "mIoU@1", "mIoU@3", "mIoU@5", "NoC@85", "NoC@90", "NoF@90"], rows))
 
-    timing_files = sorted(HERE.glob("timing_*.csv"))
     speed = {}
-    if timing_files:
-        t = pd.concat([pd.read_csv(p) for p in timing_files], ignore_index=True)
+    if t is not None:
         click_cols = [c for c in t.columns if c.startswith("click")]
         rows = []
         for m, d in t.groupby("model"):
@@ -449,7 +459,6 @@ def summarize(_args):
         sig_worse[(a, b)], sig_worse[(b, a)] = p < 0.05 and mean_d > 0, p < 0.05 and mean_d < 0
     lines.append(md_table(["Pair", "NoC@90 difference", "A wins", "B wins", "Ties", "p (Holm)"], rows))
 
-    q["size"] = pd.cut(q.area_frac, [0, 0.001, 0.01, 1], labels=["< 0.1%", "0.1-1%", "> 1%"])
     for col, title, note in (("product", "product", ""), ("size", "defect size (share of the image)", ""),
                              ("defect", "defect type", " Only types with at least 10 regions.")):
         lines += ["", f"## 5. NoC@90 by {title} (most-confident rule)", "", f"Lower = fewer clicks.{note}", ""]
@@ -462,7 +471,6 @@ def summarize(_args):
     lines += ["", "## 6. Does contrast matter?", "",
               "Spearman correlation between the defect's contrast (colour difference to its surroundings) and 1-click IoU. "
               "+1 = higher contrast always gives better outlines, 0 = no link. Plus 1-click IoU per contrast third.", ""]
-    q["contrast_third"] = pd.qcut(q.contrast, 3, labels=["low", "mid", "high"])  # same defects for every model
     lines.append(md_table(["Model", "Spearman rho", "IoU low contrast", "IoU mid", "IoU high"],
                           [[m, spearmanr(d.contrast, d.iou1_score).statistic]
                            + [q[(q.model == m) & (q.contrast_third == t3)].iou1_score.mean() for t3 in ("low", "mid", "high")]
