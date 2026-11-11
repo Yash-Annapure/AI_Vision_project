@@ -11,6 +11,7 @@ the same steps work from a terminal:
 """
 import argparse
 import csv
+import importlib.util
 import re
 import subprocess
 import sys
@@ -162,15 +163,14 @@ def load_model(name, device):
     if kind == "mobilesam":
         from mobile_sam import SamPredictor, sam_model_registry
         return SamPredictor(sam_model_registry[cfg](checkpoint=str(ckpt)).to(device).eval())
-    try:
-        import triton  # noqa: F401
-    except ImportError:
-        # ponytail: efficientvit imports triton for an unrelated layer (its DC-AE autoencoder); stub it where
-        # triton doesn't exist (Windows, CPU-only torch). SAM never calls it.
-        from unittest.mock import MagicMock
-        stub = MagicMock()
-        stub.jit = lambda f=None, **kw: f if f else (lambda g: g)
-        sys.modules["triton"], sys.modules["triton.language"] = stub, stub.language
+    # ponytail: efficientvit's model code imports its training tools (which need onnx, onnxsim, ...) only for a
+    # training-time scheduler, and triton for an unrelated layer. SAM inference uses neither, so stub them
+    # instead of installing a training stack.
+    from unittest.mock import MagicMock
+    sys.modules.setdefault("efficientvit.apps.trainer.run_config", MagicMock())
+    if importlib.util.find_spec("triton") is None:  # no triton on Windows / CPU-only torch
+        sys.modules["triton"] = MagicMock(jit=lambda f=None, **kw: f or (lambda g: g))
+        sys.modules["triton.language"] = sys.modules["triton"].language
     from efficientvit.models.efficientvit.sam import EfficientViTSamPredictor
     from efficientvit.sam_model_zoo import create_efficientvit_sam_model
     return EfficientViTSamPredictor(create_efficientvit_sam_model(cfg, True, str(ckpt)).to(device).eval())
