@@ -8,7 +8,7 @@ Which click-to-mask model should layer 1 use? We want the best outline quality f
 
 ## Prediction (written before the run)
 
-_To be filled in by me before anything runs:_
+_To be filled in by me before anything runs (replace this line; the notebook won't start quality or timing while it's here):_
 - Quality (1-click IoU) per model:
 - CPU speed (time to open one image):
 - Does the smallest-mask trick help, hurt, or make no difference?
@@ -82,56 +82,27 @@ Response-time limits from usability research: 0.1 s feels instant, 1 s keeps the
 
 ## How to run
 
-Order: `selftest` → `fetch` → `smoke` → `quality` (data lab) → `timing` (laptop) → `summarize`. Run from the repo root. `fetch` streams the 1.9 GB VisA archive and keeps only the defect images and masks of the 10 products we use, so no big file lands on disk. Weights go to `weights/`, data to `data/`; both are git-ignored.
+Everything runs from the notebook `layer1_head_to_head.ipynb` next to this file. Its cells call `run.py`, and each step has a short explanation. The same steps also work from a terminal once the packages are installed (`python run.py <step>`, see the top of `run.py`). Weights go to `weights/`, photos to `data/`, caches to `.cache/`; all are git-ignored.
 
-Install notes:
-- The model packages are installed with `--no-build-isolation`, so SAM 2's build reuses the torch we already installed instead of downloading another one.
-- EfficientViT gets `--no-deps`, because its full dependency list pulls in diffusion, wandb and gradio packages that the SAM part never uses.
-- `SAM2_BUILD_CUDA=0` skips an optional CUDA extension.
+**Data lab (quality, GPU).**
+1. Work in `/home/jovyan/vault`, because the home folder sits on the container's temporary disk.
+2. Clone the private repo with a read-only GitHub token: `git clone -b experiments/layer1-head-to-head https://github.com/Yash-Annapure/AI_Vision_project.git`. Later, `git pull` brings in updates.
+3. Open the notebook in JupyterLab with the **Deep-learning** kernel, set `MACHINE = "datalab"`, and run steps 1–6.
 
-**Data lab (quality, GPU; JupyterLab terminal).** Work in `/home/jovyan/vault`, since the home folder sits on the container's temporary disk. Get the code there one of two ways:
-- clone the (private) repo with a read-only GitHub token: `git clone https://github.com/Yash-Annapure/AI_Vision_project.git`, then `git pull` for updates;
-- or upload `run.py`, `requirements.txt` and `README.md` into `AI_Vision_project/experiments/layer1-head-to-head/` with the Jupyter file browser.
+Step 2 saves the kernel's package list first, installs only what's missing, and never upgrades numpy. Afterwards, download `quality_*.csv` and `env_datalab.txt` into this folder on the laptop.
 
-```bash
-cd /home/jovyan/vault/AI_Vision_project
-export UV_CACHE_DIR=$PWD/.cache/uv
-uv venv .venv --python 3.11 && source .venv/bin/activate
-uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-uv pip install -r experiments/layer1-head-to-head/requirements.txt
-SAM2_BUILD_CUDA=0 uv pip install --no-build-isolation git+https://github.com/facebookresearch/sam2.git \
-    git+https://github.com/ChaoningZhang/MobileSAM.git git+https://github.com/facebookresearch/segment-anything.git
-uv pip install --no-deps git+https://github.com/mit-han-lab/efficientvit.git
-uv pip freeze > experiments/layer1-head-to-head/env_datalab.txt
-python experiments/layer1-head-to-head/run.py selftest
-python experiments/layer1-head-to-head/run.py fetch
-python experiments/layer1-head-to-head/run.py smoke --device cuda
-# only after my prediction is in this README:
-nohup python experiments/layer1-head-to-head/run.py quality --device cuda > quality.log 2>&1 &
-tail -f quality.log    # Ctrl+C stops watching, not the run
-```
-
-`nohup … &` keeps the run going if the browser tab closes. Finished models are skipped on a rerun, so a crash only costs the current model. Afterwards, download `quality_*.csv` and `env_datalab.txt` into this folder on the laptop.
-
-**Laptop (timing, CPU only, PowerShell, from the repo root).** Everything stays in git-ignored folders inside the repo, including the uv cache:
+**Laptop (timing, CPU).** One-time setup in PowerShell from the repo root. Everything stays inside the repo's git-ignored folders:
 
 ```
 $env:UV_CACHE_DIR = "$PWD\.cache\uv"
-uv venv .venv --python 3.11
-.venv\Scripts\activate
-uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-uv pip install -r experiments/layer1-head-to-head/requirements.txt
-$env:SAM2_BUILD_CUDA = "0"; uv pip install --no-build-isolation git+https://github.com/facebookresearch/sam2.git git+https://github.com/ChaoningZhang/MobileSAM.git git+https://github.com/facebookresearch/segment-anything.git
-uv pip install --no-deps git+https://github.com/mit-han-lab/efficientvit.git
-uv pip freeze > experiments/layer1-head-to-head/env_laptop.txt
-python experiments/layer1-head-to-head/run.py fetch --timing-only
-python experiments/layer1-head-to-head/run.py smoke --device cpu
-python experiments/layer1-head-to-head/run.py timing --threads 8
+uv venv .venv --python 3.11 --seed
+uv pip install --python .venv torch torchvision --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python .venv ipykernel
 ```
 
-Then copy the `quality_*.csv` files from the data lab into this folder and, still inside the environment, run `python experiments/layer1-head-to-head/run.py summarize`.
+Then open the notebook in VS Code, pick the `.venv` kernel, set `MACHINE = "laptop"`, and run steps 1–5, 7 and 8.
 
-Clean-up only after that (summarize needs the environment): `deactivate; Remove-Item -Recurse -Force .venv, .cache, data, weights`
+Clean-up after the summary: `Remove-Item -Recurse -Force .venv, .cache, data, weights`
 
 ## Result
 

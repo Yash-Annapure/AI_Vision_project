@@ -1,6 +1,7 @@
 """Layer 1 head-to-head: click-to-mask models on VisA defects.
 
-What is measured and why: README.md next to this file. Order:
+What is measured and why: README.md next to this file. Normally driven by layer1_head_to_head.ipynb;
+the same steps work from a terminal:
   python run.py selftest                  # checks the click logic, no models needed
   python run.py fetch [--timing-only]     # streams VisA, keeps only the defect images we use
   python run.py smoke --device cuda       # each model clicks one defect: install problems show in a minute
@@ -245,9 +246,11 @@ def quality(args):
         if out.exists():  # resume: finished models are skipped
             print(f"skip {name}: {out.name} exists")
             continue
-        pred, stats, rows = load_model(name, args.device), {"skipped": 0}, []
+        pred, stats, rows, t0 = load_model(name, args.device), {"skipped": 0}, [], time.perf_counter()
         with torch.inference_mode():
-            for prod, img_path, regions in cases(args.visa, stats):
+            for i, (prod, img_path, regions) in enumerate(cases(args.visa, stats)):
+                if i % 100 == 0:
+                    print(f"{name}: photo {i}, {time.perf_counter() - t0:.0f} s", flush=True)
                 rgb = rgb_of(img_path)
                 lab = cv2.cvtColor(rgb.astype(np.float32) / 255, cv2.COLOR_RGB2Lab)
                 pred.set_image(rgb)
@@ -276,8 +279,10 @@ def quality(args):
 def timing(args):
     if not args.model:  # one fresh process per model, so load time and memory don't mix between models
         for name in args.models:
-            subprocess.run([sys.executable, __file__, "timing", "--model", name,
-                            "--threads", str(args.threads), "--visa", str(args.visa)], check=True)
+            r = subprocess.run([sys.executable, __file__, "timing", "--model", name, "--threads", str(args.threads),
+                                "--visa", str(args.visa)], capture_output=True, text=True)
+            print(r.stdout + r.stderr, flush=True)  # captured, so it shows up in the notebook too
+            r.check_returncode()
         return
     import torch
     torch.set_num_threads(args.threads)
