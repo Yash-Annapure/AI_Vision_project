@@ -238,6 +238,10 @@ def write_csv(path, rows):
 
 def fetch(args):
     """Stream the VisA tar and keep only defect images + masks of the products we use (no 1.9 GB file on disk)."""
+    have = len(list(Path(args.visa).glob("*/Data/Images/Anomaly/*.JPG")))
+    if have >= (30 if args.timing_only else 1000):  # 10 products x 3 timing photos, or x 100 defect photos
+        print(f"already have {have} defect photos in {args.visa}, skipping the download (delete it to re-fetch)")
+        return
     want = re.compile(r"(?:^|/)(\w+)/Data/(Images|Masks)/Anomaly/(\d+)\.(JPG|png)$")
     safe = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
     kept = 0
