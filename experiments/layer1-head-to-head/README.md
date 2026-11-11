@@ -87,9 +87,10 @@ Everything runs from the notebook `layer1_head_to_head.ipynb` next to this file.
 **Data lab (quality, GPU).**
 1. Work in `/home/jovyan/vault`, because the home folder sits on the container's temporary disk.
 2. Clone the private repo with a read-only GitHub token: `git clone -b experiments/layer1-head-to-head https://github.com/Yash-Annapure/AI_Vision_project.git`. Later, `git pull` brings in updates.
-3. Open the notebook in JupyterLab with the **Deep-learning** kernel, set `MACHINE = "datalab"`, and run steps 1–6.
+3. In a JupyterLab terminal, run `bash server_setup.sh` from the repo root. Run it again after every server restart. It makes this project's own environment and the **Python (ai-vision)** kernel, and the first time it asks for your GitHub token (see the comments in the script).
+4. Open the notebook with the **Python (ai-vision)** kernel, set `MACHINE = "datalab"`, and run steps 1–6.
 
-Step 2 saves the kernel's package list first, installs only what's missing, and never upgrades numpy. Afterwards, download `quality_*.csv` and `env_datalab.txt` into this folder on the laptop.
+This project doesn't share the old Deep-learning kernel: that project runs `uv sync`, which deletes any package not in its own list, so it would remove ours. Afterwards, download `quality_*.csv` and `env_datalab.txt` into this folder on the laptop (or commit and push them from the server).
 
 **Laptop (timing, CPU).** One-time setup in PowerShell from the repo root. Everything stays inside the repo's git-ignored folders:
 
