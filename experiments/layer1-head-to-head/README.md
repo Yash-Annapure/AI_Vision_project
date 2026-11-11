@@ -65,7 +65,9 @@ Based on the standard interactive-segmentation protocol (NoC with a 20-click cap
 
 The same defects are used for every model, so models are compared **in pairs, defect by defect** on mIoU@5 (the decision metric): the difference with a 95% bootstrap confidence interval (resampling whole images, 5,000 resamples), a Wilcoxon signed-rank test with Holm correction across the model pairs, and win/loss/tie counts. Breakdowns by product, defect type and defect size (< 0.1%, 0.1–1%, > 1% of the image), plus IoU against the contrast score.
 
-## Decision rule (draft, to confirm before the run)
+## Decision rule (fixed 2026-11-11, before the run)
+
+I favour speed. The 0.02 margin in step 3 stands unless I change it **before** the results are opened (step 8); after that it stays as written.
 
 Response-time limits from usability research: 0.1 s feels instant, 1 s keeps the user's flow, 10 s loses their attention (Nielsen 1993, based on Miller 1968 and Card et al. 1991).
 
