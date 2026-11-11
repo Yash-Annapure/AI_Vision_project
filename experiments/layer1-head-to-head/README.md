@@ -9,7 +9,7 @@ Which click-to-mask model should layer 1 use? We want the best outline quality f
 ## Prediction (written before the run)
 
 _To be filled in by me before anything runs (replace this line; the notebook won't start quality or timing while it's here):_
-- Quality (1-click IoU) per model:
+- Quality per model: 1-click IoU, and quality after 5 clicks (mIoU@5, the main measure):
 - CPU speed (time to open one image):
 - Does the smallest-mask trick help, hurt, or make no difference?
 
@@ -51,7 +51,7 @@ Based on the standard interactive-segmentation protocol (NoC with a 20-click cap
 | Measure | Meaning |
 |---|---|
 | 1-click IoU | How well the outline matches the correct one after one click. 1.0 = perfect, 0 = no overlap |
-| mIoU @ 1 / 3 / 5 clicks | Average outline quality after that many clicks. Shows how fast each model gets good |
+| mIoU @ 1 / 3 / 5 clicks | Average outline quality after that many clicks. Shows how fast each model gets good. **mIoU@5 is the main measure** (see "Change before the run") |
 | NoC@85 / NoC@90 | Average number of clicks needed to reach 85% / 90% overlap. Fewer = less work for the person |
 | NoF@90 | Share of defects that never reach 90% within 20 clicks. These are the hopeless cases, where a person would draw by hand |
 | Robust 1-click IoU | 1-click IoU averaged over 5 random click positions. Shows how forgiving a model is of imprecise clicks |
@@ -61,15 +61,15 @@ Based on the standard interactive-segmentation protocol (NoC with a 20-click cap
 
 ## Statistics
 
-The same defects are used for every model, so models are compared **in pairs, defect by defect** on NoC@90 (the decision metric): the difference with a 95% bootstrap confidence interval (resampling whole images, 5,000 resamples), a Wilcoxon signed-rank test with Holm correction across the model pairs, and win/loss/tie counts. Breakdowns by product, defect type and defect size (< 0.1%, 0.1–1%, > 1% of the image), plus IoU against the contrast score.
+The same defects are used for every model, so models are compared **in pairs, defect by defect** on mIoU@5 (the decision metric): the difference with a 95% bootstrap confidence interval (resampling whole images, 5,000 resamples), a Wilcoxon signed-rank test with Holm correction across the model pairs, and win/loss/tie counts. Breakdowns by product, defect type and defect size (< 0.1%, 0.1–1%, > 1% of the image), plus IoU against the contrast score.
 
 ## Decision rule (draft, to confirm before the run)
 
 Response-time limits from usability research: 0.1 s feels instant, 1 s keeps the user's flow, 10 s loses their attention (Nielsen 1993, based on Miller 1968 and Card et al. 1991).
 
 1. **Speed gate:** drop any model whose median click time on the laptop CPU is over 1 s, or whose median open time is over 10 s.
-2. **Quality:** of the rest, the model with the lowest NoC@90 (first mask chosen the default way, *most confident*) is the provisional winner.
-3. **Prefer faster when it costs little:** if a model with a lower median open time has a NoC@90 within 10% of the winner's and isn't significantly worse (Holm-corrected p ≥ 0.05), it wins instead; if several qualify, the fastest one. "Faster" means open time, because all four models use almost the same click decoder, so click times will be close.
+2. **Quality:** of the rest, the model with the highest mIoU@5 (first mask chosen the default way, *most confident*) is the provisional winner.
+3. **Prefer faster when it costs little:** if a model with a lower median open time has an mIoU@5 at most 0.02 lower than the winner's and isn't significantly worse (Holm-corrected p ≥ 0.05), it wins instead; if several qualify, the fastest one. "Faster" means open time, because all four models use almost the same click decoder, so click times will be close.
 4. The smallest-mask trick is judged separately, as a UI choice (section 1 and 2b of the results), not as part of the model choice.
 5. `run.py summarize` applies this rule mechanically. I confirm or overrule it after reading the results, and write down why.
 
@@ -78,7 +78,17 @@ Response-time limits from usability research: 0.1 s feels instant, 1 s keeps the
 - Boundary IoU: our defects are small, so plain IoU already reacts to their edges.
 - RClicks' full click model: heavy to set up. Step 4 covers click imprecision cheaply.
 - Thread-count sweeps: one fixed, reported setting is enough.
-- Zoom/crop test: a separate, later test if small defects turn out to fail.
+- Zoom/crop test: planned as the follow-up experiment (see below).
+
+## Change before the run (2026-11-11)
+
+**What changed:** the main measure moved from NoC@90 to **mIoU@5** (outline quality after 5 clicks). NoC@85, NoC@90 and NoF@90 are still reported.
+
+**Why:** the pipeline check (step 5b) ran every model on one defect, candle/000 "Chunk Of Wax Missing", about 1,000 px. The pipeline was correct, but with 20 simulated clicks every model plateaued at IoU 0.67–0.79 and never reached 0.90. These models compute masks on a 256×256 grid and scale them up, so the edges of a defect a few dozen pixels across land a few pixels off, which caps IoU near 0.8. If most VisA defects are that small, NoC@90 would read "20 clicks" for nearly every defect and every model, and couldn't separate them. mIoU@5 always gives a meaningful number.
+
+**What was seen before deciding:** only that one defect, for the pipeline check. No other results. The decision rule (steps 2–3) was changed to match, before any long run.
+
+**Follow-up (decided at the same time):** a separate zoom experiment. The model runs on a zoomed-in crop around the click, the way an annotator zooms in, to test whether it raises the ceiling for small defects. It gets its own rule and README.
 
 ## How to run
 

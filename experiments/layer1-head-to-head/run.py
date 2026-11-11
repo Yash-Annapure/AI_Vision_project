@@ -442,16 +442,17 @@ def summarize(_args):
 
     for rule, title in (("score", "most confident"), ("smallest", "smallest")):
         lines += ["", f"## 2{'a' if rule == 'score' else 'b'}. Clicking effort (first mask: {title})", "",
-                  "mIoU@k = average outline quality after k clicks. NoC@85 / NoC@90 = clicks needed to reach 85% / 90% overlap "
-                  "(fewer = less work; capped at 20). NoF@90 = share of defects that never reach 90% in 20 clicks "
-                  "(a person would draw these by hand). [ ] = 95% confidence range.", ""]
+                  "mIoU@k = average outline quality after k clicks (1.0 = perfect); **mIoU@5 is the main measure**. "
+                  "NoC@85 / NoC@90 = clicks needed to reach 85% / 90% overlap (fewer = less work; capped at 20). "
+                  "NoF@90 = share of defects that never reach 90% in 20 clicks (a person would draw these by hand). "
+                  "[ ] = 95% confidence range.", ""]
         rows = []
         for m, d in by.items():
-            lo, hi = boot_ci(d[f"noc90_{rule}"].to_numpy(float), d.img.to_numpy())
-            rows.append([m, d[f"miou1_{rule}"].mean(), d[f"miou3_{rule}"].mean(), d[f"miou5_{rule}"].mean(),
-                         d[f"noc85_{rule}"].mean(), f"{d[f'noc90_{rule}'].mean():.2f} [{lo:.2f}, {hi:.2f}]",
-                         f"{100 * d[f'nof90_{rule}'].mean():.1f}%"])
-        lines.append(md_table(["Model", "mIoU@1", "mIoU@3", "mIoU@5", "NoC@85", "NoC@90", "NoF@90"], rows))
+            lo, hi = boot_ci(d[f"miou5_{rule}"].to_numpy(float), d.img.to_numpy())
+            rows.append([m, d[f"miou1_{rule}"].mean(), d[f"miou3_{rule}"].mean(),
+                         f"{d[f'miou5_{rule}'].mean():.3f} [{lo:.3f}, {hi:.3f}]", d[f"noc85_{rule}"].mean(),
+                         d[f"noc90_{rule}"].mean(), f"{100 * d[f'nof90_{rule}'].mean():.1f}%"])
+        lines.append(md_table(["Model", "mIoU@1", "mIoU@3", "mIoU@5 (main)", "NoC@85", "NoC@90", "NoF@90"], rows))
 
     speed = {}
     if t is not None:
@@ -469,10 +470,10 @@ def summarize(_args):
         lines.append(md_table(["Model", "Open median", "Open P90", "Click median", "Click P90", "Load (s)", "Peak RAM (MB)"], rows))
 
     lines += ["", "## 4. Model vs model (same defects, most-confident rule)", "",
-              "Difference in NoC@90 (A minus B; negative = A needs fewer clicks) with its 95% range, and how often each wins. "
-              "p (Holm) = chance of a difference this big if the models were really equal, corrected for testing 6 pairs; "
-              "below 0.05 counts as a real difference.", ""]
-    pv = q.pivot_table(index=["img", "region"], columns="model", values="noc90_score").dropna()
+              "Difference in mIoU@5 (A minus B; positive = A's outlines are better after 5 clicks) with its 95% range, "
+              "and how often each wins. p (Holm) = chance of a difference this big if the models were really equal, "
+              "corrected for testing 6 pairs; below 0.05 counts as a real difference.", ""]
+    pv = q.pivot_table(index=["img", "region"], columns="model", values="miou5_score").dropna()
     groups = pv.index.get_level_values("img").to_numpy()
     pairs = [(a, b) for i, a in enumerate(models) for b in models[i + 1:]]
     raw, rows = [], []
@@ -480,20 +481,20 @@ def summarize(_args):
         d = (pv[a] - pv[b]).to_numpy(float)
         lo, hi = boot_ci(d, groups)
         raw.append(wilcoxon(d[d != 0]).pvalue if (d != 0).sum() > 0 else 1.0)
-        rows.append([f"{a} vs {b}", f"{d.mean():+.2f} [{lo:+.2f}, {hi:+.2f}]", int((d < 0).sum()), int((d > 0).sum()),
+        rows.append([f"{a} vs {b}", f"{d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]", int((d > 0).sum()), int((d < 0).sum()),
                      int((d == 0).sum())])
     adj = holm(np.array(raw)) if raw else []
     sig_worse = {}
     for (a, b), row, p in zip(pairs, rows, adj):
         row.append(f"{p:.3g}")
         mean_d = (pv[a] - pv[b]).mean()
-        sig_worse[(a, b)], sig_worse[(b, a)] = p < 0.05 and mean_d > 0, p < 0.05 and mean_d < 0
-    lines.append(md_table(["Pair", "NoC@90 difference", "A wins", "B wins", "Ties", "p (Holm)"], rows))
+        sig_worse[(a, b)], sig_worse[(b, a)] = p < 0.05 and mean_d < 0, p < 0.05 and mean_d > 0
+    lines.append(md_table(["Pair", "mIoU@5 difference", "A wins", "B wins", "Ties", "p (Holm)"], rows))
 
     for col, title, note in (("product", "product", ""), ("size", "defect size (share of the image)", ""),
                              ("defect", "defect type", " Only types with at least 10 regions.")):
-        lines += ["", f"## 5. NoC@90 by {title} (most-confident rule)", "", f"Lower = fewer clicks.{note}", ""]
-        tab = q.pivot_table(index=col, columns="model", values="noc90_score", aggfunc="mean", observed=True)
+        lines += ["", f"## 5. mIoU@5 by {title} (most-confident rule)", "", f"Higher = better outline after 5 clicks.{note}", ""]
+        tab = q.pivot_table(index=col, columns="model", values="miou5_score", aggfunc="mean", observed=True)
         counts = q[q.model == models[0]].groupby(col, observed=True).size()
         tab = tab[counts.reindex(tab.index).fillna(0) >= (10 if col == "defect" else 1)]
         lines.append(md_table([title.split(" (")[0].capitalize(), "n"] + models,
@@ -518,18 +519,18 @@ def summarize(_args):
                                 (d.iou1_score - d.iou1_score_cpu).abs().max()] for m, d in s.groupby("model")]))
 
     lines += ["", "## 8. Decision rule applied (from README, fixed before the run)", ""]
-    noc90 = {m: d.noc90_score.mean() for m, d in by.items()}
+    miou5 = {m: d.miou5_score.mean() for m, d in by.items()}
     passing = [m for m in models if m in speed and speed[m][1] <= 1.0 and speed[m][0] <= 10.0]
     if not passing:
         lines.append("No model has timing results that pass the speed gate yet.")
     else:
-        best = min(passing, key=noc90.get)
-        faster = [m for m in passing if speed[m][0] < speed[best][0] and noc90[m] <= 1.1 * noc90[best]
+        best = max(passing, key=miou5.get)
+        faster = [m for m in passing if speed[m][0] < speed[best][0] and miou5[m] >= miou5[best] - 0.02
                   and not sig_worse.get((m, best), False)]
         winner = min(faster, key=lambda m: speed[m][0]) if faster else best
         lines += [f"- Passed the speed gate (median click <= 1 s, median open <= 10 s): {', '.join(passing)}",
-                  f"- Lowest NoC@90: **{best}** ({noc90[best]:.2f})",
-                  f"- Faster and within 10% without being significantly worse: {', '.join(faster) or 'none'}",
+                  f"- Highest mIoU@5: **{best}** ({miou5[best]:.3f})",
+                  f"- Faster, at most 0.02 lower and not significantly worse: {', '.join(faster) or 'none'}",
                   f"- Rule outcome: **{winner}** (to be confirmed by me after reading the results)"]
     (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote results.md")
