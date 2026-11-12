@@ -237,6 +237,18 @@ def summarize(_args=None):
                      f"pass after the first click: {', '.join(ok) or 'none'}")
         outcome = f"zoom with {max(ok, key=gain.get)}" if ok else "no zoom"
         lines.append(f"- Rule outcome: **{outcome}** (to be confirmed by me after reading the results)")
+
+        a, b = sorted(zoom_arms, key=gain.get, reverse=True)[:2]
+        d = (pv[a] - pv[b]).to_numpy(float)
+        lo, hi = run.boot_ci(d, groups)
+        worst = by["none_score"].nsmallest(8, "miou1")[["img", "region"]]  # head-to-head step 10 failure figure
+        fail = q.merge(worst, on=["img", "region"]).groupby("arm").miou5.mean()
+        lines += ["", "## 5. Side checks (added after the results; not part of the rule)", "",
+                  f"- Top two arms head to head, {a} minus {b}: mIoU@5 {d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}], "
+                  f"{a} better on {(d > 0).sum()}, {b} better on {(d < 0).sum()}, ties {(d == 0).sum()}, "
+                  f"Wilcoxon p {wilcoxon(d[d != 0]).pvalue:.3g} (one extra test, no correction)",
+                  "- mIoU@5 on the 8 failure-case defects (worst first clicks, `docs/figures/layer1_failures_sam2.1-tiny.png`): "
+                  + ", ".join(f"{x} {fail[x]:.2f}" for x in arms)]
     (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote results.md")
 
