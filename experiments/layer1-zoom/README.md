@@ -1,6 +1,6 @@
 # Experiment: layer 1 zoom (window around the click)
 
-Status: **rule written, not run yet.** The result section is filled in only after the run.
+Status: **v1 run, decision deferred; v2 (a fix found in the v1 gallery) written, not run yet.** Each result section is filled in only after its run.
 
 ## Question
 
@@ -68,6 +68,50 @@ Each arm against no zoom (smallest first mask), defect by defect: the mIoU@5 dif
 
 Notebook `layer1_zoom.ipynb` next to this file; it calls `zoom.py`. **Data lab:** `git pull`, kernel *Python (ai-vision)*, `MACHINE = "datalab"`, run every step: setup, check, look, quality (roughly 1–2 hours), summary, figures, gallery. **Laptop:** setup, check and look (it has 30 photos), and summary and figures once the result files are in the repo.
 
-## Result
+## Result (v1, 2026-11-12)
 
-_Filled in after the run._
+Full tables in `results.md` (sections 1–5), figures `docs/figures/zoom_*.png` (notebook step 6).
+
+| Arm | mIoU@5 [95% range] | Gain over no zoom | Median wait after the 1st click |
+|---|---|---|---|
+| no zoom (smallest) | 0.553 [0.525, 0.579] | n/a | 0 |
+| grow_smallest | 0.687 [0.673, 0.701] | +0.135 | 1 pass |
+| box_smallest | 0.683 [0.668, 0.697] | +0.130 | 1 pass |
+| box_score | 0.652 [0.635, 0.668] | +0.099 | 1 pass |
+| grow_score | 0.637 [0.615, 0.659] | +0.084 | 1 pass |
+
+mIoU@5 = average outline quality after 5 clicks (1.0 = perfect). Wait = model passes after the first click, about 1.6 s each on the laptop.
+
+- **All four arms beat no zoom** (Holm p < 1e-129) and pass the rule. The rule's pick: grow_smallest.
+- **Size:** the gain is +0.29 below 0.01% of the photo and shrinks to about 0 from 0.3% up, so big defects aren't harmed on average (Figure 3).
+- **Still hard:** 61% of defects never reach 90% within 20 clicks.
+- **Side checks (added after the results):** grow_smallest minus box_smallest = +0.005 [−0.001, +0.010], a tie. On the 8 head-to-head failure cases: grow_smallest 0.58, box_smallest 0.40, no zoom 0.18.
+- **Against my prediction:** zoom wins (right), by 0.135 (more than my 0.05–0.1; the two "score" arms fell inside it). It helps down to the smallest defects (right; the gain is biggest there). The extra wait is lower than my 2–3 s (median one pass, about 1.6 s).
+- **Gallery (step 7):** the biggest gains are PCB4 dirt dots (0.00–0.03 → 0.91–0.97). The biggest losses end level with no zoom by click 20, but two of them (pcb1 "Missing") were collapses: a new window cut after several clicks rebuilt the mask with the first-click choice, and the smallest of 3 masks was a fragment (0.95 → 0.10 in one click). This happened at 38 of 115 new windows for grow_smallest and 28 of 71 for box_smallest.
+- **My question, combine grow and box (grow for small, box for big)?** Answered by the data: on defects over 1% of the photo both lose more than 0.3 on 7 defects, and a perfect size switch (true size) gives 0.687, i.e. nothing.
+- **Decision: deferred.** I chose to fix the collapse first (v2 below) and decide after.
+
+## v2: one mask when a new window is cut (written 2026-11-12, before the v2 run)
+
+**Why:** the collapse found in the gallery (above).
+
+**Change:** when a new window is cut after the first click (so there are always several clicks), the model returns its single mask from all the clicks, instead of 3 masks and the first-click choice again. That follows SAM's own guidance: 3 masks for one unclear click, 1 mask for several. Nothing before the first new window changes (checked in notebook step 8a and in the "Check" column of results section 6).
+
+**Arms:** grow_smallest_v2 and box_smallest_v2 on the same 2,623 defects. v1 and no zoom come from the v1 run.
+
+**Left out:** my idea of allowing new windows only in the first 1–2 clicks (also with misclicks in mind). Claude's reasons against making it an arm: the collapse came from the mask choice, not from when the window was cut; freezing the window would drop later clicks outside it, so a big defect could never be finished; and the simulation has no misclicks (in the app, undo covers them). I went with the mask fix only, so the result shows what that one change does.
+
+**Is this tuning on the test set?** No. The 2,623 defects are the tuning products. The test set (Fryum, Pipe fryum) stays untouched until the final unseen-product test. But the fix was found on these defects, so v2's score here is a little flattering. It is one fix decided before the run (no variants tried), and the final test checks the chosen setup once.
+
+**Prediction (mine):** grow will come out ahead of box after the fix. Change in collapses and mIoU@5: no guess given.
+
+**Decision rule (fixed before the v2 run):**
+1. For each window rule, v2 replaces v1 if it has fewer collapses (IoU fell by more than 0.3 at a new window) and its mIoU@5 is not significantly lower than v1's (paired Wilcoxon, Holm over the 2 rules, p < 0.05).
+2. The original rule (gain of at least 0.03 over no zoom, significant, median wait at most 1 pass, highest gain wins) is applied to the kept version of each rule.
+3. `zoom.py summarize` (section 6) applies 1–2 mechanically. I confirm or overrule it and write down why.
+
+**How to run:** notebook step 8 (8a laptop check, 8b data lab run, about half of step 4's time), then step 5, the first cell of step 6, and Figure 7.
+
+## Result (v2)
+
+_Filled in after the v2 run._

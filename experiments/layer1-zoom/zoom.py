@@ -4,6 +4,7 @@ What is measured and why: README.md next to this file. Normally driven by layer1
 steps work from a terminal:
   python zoom.py selftest                 # window logic on made-up masks, no model needed
   python zoom.py quality --device cuda    # data lab: every defect, 2 window rules x 2 mask choices
+  python zoom.py quality --arms grow_smallest_v2 box_smallest_v2   # v2: one mask when a new window is cut
   python zoom.py summarize                # results.md from the CSVs
 """
 import argparse
@@ -19,6 +20,7 @@ import run  # noqa: E402  model loading, click simulation, data and drawing from
 
 MODEL, SIDE_MIN, RATIO = "sam2.1-tiny", 256, 1.4
 ARMS = [f"{w}_{m}" for w in ("grow", "box") for m in ("smallest", "score")]
+V2 = ["grow_smallest_v2", "box_smallest_v2"]  # v2 (README): a new window after several clicks gets SAM's single mask
 BASELINE = "none_smallest"  # no zoom, smallest first mask: the best setting from the head-to-head
 GAIN_MIN, WAIT_MAX = 0.03, 1  # decision rule (README): mIoU@5 gain needed, median model passes after the first click
 
@@ -67,11 +69,12 @@ class View:
         x0, y0, x1, y1 = self.win
         return x0 <= xy[0] < x1 and y0 <= xy[1] < y1
 
-    def predict(self, pts, lbl, prev=None):
+    def predict(self, pts, lbl, prev=None, multi=None):
         """run.predict on the current window (clicks outside it are left out); masks come back on the whole photo."""
         x0, y0, x1, y1 = self.win
         keep = [i for i, p in enumerate(pts) if self.inside(p)]
-        m, s, lo = run.predict(self.pred, [(pts[i][0] - x0, pts[i][1] - y0) for i in keep], [lbl[i] for i in keep], prev)
+        m, s, lo = run.predict(self.pred, [(pts[i][0] - x0, pts[i][1] - y0) for i in keep], [lbl[i] for i in keep],
+                               prev, multi)
         full = np.zeros((len(m), self.H, self.W), bool)
         full[:, y0:y1, x0:x1] = m
         return full, s, lo
@@ -101,7 +104,7 @@ def run_arm(pred, rgb, gt, arm):
     """Same click simulation as the head-to-head, inside the window. Returns the IoU after each click, the model
     passes the person waits for after each click (a whole-photo pass at photo open isn't counted), and the mask
     after 5 clicks (or the last one, if the sequence stopped earlier) for pictures."""
-    wrule, mrule = arm.split("_")
+    wrule, mrule, *v2 = arm.split("_")
     view = View(pred, rgb)
     pts, lbl = [run.deepest(gt)[0]], [1]
     masks, scores, lo = first_click(view, pts[0], wrule, mrule)
@@ -118,7 +121,8 @@ def run_arm(pred, rgb, gt, arm):
             k = 0
         else:  # part of the defect lies outside the window: new window around mask + positive clicks (as RITM)
             view.look(box_window(mask, [p for p, ok in zip(pts, lbl) if ok], view.W, view.H))
-            masks, scores, lo = view.predict(pts, lbl)
+            # v1: 3 masks and the first-click choice again; v2: SAM's single mask from all clicks (k = 0)
+            masks, scores, lo = view.predict(pts, lbl, multi=False if v2 else None)
             k = run.pick(masks, scores, mrule)
         mask, prev = masks[k], lo[k:k + 1]
         ious.append(run.iou(mask, gt))
@@ -175,11 +179,31 @@ def load():
     return q
 
 
+def collapses(d):
+    """(new windows cut after the first click, how many of them dropped the IoU by more than 0.3), one zoom arm's rows."""
+    n = falls = 0
+    for ious, waits in zip(d.ious.astype(str), d.waits.astype(str)):
+        v, w = [float(x) for x in ious.split()], [int(x) for x in waits.split()]
+        new = [k for k in range(1, len(v)) if w[k] > w[k - 1]]
+        n, falls = n + len(new), falls + sum(v[k] < v[k - 1] - 0.3 for k in new)
+    return n, falls
+
+
+def same_before(old, new):
+    """Largest IoU difference before v1's first new window: v2 changes nothing before it, so this should be ~0."""
+    b, worst = new.set_index(["img", "region"]).ious.astype(str), 0.0
+    for key, i1, w1 in zip(zip(old.img, old.region), old.ious.astype(str), old.waits.astype(str)):
+        v1, v2, w = [float(x) for x in i1.split()], [float(x) for x in b[key].split()], [int(x) for x in w1.split()]
+        k = next((j for j in range(1, len(w)) if w[j] > w[j - 1]), len(w))
+        worst = max(worst, max(abs(x - y) for x, y in zip(v1[:k], v2[:k])))
+    return worst
+
+
 def summarize(_args=None):
     import pandas as pd
     from scipy.stats import wilcoxon
     q = load()
-    arms = [a for a in ["none_score", "none_smallest"] + ARMS if a in set(q.arm)]
+    arms = [a for a in ["none_score", "none_smallest"] + ARMS + V2 if a in set(q.arm)]
     by = {a: q[q.arm == a] for a in arms}
     open_s = pd.read_csv(run.HERE / "timing_sam2.1-tiny.csv").open_s.median()
     lines = ["# Layer 1 zoom: results", "",
@@ -249,6 +273,41 @@ def summarize(_args=None):
                   f"Wilcoxon p {wilcoxon(d[d != 0]).pvalue:.3g} (one extra test, no correction)",
                   "- mIoU@5 on the 8 failure-case defects (worst first clicks, `docs/figures/layer1_failures_sam2.1-tiny.png`): "
                   + ", ".join(f"{x} {fail[x]:.2f}" for x in arms)]
+
+    news = [a for a in V2 if a in pv]
+    if news:
+        lines += ["", "## 6. v2: one mask when a new window is cut (README section \"v2\", rule fixed before the run)", "",
+                  "v2 rows are also in table 1. Collapse = a click where a new window was cut and the IoU fell by more "
+                  "than 0.3 (the pcb1 \"Missing\" case in the gallery). Change = v2 minus v1 mIoU@5 on the same defects; "
+                  "p (Holm) corrected for the 2 tests. Check = largest IoU difference before v1's first new window "
+                  "(v2 changes nothing before it, so it should be about 0).", ""]
+        rows, stats, ps = [], [], []
+        for new in news:
+            old = new.removesuffix("_v2")
+            d = (pv[new] - pv[old]).to_numpy(float)
+            lo, hi = run.boot_ci(d, groups)
+            (n1, f1), (n2, f2) = collapses(by[old]), collapses(by[new])
+            ps.append(wilcoxon(d[d != 0]).pvalue if (d != 0).any() else 1.0)
+            stats.append((old, new, f2 < f1, d.mean()))
+            rows.append([old.split("_")[0], f"{f1} of {n1}", f"{f2} of {n2}", f"{d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]",
+                         int((d > 0).sum()), int((d < 0).sum()), int((d == 0).sum())])
+        use = []
+        for row, (old, new, fewer, m), p in zip(rows, stats, run.holm(np.array(ps))):
+            row += [f"{p:.3g}", f"{same_before(by[old], by[new]):.4f}"]
+            use.append(new if fewer and not (m < 0 and p < 0.05) else old)
+        lines.append(run.md_table(["Window rule", "Collapses v1 (of new windows)", "Collapses v2", "mIoU@5 change",
+                                   "v2 better", "v2 worse", "Ties", "p (Holm)", "Check"], rows))
+        g = {a: (pv[a] - pv[BASELINE]).to_numpy(float) for a in use}
+        p2 = dict(zip(use, run.holm(np.array([wilcoxon(x[x != 0]).pvalue for x in g.values()]))))
+        ok = [a for a in use if g[a].mean() >= GAIN_MIN and p2[a] < 0.05 and by[a].wait1.median() <= WAIT_MAX]
+        lines += ["", f"- Step 1, v2 replaces v1 where it has fewer collapses and is not significantly lower: {', '.join(use)}",
+                  f"- Step 2, the original rule on those: qualify {', '.join(ok) or 'none'} -> **"
+                  + (f"zoom with {max(ok, key=lambda a: g[a].mean())}" if ok else "no zoom")
+                  + "** (to be confirmed by me after reading the results)"]
+        if len(use) == 2:
+            d = (pv[use[0]] - pv[use[1]]).to_numpy(float)
+            lo, hi = run.boot_ci(d, groups)
+            lines.append(f"- Side check, {use[0]} minus {use[1]}: mIoU@5 {d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]")
     (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote results.md")
 
@@ -279,6 +338,6 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["selftest", "quality", "summarize"])
     ap.add_argument("--visa", type=Path, default=run.DATA, help="folder with the VisA product folders")
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--arms", nargs="+", default=ARMS, choices=ARMS)
+    ap.add_argument("--arms", nargs="+", default=ARMS, choices=ARMS + V2)
     a = ap.parse_args()
     {"selftest": selftest, "quality": quality, "summarize": summarize}[a.cmd](a)

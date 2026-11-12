@@ -97,10 +97,11 @@ def noc(ious, thr):
     return next((i + 1 for i, v in enumerate(ious) if v >= thr), MAX_CLICKS)
 
 
-def predict(pred, pts, lbl, prev=None):
-    """3 masks on the first click; afterwards 1 mask with the previous mask fed back in (SAM's own method)."""
+def predict(pred, pts, lbl, prev=None, multi=None):
+    """3 masks on the first click; afterwards 1 mask with the previous mask fed back in (SAM's own method).
+    `multi` overrides the 3-or-1 choice (zoom v2: 1 mask when a new window is cut after several clicks)."""
     m, s, lo = pred.predict(point_coords=np.array(pts, dtype=np.float32), point_labels=np.array(lbl),
-                            mask_input=prev, multimask_output=prev is None)
+                            mask_input=prev, multimask_output=(prev is None) if multi is None else multi)
     return m.astype(bool), s, lo
 
 
