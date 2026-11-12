@@ -166,13 +166,13 @@ def load_model(name, device):
         from mobile_sam import SamPredictor, sam_model_registry
         return SamPredictor(sam_model_registry[cfg](checkpoint=str(ckpt)).to(device).eval())
     # ponytail: efficientvit's model code imports its training tools (which need onnx, onnxsim, ...) only for a
-    # training-time scheduler, and triton for an unrelated layer. SAM inference uses neither, so stub them
-    # instead of installing a training stack.
+    # training-time scheduler, and a triton GPU kernel for an RMS-norm layer. SAM inference uses neither, so stub
+    # those two efficientvit files instead of installing a training stack. (Stubbing triton itself fooled torch
+    # into thinking triton was installed.)
     from unittest.mock import MagicMock
     sys.modules.setdefault("efficientvit.apps.trainer.run_config", MagicMock())
     if importlib.util.find_spec("triton") is None:  # no triton on Windows / CPU-only torch
-        sys.modules["triton"] = MagicMock(jit=lambda f=None, **kw: f or (lambda g: g))
-        sys.modules["triton.language"] = sys.modules["triton"].language
+        sys.modules.setdefault("efficientvit.models.nn.triton_rms_norm", MagicMock())
     from efficientvit.models.efficientvit.sam import EfficientViTSamPredictor
     from efficientvit.sam_model_zoo import create_efficientvit_sam_model
     return EfficientViTSamPredictor(create_efficientvit_sam_model(cfg, True, str(ckpt)).to(device).eval())
