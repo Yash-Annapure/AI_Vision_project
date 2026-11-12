@@ -80,6 +80,9 @@ class View:
 def first_click(view, click, wrule, mrule):
     """Choose the first window by the window rule; return the first-click masks (3 candidates) in it."""
     W, H = view.W, view.H
+    if wrule == "none":  # no zoom: the whole photo, exactly as the head-to-head (used by the check)
+        view.look((0, 0, W, H))
+        return view.predict([click], [1])
     if wrule == "box":
         view.look((0, 0, W, H))  # whole photo, as the app does when the photo opens
         masks, scores, _ = view.predict([click], [1])
@@ -95,16 +98,17 @@ def first_click(view, click, wrule, mrule):
 
 
 def run_arm(pred, rgb, gt, arm):
-    """Same click simulation as the head-to-head, inside the window. Returns the IoU after each click and the
-    model passes the person waits for after each click (the box rule's whole-photo pass happens at photo open)."""
+    """Same click simulation as the head-to-head, inside the window. Returns the IoU after each click, the model
+    passes the person waits for after each click (a whole-photo pass at photo open isn't counted), and the mask
+    after 5 clicks (or the last one, if the sequence stopped earlier) for pictures."""
     wrule, mrule = arm.split("_")
     view = View(pred, rgb)
     pts, lbl = [run.deepest(gt)[0]], [1]
     masks, scores, lo = first_click(view, pts[0], wrule, mrule)
     k = run.pick(masks, scores, mrule)
     mask, prev, ious = masks[k], lo[k:k + 1], [run.iou(masks[k], gt)]
-    opened = int(wrule == "box")
-    waits = [view.passes - opened]
+    opened = int(wrule in ("box", "none"))
+    waits, shown = [view.passes - opened], mask
     while len(ious) < run.MAX_CLICKS and not (ious[-1] >= 0.90 and len(ious) >= 5) and (mask ^ gt).any():
         xy, positive = run.next_click(mask, gt)
         pts.append(xy)
@@ -119,7 +123,9 @@ def run_arm(pred, rgb, gt, arm):
         mask, prev = masks[k], lo[k:k + 1]
         ious.append(run.iou(mask, gt))
         waits.append(view.passes - opened)
-    return ious, waits
+        if len(ious) <= 5:
+            shown = mask
+    return ious, waits, shown
 
 
 # ---------- commands ----------
@@ -140,7 +146,7 @@ def quality(args):
                     print(f"{arm}: photo {i}, {time.perf_counter() - t0:.0f} s", flush=True)
                 rgb = run.rgb_of(img_path)
                 for r, (defect, gt) in enumerate(regions):
-                    ious, waits = run_arm(pred, rgb, gt, arm)
+                    ious, waits, _ = run_arm(pred, rgb, gt, arm)
                     rows.append(dict(arm=arm, product=prod, image=img_path.stem, region=r, defect=defect,
                                      area_frac=float(gt.mean()), ious=" ".join(f"{v:.4f}" for v in ious),
                                      waits=" ".join(map(str, waits))))
@@ -183,9 +189,10 @@ def summarize(_args=None):
              "## 1. Quality and waiting", "",
              "mIoU@k = average outline quality after k clicks (1.0 = perfect); **mIoU@5 is the main measure**. "
              "NoC@90 = clicks to reach 90% overlap (capped at 20); NoF@90 = share never reaching 90%. "
-             "Wait = model passes after the first click (each about "
+             "Wait = model passes the person waits for after the first click (each about "
              f"{open_s:.2f} s on the laptop CPU, whatever the window size, because the model always resizes to 1,024 px). "
-             "[ ] = 95% confidence range.", ""]
+             "Not counted: the whole-photo pass when a photo opens (no zoom and the box rule need it; the app can do it "
+             "in the background). [ ] = 95% confidence range.", ""]
     rows = []
     for a, d in by.items():
         lo, hi = run.boot_ci(d.miou5.to_numpy(float), d.img.to_numpy())
@@ -213,7 +220,8 @@ def summarize(_args=None):
 
     lines += ["", "## 3. Gain by defect size (mIoU@5 minus no zoom)", "",
               "Where zoom helps and where it stops helping: this is how \"small\" is defined (README). "
-              "Size = share of the photo; 0.01% is about 12 px across, 0.1% about 39 px, 1% about 122 px.", ""]
+              "Size = share of the photo; if the defect were a square, 0.01% would be about 12 px across, 0.1% about "
+              "39 px, 1% about 122 px (thin scratches of the same area are longer and narrower).", ""]
     tab = q.pivot_table(index="size", columns="arm", values="miou5", aggfunc="mean", observed=True)
     counts = by[BASELINE].groupby("size", observed=True).size()
     lines.append(run.md_table(["Size", "n", f"{BASELINE} (mIoU@5)"] + [f"{a} gain" for a in zoom_arms],

@@ -6,9 +6,14 @@ Status: **rule written, not run yet.** The result section is filled in only afte
 
 Does SAM 2.1 tiny draw better outlines when it looks at a window around the click instead of the whole photo? Which window rule and which first-mask choice work best, below what defect size is zoom worth it, and how much extra waiting does it cost?
 
-## Prediction (written before the run)
+## Prediction (written before the run, 2026-11-12)
 
-_To be filled in by me before the quality run._
+What I had seen when writing this: the head-to-head results and the look at four defects (first click only), where grow + smallest was best or tied on all four.
+
+- **Zoom vs no zoom after 5 clicks:** zoom will beat no zoom, by a margin of 0.05–0.1 (my best guess).
+- **Which arm wins:** no guess (I first asked what an arm is).
+- **Defect size:** zoom will help all the way down to the smallest, speckle-sized defects.
+- **Extra wait:** 2–3 seconds.
 
 ## Why
 
@@ -29,6 +34,8 @@ From the head-to-head: SAM draws its masks on a 256×256 grid, so on a VisA phot
 
 **Later clicks:** the same simulation as the head-to-head (deepest point of the biggest mistake, previous mask fed back, up to 20 clicks, stop at 90% after 5), inside the window. If a positive click lands outside the window (part of the defect was cut off), the window becomes 1.4 × the box around the mask and the positive clicks (RITM's rule), and the model reads it with all clicks inside it. IoU is always measured on the full photo.
 
+**Check before the run:** `zoom.py` with the window switched off ("none") must reproduce the head-to-head's stored IoU sequences on the same defects, so any gain comes from the zoom and not from a difference in the code.
+
 ## Measures
 
 | Measure | Meaning |
@@ -43,7 +50,7 @@ From the head-to-head: SAM draws its masks on a 256×256 grid, so on a VisA phot
 
 Each arm against no zoom (smallest first mask), defect by defect: the mIoU@5 difference with a 95% bootstrap range (resampling whole images, 5,000 times), a Wilcoxon test with Holm correction across the 4 arms, and win/loss/tie counts.
 
-## Decision rule (proposed; I confirm or change it before the run)
+## Decision rule (fixed 2026-11-12, before the run)
 
 1. An arm qualifies if its mIoU@5 is at least **0.03** above no zoom, significantly (Holm p < 0.05), with a median wait after the first click of at most **1 pass** (about 1.6 s on the laptop).
 2. Of the qualifying arms, the highest gain wins. None qualifies → no zoom.
@@ -59,7 +66,7 @@ Each arm against no zoom (smallest first mask), defect by defect: the mIoU@5 dif
 
 ## How to run
 
-Notebook `layer1_zoom.ipynb` next to this file; it calls `zoom.py`. **Data lab:** `git pull`, kernel *Python (ai-vision)*, `MACHINE = "datalab"`, run setup, the look, quality (roughly 1–2 hours), summary, figures. **Laptop:** setup and the look only (it has 30 photos).
+Notebook `layer1_zoom.ipynb` next to this file; it calls `zoom.py`. **Data lab:** `git pull`, kernel *Python (ai-vision)*, `MACHINE = "datalab"`, run every step: setup, check, look, quality (roughly 1–2 hours), summary, figures, gallery. **Laptop:** setup, check and look (it has 30 photos), and summary and figures once the result files are in the repo.
 
 ## Result
 
