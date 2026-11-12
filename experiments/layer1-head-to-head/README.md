@@ -1,6 +1,6 @@
 # Experiment: layer 1 head-to-head (click → mask)
 
-Status: **rule written, not run yet.** The result section is filled in only after the run.
+Status: **done (2026-11-12). Decision: SAM 2.1 tiny.** See "Result" at the bottom; full tables in `results.md`.
 
 ## Question
 
@@ -123,4 +123,21 @@ Clean-up after the summary: `Remove-Item -Recurse -Force .venv, .cache, data, we
 
 ## Result
 
-_Filled in after the run._
+Quality on the data lab GPU (all 2,623 defect regions, 998 photos), speed on the laptop CPU (30 photos). Full tables: `results.md`.
+
+| Model | 1st click (most confident) | 1st click (smallest) | **mIoU@5** [95% range] | Open a photo | Each click | Peak RAM |
+|---|---|---|---|---|---|---|
+| **SAM 2.1 tiny** | 0.31 | 0.33 | **0.539** [0.511, 0.566] | 1.62 s | 0.06 s | 1.1 GB |
+| EfficientViT-SAM L0 | 0.14 | 0.32 | 0.523 [0.505, 0.541] | 0.42 s | 0.06 s | 0.7 GB |
+| SAM 2.1 small | 0.29 | 0.33 | 0.506 [0.475, 0.536] | 1.93 s | 0.06 s | 1.2 GB |
+| MobileSAM | 0.17 | 0.29 | 0.505 [0.481, 0.529] | 0.94 s | 0.06 s | 0.9 GB |
+
+- **Check:** the 1-click IoU on the 58 defects in the 30 timing photos is identical on the laptop CPU and the data-lab GPU (difference 0.000 for every model), so the quality numbers hold on the laptop.
+- **Rule outcome:** all four pass the speed gate. SAM 2.1 tiny has the highest mIoU@5, and every other model is significantly worse than it (Holm p < 0.05), so it wins with both the 0.02 and the 0.05 margin.
+- **Smallest-mask trick:** helps every model's first click, most of all EfficientViT (0.14 → 0.32) and MobileSAM; small gain for SAM 2.1.
+- **Where all models struggle:** small defects (68% are under 0.1% of the photo; mIoU@5 about 0.44 vs about 0.82 above 1%), thin or speckled types (Small Cracks 0.17), and low contrast. 77–85% of defects never reach 90% within 20 clicks. This is what the zoom follow-up targets.
+- **Skipped pieces:** 16,437 pieces under 16 px, together 0.28% of all defect area; 85% sit within 2 px of a tested region (crumbly mask edges, mostly capsules). Macaroni2 has speck-cloud annotations (4.45% of its area skipped; photos 072 and 084 have no piece ≥ 16 px).
+
+**Against my prediction:** first click (0.14–0.31) and mIoU@5 (0.51–0.54) came in below my ranges (0.3–0.8 and 0.6–0.8). I expected extra clicks not to help much, but they help a lot (tiny 0.31 → 0.54 after 5). The smallest-mask trick did help, as I expected. Speed was much faster than my guess of a few seconds: clicks take 0.06 s, opening a photo 0.4–1.9 s.
+
+**Decision (mine, 2026-11-12): SAM 2.1 tiny, confirming the rule.** The pros far outweigh the cons, and the cons are manageable. It has what I was looking for: decent performance with minimal processing time. The tension I weighed: EfficientViT opens photos 4× faster and is only 0.016 lower after 5 clicks, but it is significantly worse, and its default first click is half as good. Tiny's 1.6 s open happens once per photo, not per click, and the app can prepare the next photo in the background.
