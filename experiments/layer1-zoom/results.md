@@ -14,6 +14,8 @@ mIoU@k = average outline quality after k clicks (1.0 = perfect); **mIoU@5 is the
 | grow_score | 0.413 | 0.556 | 0.637 [0.615, 0.659] | 15.091 | 62.4% | 1.000 | 2.8 | 1.729 |
 | box_smallest | 0.394 | 0.596 | 0.683 [0.668, 0.697] | 15.108 | 61.5% | 1.000 | 1.6 | 1.008 |
 | box_score | 0.347 | 0.547 | 0.652 [0.635, 0.668] | 15.143 | 62.5% | 1.000 | 1.6 | 0.990 |
+| grow_smallest_v2 | 0.422 | 0.612 | 0.688 [0.673, 0.702] | 15.101 | 61.4% | 1.000 | 2.0 | 1.239 |
+| box_smallest_v2 | 0.394 | 0.600 | 0.683 [0.669, 0.698] | 15.096 | 61.5% | 1.000 | 1.6 | 1.009 |
 
 ## 2. Each zoom arm vs no zoom (none_smallest), same defects
 
@@ -47,4 +49,17 @@ Where zoom helps and where it stops helping: this is how "small" is defined (REA
 ## 5. Side checks (added after the results; not part of the rule)
 
 - Top two arms head to head, grow_smallest minus box_smallest: mIoU@5 +0.005 [-0.001, +0.010], grow_smallest better on 1310, box_smallest better on 1245, ties 68, Wilcoxon p 0.0291 (one extra test, no correction)
-- mIoU@5 on the 8 failure-case defects (worst first clicks, `docs/figures/layer1_failures_sam2.1-tiny.png`): none_score 0.14, none_smallest 0.18, grow_smallest 0.58, grow_score 0.49, box_smallest 0.40, box_score 0.23
+- mIoU@5 on the 8 failure-case defects (worst first clicks, `docs/figures/layer1_failures_sam2.1-tiny.png`): none_score 0.14, none_smallest 0.18, grow_smallest 0.58, grow_score 0.49, box_smallest 0.40, box_score 0.23, grow_smallest_v2 0.58, box_smallest_v2 0.40
+
+## 6. v2: one mask when a new window is cut (README section "v2", rule fixed before the run)
+
+v2 rows are also in table 1. Collapse = a click where a new window was cut and the IoU fell by more than 0.3 (the pcb1 "Missing" case in the gallery). Change = v2 minus v1 mIoU@5 on the same defects; p (Holm) corrected for the 2 tests. Check = largest IoU difference before v1's first new window (v2 changes nothing before it, so it should be about 0).
+
+| Window rule | Collapses v1 (of new windows) | Collapses v2 | mIoU@5 change | v2 better | v2 worse | Ties | p (Holm) | Check |
+|---|---|---|---|---|---|---|---|---|
+| grow | 38 of 115 (26 in clicks 2-5) | 37 of 115 (6 in clicks 2-5) | +0.001 [-0.001, +0.002] | 38 | 21 | 2564 | 0.0644 | 0.0000 |
+| box | 28 of 71 (19 in clicks 2-5) | 12 of 72 (4 in clicks 2-5) | +0.000 [-0.000, +0.001] | 33 | 12 | 2578 | 0.0269 | 0.0000 |
+
+- Step 1, v2 replaces v1 where it has fewer collapses and is not significantly lower: grow_smallest_v2, box_smallest_v2
+- Step 2, the original rule on those: qualify grow_smallest_v2, box_smallest_v2 -> **zoom with grow_smallest_v2** (to be confirmed by me after reading the results)
+- Side check, grow_smallest_v2 minus box_smallest_v2: mIoU@5 +0.005 [-0.000, +0.010]

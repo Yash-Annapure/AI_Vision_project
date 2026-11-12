@@ -180,13 +180,15 @@ def load():
 
 
 def collapses(d):
-    """(new windows cut after the first click, how many of them dropped the IoU by more than 0.3), one zoom arm's rows."""
-    n = falls = 0
+    """(new windows cut after the first click, how many dropped the IoU by more than 0.3, how many of those within
+    the first 5 clicks), one zoom arm's rows."""
+    n = falls = early = 0
     for ious, waits in zip(d.ious.astype(str), d.waits.astype(str)):
         v, w = [float(x) for x in ious.split()], [int(x) for x in waits.split()]
         new = [k for k in range(1, len(v)) if w[k] > w[k - 1]]
-        n, falls = n + len(new), falls + sum(v[k] < v[k - 1] - 0.3 for k in new)
-    return n, falls
+        bad = [k for k in new if v[k] < v[k - 1] - 0.3]
+        n, falls, early = n + len(new), falls + len(bad), early + sum(k < 5 for k in bad)
+    return n, falls, early
 
 
 def same_before(old, new):
@@ -286,10 +288,11 @@ def summarize(_args=None):
             old = new.removesuffix("_v2")
             d = (pv[new] - pv[old]).to_numpy(float)
             lo, hi = run.boot_ci(d, groups)
-            (n1, f1), (n2, f2) = collapses(by[old]), collapses(by[new])
+            (n1, f1, e1), (n2, f2, e2) = collapses(by[old]), collapses(by[new])
             ps.append(wilcoxon(d[d != 0]).pvalue if (d != 0).any() else 1.0)
             stats.append((old, new, f2 < f1, d.mean()))
-            rows.append([old.split("_")[0], f"{f1} of {n1}", f"{f2} of {n2}", f"{d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]",
+            rows.append([old.split("_")[0], f"{f1} of {n1} ({e1} in clicks 2-5)", f"{f2} of {n2} ({e2} in clicks 2-5)",
+                         f"{d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]",
                          int((d > 0).sum()), int((d < 0).sum()), int((d == 0).sum())])
         use = []
         for row, (old, new, fewer, m), p in zip(rows, stats, run.holm(np.array(ps))):
