@@ -1,0 +1,264 @@
+"""Layer 1 follow-up: zoom. SAM 2.1 tiny looks at a window around the click instead of the whole photo.
+
+What is measured and why: README.md next to this file. Normally driven by layer1_zoom.ipynb; the same
+steps work from a terminal:
+  python zoom.py selftest                 # window logic on made-up masks, no model needed
+  python zoom.py quality --device cuda    # data lab: every defect, 2 window rules x 2 mask choices
+  python zoom.py summarize                # results.md from the CSVs
+"""
+import argparse
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "layer1-head-to-head"))
+import run  # noqa: E402  model loading, click simulation, data and drawing from the head-to-head
+
+MODEL, SIDE_MIN, RATIO = "sam2.1-tiny", 256, 1.4
+ARMS = [f"{w}_{m}" for w in ("grow", "box") for m in ("smallest", "score")]
+BASELINE = "none_smallest"  # no zoom, smallest first mask: the best setting from the head-to-head
+GAIN_MIN, WAIT_MAX = 0.03, 1  # decision rule (README): mIoU@5 gain needed, median model passes after the first click
+
+
+def square(cx, cy, side, W, H):
+    """Window of `side` px centred on (cx, cy), shifted to stay inside the photo (cut to the photo if bigger)."""
+    x0 = int(np.clip(cx - side // 2, 0, max(W - side, 0)))
+    y0 = int(np.clip(cy - side // 2, 0, max(H - side, 0)))
+    return x0, y0, min(x0 + side, W), min(y0 + side, H)
+
+
+def box_window(mask, pts, W, H):
+    """Box rule: RATIO x the box around the mask and the positive clicks, at least SIDE_MIN."""
+    ys, xs = np.nonzero(mask)
+    xs, ys = np.append(xs, [p[0] for p in pts]), np.append(ys, [p[1] for p in pts])
+    side = max(int(RATIO * max(np.ptp(xs), np.ptp(ys))), SIDE_MIN)
+    return square((xs.min() + xs.max()) // 2, (ys.min() + ys.max()) // 2, side, W, H)
+
+
+def has_margin(mask, win, W, H):
+    """Grow rule's stop test: the mask stays (1 - 1/RATIO) / 2 of the window (~14%) away from every window edge
+    that isn't also a photo edge, so it leaves the same room around the defect as the box rule."""
+    x0, y0, x1, y1 = win
+    ys, xs = np.nonzero(mask[y0:y1, x0:x1])
+    if not len(xs):
+        return True
+    mx, my = (x1 - x0) * (1 - 1 / RATIO) / 2, (y1 - y0) * (1 - 1 / RATIO) / 2
+    return ((x0 == 0 or xs.min() >= mx) and (y0 == 0 or ys.min() >= my)
+            and (x1 == W or xs.max() < x1 - x0 - mx) and (y1 == H or ys.max() < y1 - y0 - my))
+
+
+class View:
+    """The model looking at one window of the photo. Each new window costs one model pass (the image encoder)."""
+
+    def __init__(self, pred, rgb):
+        self.pred, self.rgb, self.win, self.passes = pred, rgb, None, 0
+        self.H, self.W = rgb.shape[:2]
+
+    def look(self, win):
+        if win != self.win:
+            x0, y0, x1, y1 = self.win = win
+            self.pred.set_image(self.rgb[y0:y1, x0:x1])
+            self.passes += 1
+
+    def inside(self, xy):
+        x0, y0, x1, y1 = self.win
+        return x0 <= xy[0] < x1 and y0 <= xy[1] < y1
+
+    def predict(self, pts, lbl, prev=None):
+        """run.predict on the current window (clicks outside it are left out); masks come back on the whole photo."""
+        x0, y0, x1, y1 = self.win
+        keep = [i for i, p in enumerate(pts) if self.inside(p)]
+        m, s, lo = run.predict(self.pred, [(pts[i][0] - x0, pts[i][1] - y0) for i in keep], [lbl[i] for i in keep], prev)
+        full = np.zeros((len(m), self.H, self.W), bool)
+        full[:, y0:y1, x0:x1] = m
+        return full, s, lo
+
+
+def first_click(view, click, wrule, mrule):
+    """Choose the first window by the window rule; return the first-click masks (3 candidates) in it."""
+    W, H = view.W, view.H
+    if wrule == "box":
+        view.look((0, 0, W, H))  # whole photo, as the app does when the photo opens
+        masks, scores, _ = view.predict([click], [1])
+        view.look(box_window(masks[run.pick(masks, scores, mrule)], [click], W, H))  # same window = no extra pass
+        return view.predict([click], [1])
+    side = SIDE_MIN
+    while True:
+        view.look(square(click[0], click[1], side, W, H))
+        masks, scores, lo = view.predict([click], [1])
+        if view.win == (0, 0, W, H) or has_margin(masks[run.pick(masks, scores, mrule)], view.win, W, H):
+            return masks, scores, lo
+        side *= 2
+
+
+def run_arm(pred, rgb, gt, arm):
+    """Same click simulation as the head-to-head, inside the window. Returns the IoU after each click and the
+    model passes the person waits for after each click (the box rule's whole-photo pass happens at photo open)."""
+    wrule, mrule = arm.split("_")
+    view = View(pred, rgb)
+    pts, lbl = [run.deepest(gt)[0]], [1]
+    masks, scores, lo = first_click(view, pts[0], wrule, mrule)
+    k = run.pick(masks, scores, mrule)
+    mask, prev, ious = masks[k], lo[k:k + 1], [run.iou(masks[k], gt)]
+    opened = int(wrule == "box")
+    waits = [view.passes - opened]
+    while len(ious) < run.MAX_CLICKS and not (ious[-1] >= 0.90 and len(ious) >= 5) and (mask ^ gt).any():
+        xy, positive = run.next_click(mask, gt)
+        pts.append(xy)
+        lbl.append(positive)
+        if view.inside(xy):
+            masks, _, lo = view.predict(pts, lbl, prev)
+            k = 0
+        else:  # part of the defect lies outside the window: new window around mask + positive clicks (as RITM)
+            view.look(box_window(mask, [p for p, ok in zip(pts, lbl) if ok], view.W, view.H))
+            masks, scores, lo = view.predict(pts, lbl)
+            k = run.pick(masks, scores, mrule)
+        mask, prev = masks[k], lo[k:k + 1]
+        ious.append(run.iou(mask, gt))
+        waits.append(view.passes - opened)
+    return ious, waits
+
+
+# ---------- commands ----------
+
+def quality(args):
+    import torch
+    torch.backends.cudnn.allow_tf32 = torch.backends.cuda.matmul.allow_tf32 = False  # plain float32, like the CPU
+    pred = run.load_model(MODEL, args.device)
+    for arm in args.arms:
+        out = HERE / f"quality_{arm}.csv"
+        if out.exists():  # resume: finished arms are skipped
+            print(f"skip {arm}: {out.name} exists")
+            continue
+        rows, t0 = [], time.perf_counter()
+        with torch.inference_mode():
+            for i, (prod, img_path, regions) in enumerate(run.cases(args.visa, {"skipped": 0})):
+                if i % 100 == 0:
+                    print(f"{arm}: photo {i}, {time.perf_counter() - t0:.0f} s", flush=True)
+                rgb = run.rgb_of(img_path)
+                for r, (defect, gt) in enumerate(regions):
+                    ious, waits = run_arm(pred, rgb, gt, arm)
+                    rows.append(dict(arm=arm, product=prod, image=img_path.stem, region=r, defect=defect,
+                                     area_frac=float(gt.mean()), ious=" ".join(f"{v:.4f}" for v in ious),
+                                     waits=" ".join(map(str, waits))))
+        run.write_csv(out, rows)
+
+
+def load():
+    """One row per arm x defect (the no-zoom rows come from the head-to-head), with derived columns."""
+    import pandas as pd
+    base = pd.read_csv(run.HERE / "quality_sam2.1-tiny.csv")
+    parts = [base.assign(arm=f"none_{rule}", ious=base[f"ious_{rule}"], waits="0") for rule in ("score", "smallest")]
+    parts += [pd.read_csv(p) for p in sorted(HERE.glob("quality_*.csv"))]
+    cols = ["arm", "product", "image", "region", "defect", "area_frac", "ious", "waits"]
+    q = pd.concat([p[cols] for p in parts], ignore_index=True)
+    q["img"] = q["product"] + "/" + q["image"].astype(str).str.zfill(3)
+    curves = q.ious.astype(str).str.split().map(lambda v: [float(x) for x in v])
+    q["curve"] = curves.map(lambda v: v + [v[-1]] * (run.MAX_CLICKS - len(v)))
+    for k in (1, 3, 5):
+        q[f"miou{k}"] = q.curve.map(lambda v, k=k: v[k - 1])
+    q["noc90"] = curves.map(lambda v: run.noc(v, 0.90))
+    q["nof90"] = curves.map(lambda v: float(max(v) < 0.90))
+    waits = q.waits.astype(str).str.split().map(lambda v: [int(x) for x in v])
+    q["wait1"], q["wait5"] = waits.map(lambda v: v[0]), waits.map(lambda v: v[min(4, len(v) - 1)])
+    q["size"] = pd.cut(q.area_frac, [0, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 1],
+                       labels=["< 0.01%", "0.01-0.03%", "0.03-0.1%", "0.1-0.3%", "0.3-1%", "> 1%"])
+    return q
+
+
+def summarize(_args=None):
+    import pandas as pd
+    from scipy.stats import wilcoxon
+    q = load()
+    arms = [a for a in ["none_score", "none_smallest"] + ARMS if a in set(q.arm)]
+    by = {a: q[q.arm == a] for a in arms}
+    open_s = pd.read_csv(run.HERE / "timing_sam2.1-tiny.csv").open_s.median()
+    lines = ["# Layer 1 zoom: results", "",
+             "Generated by `zoom.py summarize`. The protocol and the decision rule are in README.md (written before the run). "
+             f"SAM 2.1 tiny, {len(by[BASELINE])} defect regions. Arm = window rule + first-mask choice "
+             "(none = no zoom, the head-to-head result; score = most confident mask).", "",
+             "## 1. Quality and waiting", "",
+             "mIoU@k = average outline quality after k clicks (1.0 = perfect); **mIoU@5 is the main measure**. "
+             "NoC@90 = clicks to reach 90% overlap (capped at 20); NoF@90 = share never reaching 90%. "
+             "Wait = model passes after the first click (each about "
+             f"{open_s:.2f} s on the laptop CPU, whatever the window size, because the model always resizes to 1,024 px). "
+             "[ ] = 95% confidence range.", ""]
+    rows = []
+    for a, d in by.items():
+        lo, hi = run.boot_ci(d.miou5.to_numpy(float), d.img.to_numpy())
+        rows.append([a, d.miou1.mean(), d.miou3.mean(), f"{d.miou5.mean():.3f} [{lo:.3f}, {hi:.3f}]", d.noc90.mean(),
+                     f"{100 * d.nof90.mean():.1f}%", d.wait1.median(), f"{d.wait1.mean() * open_s:.1f}", d.wait5.mean()])
+    lines.append(run.md_table(["Arm", "mIoU@1", "mIoU@3", "mIoU@5 (main)", "NoC@90", "NoF@90",
+                               "Wait median (passes)", "Wait mean (s, laptop)", "Passes in 5 clicks"], rows))
+
+    lines += ["", f"## 2. Each zoom arm vs no zoom ({BASELINE}), same defects", "",
+              "mIoU@5 difference (positive = zoom better) with its 95% range, wins/losses/ties per defect, and p (Holm) "
+              "= chance of a difference this big if there were none, corrected for testing 4 arms; below 0.05 = real.", ""]
+    pv = q.pivot_table(index=["img", "region"], columns="arm", values="miou5").dropna()
+    groups = pv.index.get_level_values("img").to_numpy()
+    zoom_arms = [a for a in ARMS if a in pv]
+    raw, rows = [], []
+    for a in zoom_arms:
+        d = (pv[a] - pv[BASELINE]).to_numpy(float)
+        lo, hi = run.boot_ci(d, groups)
+        raw.append(wilcoxon(d[d != 0]).pvalue if (d != 0).any() else 1.0)
+        rows.append([a, f"{d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]", int((d > 0).sum()), int((d < 0).sum()), int((d == 0).sum())])
+    adj = run.holm(np.array(raw)) if raw else []
+    for row, p in zip(rows, adj):
+        row.append(f"{p:.3g}")
+    lines.append(run.md_table(["Arm", "mIoU@5 gain", "Zoom better", "Zoom worse", "Ties", "p (Holm)"], rows))
+
+    lines += ["", "## 3. Gain by defect size (mIoU@5 minus no zoom)", "",
+              "Where zoom helps and where it stops helping: this is how \"small\" is defined (README). "
+              "Size = share of the photo; 0.01% is about 12 px across, 0.1% about 39 px, 1% about 122 px.", ""]
+    tab = q.pivot_table(index="size", columns="arm", values="miou5", aggfunc="mean", observed=True)
+    counts = by[BASELINE].groupby("size", observed=True).size()
+    lines.append(run.md_table(["Size", "n", f"{BASELINE} (mIoU@5)"] + [f"{a} gain" for a in zoom_arms],
+                              [[s, int(counts.get(s, 0)), tab.loc[s, BASELINE]]
+                               + [f"{tab.loc[s, a] - tab.loc[s, BASELINE]:+.3f}" for a in zoom_arms] for s in tab.index]))
+
+    lines += ["", "## 4. Decision rule applied (from README, fixed before the run)", ""]
+    if zoom_arms:
+        sig = dict(zip(zoom_arms, adj))
+        gain = {a: (pv[a] - pv[BASELINE]).mean() for a in zoom_arms}
+        ok = [a for a in zoom_arms if gain[a] >= GAIN_MIN and sig[a] < 0.05 and by[a].wait1.median() <= WAIT_MAX]
+        lines.append(f"- Arms with a gain of at least {GAIN_MIN}, significant, and a median wait of at most {WAIT_MAX} "
+                     f"pass after the first click: {', '.join(ok) or 'none'}")
+        outcome = f"zoom with {max(ok, key=gain.get)}" if ok else "no zoom"
+        lines.append(f"- Rule outcome: **{outcome}** (to be confirmed by me after reading the results)")
+    (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("wrote results.md")
+
+
+def selftest(_args=None):
+    W, H = 1000, 800
+    assert square(10, 10, 256, W, H) == (0, 0, 256, 256)  # pushed inside the photo
+    assert square(990, 790, 256, W, H) == (744, 544, 1000, 800)
+    assert square(500, 400, 4096, W, H) == (0, 0, 1000, 800)  # bigger than the photo: the whole photo
+    small = np.zeros((H, W), bool)
+    small[390:410, 490:510] = True  # 20 px defect
+    big = np.zeros((H, W), bool)
+    big[300:500, 400:600] = True  # 200 px defect: fits in 256 px, but with no room around it
+    corner = np.zeros((H, W), bool)
+    corner[0:20, 0:20] = True  # defect in the photo's corner
+    assert has_margin(small, square(500, 400, 256, W, H), W, H)
+    assert not has_margin(big, square(500, 400, 256, W, H), W, H)  # the PCB-dirt case from the look
+    assert has_margin(big, square(500, 400, 512, W, H), W, H)  # one doubling gives it room
+    assert has_margin(corner, square(5, 5, 256, W, H), W, H)  # photo edges don't count
+    assert box_window(small, [(500, 400)], W, H) == square(499, 399, 256, W, H)  # tiny box: minimum window
+    b = box_window(big, [(500, 400)], W, H)
+    assert b[2] - b[0] == int(RATIO * 199)  # 1.4 x the box
+    print("selftest ok")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["selftest", "quality", "summarize"])
+    ap.add_argument("--visa", type=Path, default=run.DATA, help="folder with the VisA product folders")
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--arms", nargs="+", default=ARMS, choices=ARMS)
+    a = ap.parse_args()
+    {"selftest": selftest, "quality": quality, "summarize": summarize}[a.cmd](a)
