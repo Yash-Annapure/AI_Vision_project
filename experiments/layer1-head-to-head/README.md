@@ -21,12 +21,14 @@ All four are Apache 2.0. Weights are downloaded into `weights/` (git-ignored).
 
 | Name | Checkpoint |
 |---|---|
-| SAM 2.1 tiny | `sam2.1_hiera_tiny.pt` (dl.fbaipublicfiles.com/segment_anything_2/092824/) |
-| SAM 2.1 small | `sam2.1_hiera_small.pt` (same place) |
+| SAM 2.1 tiny | `sam2.1_hiera_tiny.pt` (dl.fbaipublicfiles.com/segment_anything_2/092824/; laptop: huggingface.co/facebook/sam2.1-hiera-tiny) |
+| SAM 2.1 small | `sam2.1_hiera_small.pt` (same two places, `sam2.1-hiera-small`) |
 | MobileSAM | `mobile_sam.pt` (github.com/ChaoningZhang/MobileSAM, weights/) |
 | EfficientViT-SAM L0 | `efficientvit_sam_l0.pt` (huggingface.co/mit-han-lab/efficientvit-sam) |
 
 If a model can't be installed on a machine, it is dropped for that machine and the reason is written here.
+
+The certificate of dl.fbaipublicfiles.com expired on 2026-11-11, after the data lab had downloaded the SAM 2.1 weights and before the laptop did. The laptop takes them from Meta's own Hugging Face pages instead. The files are the same: SHA-256 `7402e0d8…34be69` (tiny) and `6d1aa6f3…c4d38` (small), the same on the data lab (`sha256sum`) and in Hugging Face's file list.
 
 ## Data
 

@@ -33,10 +33,12 @@ HELD_OUT = {"fryum", "pipe_fryum"}  # untouched until the final unseen-product t
 TIMING_IMAGES = {"000", "001", "002"}
 MAX_CLICKS, MIN_PX, N_RANDOM, SEED = 20, 16, 5, 0
 RULES = ("score", "smallest")  # first-click mask choice used for the click sequences
-FB = "https://dl.fbaipublicfiles.com/segment_anything_2/092824/"
+# Meta's own Hugging Face copies: the original dl.fbaipublicfiles.com/segment_anything_2/092824/ certificate
+# expired on 2026-11-11. Same files (same SHA-256 as the copies the quality run used).
+FB = "https://huggingface.co/facebook/sam2.1-hiera-{}/resolve/main/"
 MODELS = {
-    "sam2.1-tiny": ("sam2", "configs/sam2.1/sam2.1_hiera_t.yaml", FB + "sam2.1_hiera_tiny.pt"),
-    "sam2.1-small": ("sam2", "configs/sam2.1/sam2.1_hiera_s.yaml", FB + "sam2.1_hiera_small.pt"),
+    "sam2.1-tiny": ("sam2", "configs/sam2.1/sam2.1_hiera_t.yaml", FB.format("tiny") + "sam2.1_hiera_tiny.pt"),
+    "sam2.1-small": ("sam2", "configs/sam2.1/sam2.1_hiera_s.yaml", FB.format("small") + "sam2.1_hiera_small.pt"),
     "mobilesam": ("mobilesam", "vit_t", "https://github.com/ChaoningZhang/MobileSAM/raw/master/weights/mobile_sam.pt"),
     "efficientvit-sam-l0": ("evit", "efficientvit-sam-l0",
                             "https://huggingface.co/mit-han-lab/efficientvit-sam/resolve/main/efficientvit_sam_l0.pt"),
