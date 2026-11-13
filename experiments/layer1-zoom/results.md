@@ -86,3 +86,12 @@ IoU is harsh on small and thin shapes. An outline only 1 px too big all round gi
 | 37 px or more | 869 | 31.1% | 0.91 |
 | scratches and cracks | 718 | 95.1% | 0.71 |
 | other defect types | 1905 | 48.7% | 0.90 |
+
+## 8. Growth cap: after 512 px, go straight to the whole photo (decided after the results)
+
+Computed exactly from the stored runs: a defect whose window would grow past 512 px (118 of 2623) jumps to the whole photo, which is exactly the no-zoom path (check: the 17 defects that already grew to the whole photo match no zoom, largest IoU difference 0.00000). The whole-photo pass is done when the photo opens, so the jump adds no wait after the click. Waits = model passes after the first click.
+
+| Arm | mIoU@5 [95% range] | vs no zoom | vs grow_smallest_v2 | 1 pass | 2 passes | 3+ passes |
+|---|---|---|---|---|---|---|
+| grow_smallest_v2 | 0.688 [0.673, 0.702] | +0.135 [+0.115, +0.157] | +0.000 [+0.000, +0.000] | 83.9% | 11.6% | 4.5% |
+| capped | 0.688 [0.673, 0.702] | +0.135 [+0.115, +0.157] | +0.000 [-0.001, +0.001] | 83.9% | 16.1% | 0.0% |

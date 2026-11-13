@@ -344,6 +344,26 @@ def summarize(_args=None):
                             for name, m in (("all", side > 0), ("under 37 px (if square)", side < 37),
                                             ("37 px or more", side >= 37), ("scratches and cracks", thin),
                                             ("other defect types", ~thin))])]
+
+    if "grow_smallest_v2" in pv:  # growth cap: exact from the stored runs, no new run needed
+        a = "grow_smallest_v2"
+        g, n = (by[x].set_index(["img", "region"]).reindex(pv.index) for x in (a, BASELINE))
+        jump, whole = (g.wait1 >= 3).to_numpy(), (g.wait1 == 4).to_numpy()
+        check = max(abs(float(x) - float(y)) for i1, i2 in zip(g.ious[whole].astype(str), n.ious[whole].astype(str))
+                    for x, y in zip(i1.split(), i2.split()))
+        capped = np.where(jump, pv[BASELINE], pv[a])
+        cell = lambda x, f="+.3f": "{:{f}} [{:{f}}, {:{f}}]".format(x.mean(), *run.boot_ci(x, groups), f=f)
+        rows = []
+        for name, v, w in ((a, pv[a].to_numpy(float), g.wait1.to_numpy()), ("capped", capped, np.minimum(g.wait1, 2))):
+            rows.append([name, cell(v, ".3f"), cell(v - pv[BASELINE].to_numpy(float)), cell(v - pv[a].to_numpy(float)),
+                         f"{100 * (w == 1).mean():.1f}%", f"{100 * (w == 2).mean():.1f}%", f"{100 * (w >= 3).mean():.1f}%"])
+        lines += ["", "## 8. Growth cap: after 512 px, go straight to the whole photo (decided after the results)", "",
+                  f"Computed exactly from the stored runs: a defect whose window would grow past 512 px "
+                  f"({jump.sum()} of {len(jump)}) jumps to the whole photo, which is exactly the no-zoom path (check: the "
+                  f"{whole.sum()} defects that already grew to the whole photo match no zoom, largest IoU difference "
+                  f"{check:.5f}). The whole-photo pass is done when the photo opens, so the jump adds no wait after the click. "
+                  "Waits = model passes after the first click.", "",
+                  run.md_table(["Arm", "mIoU@5 [95% range]", "vs no zoom", f"vs {a}", "1 pass", "2 passes", "3+ passes"], rows)]
     (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote results.md")
 
