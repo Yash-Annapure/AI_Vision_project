@@ -2,12 +2,26 @@
 
 Collected while the experiments run, so nothing is lost before the app is built. Each line says where it was decided.
 
+## Quality checks inside the app, decided 2026-11-13 (`report_notes.md`)
+
+Every check, because they are also good internal feedback data ("its really good internal feedback data"):
+
+- **Gold items:** images with a known answer (VisA ground truth) mixed invisibly into the queue; measures each person's accuracy with the tool.
+- **Accepted without change:** log every AI suggestion accepted unchanged, and send a sample of them to review (the standard guard against automation bias).
+- **Dismissals and overrides logged:** a rising rate is the early sign that people stop trusting the highlights.
+- **Double labeling of a share of images:** agreement between people per defect type; low agreement points to unclear guidelines.
+- **Routing:** highlight only when unsure, offered outline when sure (layer 2 below).
+- **Outside the app:** the customer's own checks (for example sampling on the line, ISO 2859-1); the report says how the tool fits into them.
+
+**Realistic failure test:** the classmate study measures **person alone vs person + AI**: share of defects found (per defect type), outline quality against the ground truth, time, and how often a bad suggestion was accepted. The reference point from the literature: a person alone catches about 80% of defects.
+
 ## Layer 2 (proposals), decided 2026-11-13 (`docs/layer1_limitations.md`)
 
 - **Highlight, not a message:** areas that differ from good parts get a visual glow; no defect name at that moment.
 - **Offered outline only when good enough:** accept / adjust / reject, shown only if adjusting is easier than drawing from scratch; otherwise the highlight only.
 - **When nothing is found:** "No anomalies found. Small or faint defects can still be missed."
-- Suggested, to confirm: a "not a defect" button on glow-only highlights.
+- **"Not a defect" button** on highlights; a dismissal adds that area to layer 2's memory of normal (training-free memory-bank correction), so the same false alarm doesn't come back.
+- **Success rules (from established methods, `report_notes.md`):** alarm threshold set from good photos only (MVTec AD 2 rule: mean + 3 standard deviations of the anomaly scores on defect-free photos); worth having if it handles at least 7 of 10 photos correctly (below about 70% an aid is worse than none, Wickens & Dixon 2007); catch rate reported per defect type, especially layer 1's weak types.
 
 ## Layer 1 (outline from clicks)
 
