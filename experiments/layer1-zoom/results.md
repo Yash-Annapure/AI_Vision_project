@@ -95,3 +95,30 @@ Computed exactly from the stored runs: a defect whose window would grow past 512
 |---|---|---|---|---|---|---|
 | grow_smallest_v2 | 0.688 [0.673, 0.702] | +0.135 [+0.115, +0.157] | +0.000 [+0.000, +0.000] | 83.9% | 11.6% | 4.5% |
 | capped | 0.688 [0.673, 0.702] | +0.135 [+0.115, +0.157] | +0.000 [-0.001, +0.001] | 83.9% | 16.1% | 0.0% |
+
+## 9. Does contrast still matter after zoom?
+
+Contrast = colour difference between the defect and a 7 px ring around it (head-to-head). Spearman = how closely contrast and mIoU@5 rise together (0 = no link, 1 = always). Cells: mIoU@5 per size band and contrast third. Contrast vs size: Spearman 0.16 (nearly unrelated, so contrast is its own factor).
+
+**none_smallest** (Spearman 0.49)
+
+| Size | low contrast | mid | high |
+|---|---|---|---|
+| < 0.01% | 0.192 | 0.303 | 0.480 |
+| 0.01-0.03% | 0.351 | 0.552 | 0.727 |
+| 0.03-0.1% | 0.534 | 0.710 | 0.761 |
+| 0.1-0.3% | 0.545 | 0.768 | 0.835 |
+| 0.3-1% | 0.662 | 0.811 | 0.865 |
+| > 1% | 0.731 | 0.678 | 0.969 |
+
+**grow_smallest_v2** (Spearman 0.57)
+
+| Size | low contrast | mid | high |
+|---|---|---|---|
+| < 0.01% | 0.478 | 0.626 | 0.741 |
+| 0.01-0.03% | 0.492 | 0.680 | 0.827 |
+| 0.03-0.1% | 0.552 | 0.759 | 0.838 |
+| 0.1-0.3% | 0.568 | 0.766 | 0.867 |
+| 0.3-1% | 0.663 | 0.789 | 0.871 |
+| > 1% | 0.787 | 0.709 | 0.943 |
+

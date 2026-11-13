@@ -364,6 +364,21 @@ def summarize(_args=None):
                   f"{check:.5f}). The whole-photo pass is done when the photo opens, so the jump adds no wait after the click. "
                   "Waits = model passes after the first click.", "",
                   run.md_table(["Arm", "mIoU@5 [95% range]", "vs no zoom", f"vs {a}", "1 pass", "2 passes", "3+ passes"], rows)]
+    if "grow_smallest_v2" in pv:  # contrast (computed in the head-to-head): still a factor after zoom?
+        from scipy.stats import spearmanr
+        h = pd.read_csv(run.HERE / "quality_sam2.1-tiny.csv")[["product", "image", "region", "contrast"]]
+        c = q[q.arm.isin([BASELINE, "grow_smallest_v2"])].astype({"image": int}).merge(h, on=["product", "image", "region"])
+        c["third"] = pd.qcut(c.contrast, 3, labels=["low", "mid", "high"])
+        lines += ["", "## 9. Does contrast still matter after zoom?", "",
+                  "Contrast = colour difference between the defect and a 7 px ring around it (head-to-head). Spearman = how "
+                  "closely contrast and mIoU@5 rise together (0 = no link, 1 = always). Cells: mIoU@5 per size band and "
+                  f"contrast third. Contrast vs size: Spearman {spearmanr(c.contrast, c.area_frac).statistic:.2f} "
+                  "(nearly unrelated, so contrast is its own factor).", ""]
+        for a in (BASELINE, "grow_smallest_v2"):
+            x = c[c.arm == a]
+            t = x.pivot_table(index="size", columns="third", values="miou5", aggfunc="mean", observed=True)
+            lines += [f"**{a}** (Spearman {spearmanr(x.contrast, x.miou5).statistic:.2f})", "",
+                      run.md_table(["Size", "low contrast", "mid", "high"], [[s] + list(t.loc[s]) for s in t.index]), ""]
     (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote results.md")
 
