@@ -1,6 +1,6 @@
 # Experiment: layer 2 -> layer 1 handover
 
-Status: **built and smoke-tested on the laptop; plan written, prediction and rule to confirm before the data-lab run.**
+Status: **built, reviewed and smoke-tested on the laptop; plan written, prediction and rule to confirm before the data-lab run.**
 
 ## Question
 
@@ -20,9 +20,9 @@ An outline is **offered** only if it sits on the hot spot; otherwise the person 
 
 - **Products and photos:** the look's three (pcb4 "Missing", macaroni1 and chewinggum "Small Cracks": layer 1's weak cases), the same good photos (200 memory / 50 thresholds / 50 check) and all defect photos.
 - **Layer 2:** the look's two best variants, PatchCore tiled and AnomalyDINO tiled (`../layer2-look/look2.py`), same thresholds. The notebook first checks that they reproduce the look's scores.
-- **Spots:** on a flagged photo, up to 3 local peaks of the glow above the pixel threshold, at least 64 px apart.
+- **Spots:** on a flagged photo, up to 10 local peaks of the glow above the pixel threshold, at least 64 px apart. (First planned as 3; the review found that 34% of chewing gum's, 63% of macaroni1's and 72% of pcb4's defects sit on photos with more than 3 defects, so 3 would have undercounted the handover. Clutter is reported as offers per flagged defect photo.)
 - **Layer 1:** SAM 2.1 tiny's first outline from the spot: grow window 256 → 512 → whole photo (the growth cap), smallest of the 3 masks (`../layer1-zoom/README.md`).
-- **Offer rule ("sits on the hot spot"):** at least half of the outline lies where the glow is at least half as hot as at the spot.
+- **Offer rule ("sits on the hot spot"):** at least half of the outline lies in the spot's hot core: the pixels at least halfway from the good-photo level (the pixel threshold) up to the spot's peak. Measured from the good-photo level, not from zero, because anomaly maps never go down to zero (from zero, "half the peak" would cover most of the photo and the rule would pass almost anything; found in the review). Both halves are fixed before the run, not tuned.
 - **Reference:** layer 1's first outline from a perfect click (the defect's deepest point), same window rule.
 
 ## Measures
@@ -30,10 +30,12 @@ An outline is **offered** only if it sits on the hot spot; otherwise the person 
 | Measure | Meaning |
 |---|---|
 | Defects with a near-correct offered outline | The person is handed an outline of this defect with tolerant IoU 0.75 or more (1 px of edge forgiven) before any click; also for the weak type |
-| Perfect click: near-correct first outline | The same from the ideal click: the best start layer 2 could hand over |
+| Defect photos with a near-correct offered outline | The same per photo: at least one offered outline on the photo is near-correct |
+| Offers per flagged defect photo | How many outlines a flagged photo shows (clutter) |
+| Perfect click: near-correct first outline | The same from the ideal click: the best start layer 2 could hand over. It needs no flag (the person clicks), while the handover needs layer 2 to flag the photo and place a spot, so the gap is everything starting from layer 2 costs |
 | Offered outlines that are near-correct | Of everything offered, how much was right: the trust number |
 | Near-correct outlines that were offered | How many good outlines the rule lets through |
-| Spot inside a defect | Layer 2 points at the right place at all |
+| Spot on or next to the defect | Layer 2 points at the right place at all: a spot on the defect or within 16 px (a thin crack is only 3–5 px wide, so "exactly inside" would undercount) |
 | Offers per good photo | False offers |
 | Layer 1 passes per flagged photo | Cost (about 1.6 s per pass on a laptop CPU) |
 
@@ -52,7 +54,7 @@ The look's open issues stay open for now: the false-alarm budget isn't kept with
 
 ## How to run (data lab)
 
-`git pull`, open `layer2_handover.ipynb` with the *Python (ai-vision)* kernel, run all cells (about 20–40 minutes; the good photos are already there from the look). Push `results.md`, the three CSVs and `docs/figures/layer2_handover_*.png`.
+`git pull`, open `layer2_handover.ipynb` with the *Python (ai-vision)* kernel, run all cells (about 30–60 minutes; the good photos are already there from the look). Push `results.md`, the three CSVs and `docs/figures/layer2_handover_*.png`.
 
 ## Result
 
