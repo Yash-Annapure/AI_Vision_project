@@ -40,7 +40,7 @@ Better/worse = IoU after 5 clicks differs from "as is" by more than 0.01.
 
 - **Contrast boost:** big swings both ways. It rescues one chewing-gum crack (0.01 → 0.44) and hurts the macaroni chip (0.43 → 0.20), where the picture shows the boosted surface texture outlined. Without the one rescue its average change is negative (−0.02).
 - **Sharper enlargement:** mostly small changes, two real gains (macaroni2 scratch 0.30 → 0.49, chewing-gum crack 0.48 → 0.63), worst loss −0.06 (pcb1 bent). The closer of the two, but 6 of 12 is not "most", and most pictures look the same.
-- **Against the bar set before the look** ("clearly better on most of them and visibly better in the pictures"): neither filter passes.
+- **Against the bar set before the look** ("clearly better on most of them and visibly better in the pictures"): neither filter passes. **Decision (2026-11-13): no filter on the model's view;** contrast and sharpness become display-only controls for the person in the app (`docs/app_notes.md`).
 
 **Look B, plain vs tolerant IoU on all 58 laptop defects** (chosen zoom setup, window as is, `docs/figures/extras_tolerant_look.png`):
 
