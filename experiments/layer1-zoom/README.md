@@ -1,6 +1,6 @@
 # Experiment: layer 1 zoom (window around the click)
 
-Status: **v1 run, decision deferred; v2 (a fix found in the v1 gallery) written, not run yet.** Each result section is filled in only after its run.
+Status: **done. Decision: zoom with grow_smallest_v2** (v1, then v2 with a fix found in the v1 gallery). Each result section was filled in only after its run.
 
 ## Question
 
@@ -112,6 +112,26 @@ mIoU@5 = average outline quality after 5 clicks (1.0 = perfect). Wait = model pa
 
 **How to run:** notebook step 8 (8a laptop check, 8b data lab run, about half of step 4's time), then step 5, the first cell of step 6, and Figure 7.
 
-## Result (v2)
+## Result (v2, 2026-11-12)
 
-_Filled in after the v2 run._
+Full tables in `results.md` (sections 1, 3, 6, 7), Figure 7 `docs/figures/zoom_v2.png`.
+
+| | grow, v1 → v2 | box, v1 → v2 |
+|---|---|---|
+| mIoU@5 | 0.687 → 0.688 | 0.683 → 0.683 |
+| Collapses in clicks 2–5 (count in mIoU@5) | 26 → 6 | 19 → 4 |
+| Collapses in clicks 6–20 (long sessions only) | 12 → 31 | 9 → 8 |
+| Check: identical before the first new window | 0.0000 | 0.0000 |
+
+Collapse = a click where a new window was cut and the outline fell by more than 0.3.
+
+- **The fix worked where it was aimed:** early collapses fell by about three quarters for both rules (pcb1 "Missing": v1 0.95 → 0.10 at click 5, v2 0.95 → 0.97). For grow, some collapses moved later instead of disappearing. Claude's reading (not tested): a new window still throws the previous mask away and rebuilds from the clicks alone, which sometimes fails with 10–20 mixed clicks on bigger PCB "Missing" and dirt defects. They don't affect mIoU@5, hit about 1% of defects, and the app's undo reverses them. Left as a known limitation: a v3 tuned on the same defects would edge toward fitting the tuning set.
+- **Rule:** v2 replaces v1 for both window rules; the original rule then picks **grow_smallest_v2**. Directly against box_smallest_v2: +0.005 [−0.000, +0.010], a near-tie.
+- **8 failure cases:** grow_smallest_v2 0.58, box_smallest_v2 0.40, no zoom 0.18 (mIoU@5).
+- **Against my prediction ("grow will come out ahead"):** right by the rule, by a hair.
+- **"Small" (decision rule step 3):** grow_smallest_v2's gain is positive in every size band except 0.3–1% of the photo (−0.004, a tie). The app can't know the size before the first mask, and the grow window already widens for big defects, so in practice the app always zooms (Claude's reading of the rule). Checked on the held-out Fryum family in the final unseen-product test.
+- **Why 61% never reach 90% (section 7):** IoU is harsh on small and thin shapes. An outline only 1 px too big all round gives IoU below 0.90 for any defect under 37 px across (if square), and 66.9% of our defects are that small. Under 37 px, 76.5% never reach 90% (median best IoU 0.82); 37 px or more, 31.1% (0.91). Scratches and cracks: 95.1% (0.71), since 1 px extra on each side of a 3 px scratch gives 0.60. VisA's hand-drawn outlines are unlikely to be exact to the pixel, so this is largely edge tolerance, not model failure. Boundary IoU (Cheng et al., CVPR 2021) is a metric designed for this.
+
+**Decision (mine, 2026-11-13): zoom with grow_smallest_v2.** My reason: "it's more reliable". Where the data backs that: the hard thin defects (0.58 vs 0.40 on the failure cases) and the first clicks; box_smallest_v2 has fewer late collapses (8 vs 31) and a steadier one-pass wait.
+
+**Layer 1 setup:** SAM 2.1 tiny, grow window (256 px start, doubling until the mask leaves ~14% room), smallest of the 3 first-click masks, a new box window when a positive click lands outside, with one mask from all clicks.

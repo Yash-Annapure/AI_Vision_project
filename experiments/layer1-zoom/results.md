@@ -32,14 +32,14 @@ mIoU@5 difference (positive = zoom better) with its 95% range, wins/losses/ties 
 
 Where zoom helps and where it stops helping: this is how "small" is defined (README). Size = share of the photo; if the defect were a square, 0.01% would be about 12 px across, 0.1% about 39 px, 1% about 122 px (thin scratches of the same area are longer and narrower).
 
-| Size | n | none_smallest (mIoU@5) | grow_smallest gain | grow_score gain | box_smallest gain | box_score gain |
-|---|---|---|---|---|---|---|
-| < 0.01% | 917 | 0.298 | +0.295 | +0.174 | +0.290 | +0.227 |
-| 0.01-0.03% | 414 | 0.563 | +0.121 | +0.088 | +0.111 | +0.079 |
-| 0.03-0.1% | 457 | 0.673 | +0.050 | +0.026 | +0.048 | +0.031 |
-| 0.1-0.3% | 470 | 0.741 | +0.020 | +0.012 | +0.019 | +0.005 |
-| 0.3-1% | 216 | 0.774 | -0.000 | +0.009 | -0.004 | -0.001 |
-| > 1% | 149 | 0.815 | -0.001 | +0.031 | -0.002 | +0.012 |
+| Size | n | none_smallest (mIoU@5) | grow_smallest gain | grow_score gain | box_smallest gain | box_score gain | grow_smallest_v2 gain | box_smallest_v2 gain |
+|---|---|---|---|---|---|---|---|---|
+| < 0.01% | 917 | 0.298 | +0.295 | +0.174 | +0.290 | +0.227 | +0.295 | +0.290 |
+| 0.01-0.03% | 414 | 0.563 | +0.121 | +0.088 | +0.111 | +0.079 | +0.121 | +0.111 |
+| 0.03-0.1% | 457 | 0.673 | +0.050 | +0.026 | +0.048 | +0.031 | +0.049 | +0.047 |
+| 0.1-0.3% | 470 | 0.741 | +0.020 | +0.012 | +0.019 | +0.005 | +0.020 | +0.020 |
+| 0.3-1% | 216 | 0.774 | -0.000 | +0.009 | -0.004 | -0.001 | -0.004 | -0.004 |
+| > 1% | 149 | 0.815 | -0.001 | +0.031 | -0.002 | +0.012 | +0.016 | +0.005 |
 
 ## 4. Decision rule applied (from README, fixed before the run)
 
@@ -63,3 +63,15 @@ v2 rows are also in table 1. Collapse = a click where a new window was cut and t
 - Step 1, v2 replaces v1 where it has fewer collapses and is not significantly lower: grow_smallest_v2, box_smallest_v2
 - Step 2, the original rule on those: qualify grow_smallest_v2, box_smallest_v2 -> **zoom with grow_smallest_v2** (to be confirmed by me after reading the results)
 - Side check, grow_smallest_v2 minus box_smallest_v2: mIoU@5 +0.005 [-0.000, +0.010]
+
+## 7. Why so many defects never reach 90% (grow_smallest_v2)
+
+IoU is harsh on small and thin shapes. An outline only 1 px too big all round gives (s / (s + 2))^2 for a square of side s: 0.69 at 10 px, 0.83 at 21 px (the median defect), below 0.90 for anything under 37 px. On a 3 px wide scratch, 1 px extra on each side gives 3 / 5 = 0.60. 66.9% of the defects are under 37 px (if square). VisA's hand-drawn outlines are unlikely to be exact to the pixel, so part of "never reaches 90%" is edge tolerance, not model failure. Best IoU = the highest reached within 20 clicks.
+
+| Defects | n | Never reach 90% | Median best IoU |
+|---|---|---|---|
+| all | 2623 | 61.4% | 0.87 |
+| under 37 px (if square) | 1754 | 76.5% | 0.82 |
+| 37 px or more | 869 | 31.1% | 0.91 |
+| scratches and cracks | 718 | 95.1% | 0.71 |
+| other defect types | 1905 | 48.7% | 0.90 |

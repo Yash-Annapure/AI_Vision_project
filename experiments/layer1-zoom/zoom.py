@@ -250,9 +250,10 @@ def summarize(_args=None):
               "39 px, 1% about 122 px (thin scratches of the same area are longer and narrower).", ""]
     tab = q.pivot_table(index="size", columns="arm", values="miou5", aggfunc="mean", observed=True)
     counts = by[BASELINE].groupby("size", observed=True).size()
-    lines.append(run.md_table(["Size", "n", f"{BASELINE} (mIoU@5)"] + [f"{a} gain" for a in zoom_arms],
+    size_arms = [a for a in ARMS + V2 if a in pv]
+    lines.append(run.md_table(["Size", "n", f"{BASELINE} (mIoU@5)"] + [f"{a} gain" for a in size_arms],
                               [[s, int(counts.get(s, 0)), tab.loc[s, BASELINE]]
-                               + [f"{tab.loc[s, a] - tab.loc[s, BASELINE]:+.3f}" for a in zoom_arms] for s in tab.index]))
+                               + [f"{tab.loc[s, a] - tab.loc[s, BASELINE]:+.3f}" for a in size_arms] for s in tab.index]))
 
     lines += ["", "## 4. Decision rule applied (from README, fixed before the run)", ""]
     if zoom_arms:
@@ -311,6 +312,25 @@ def summarize(_args=None):
             d = (pv[use[0]] - pv[use[1]]).to_numpy(float)
             lo, hi = run.boot_ci(d, groups)
             lines.append(f"- Side check, {use[0]} minus {use[1]}: mIoU@5 {d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]")
+
+    from PIL import Image  # photo sizes (header only), to turn area shares into pixels
+    wh = {p.parents[3].name: Image.open(p).size for p in run.DATA.glob("*/Data/Images/Anomaly/*.JPG")}
+    arm = "grow_smallest_v2" if "grow_smallest_v2" in by else "grow_smallest"
+    d = by[arm]
+    side = np.sqrt(d.area_frac * [wh[p][0] * wh[p][1] for p in d["product"]])  # width if the defect were a square
+    best, thin = d.curve.map(max), d.defect.str.contains("Scratch|Crack")
+    lines += ["", f"## 7. Why so many defects never reach 90% ({arm})", "",
+              "IoU is harsh on small and thin shapes. An outline only 1 px too big all round gives (s / (s + 2))^2 for a "
+              "square of side s: 0.69 at 10 px, 0.83 at 21 px (the median defect), below 0.90 for anything under 37 px. "
+              "On a 3 px wide scratch, 1 px extra on each side gives 3 / 5 = 0.60. "
+              f"{100 * (side < 37).mean():.1f}% of the defects are under 37 px (if square). VisA's hand-drawn outlines are "
+              "unlikely to be exact to the pixel, so part of \"never reaches 90%\" is edge tolerance, not model failure. "
+              "Best IoU = the highest reached within 20 clicks.", "",
+              run.md_table(["Defects", "n", "Never reach 90%", "Median best IoU"],
+                           [[name, int(m.sum()), f"{100 * d.nof90[m].mean():.1f}%", f"{best[m].median():.2f}"]
+                            for name, m in (("all", side > 0), ("under 37 px (if square)", side < 37),
+                                            ("37 px or more", side >= 37), ("scratches and cracks", thin),
+                                            ("other defect types", ~thin))])]
     (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote results.md")
 
