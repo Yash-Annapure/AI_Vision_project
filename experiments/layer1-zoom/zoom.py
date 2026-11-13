@@ -100,12 +100,12 @@ def first_click(view, click, wrule, mrule):
         side *= 2
 
 
-def run_arm(pred, rgb, gt, arm):
+def run_arm(pred, rgb, gt, arm, view_cls=View):
     """Same click simulation as the head-to-head, inside the window. Returns the IoU after each click, the model
     passes the person waits for after each click (a whole-photo pass at photo open isn't counted), and the mask
     after 5 clicks (or the last one, if the sequence stopped earlier) for pictures."""
     wrule, mrule, *v2 = arm.split("_")
-    view = View(pred, rgb)
+    view = view_cls(pred, rgb)  # a View subclass can change what the model sees (layer1-extras looks)
     pts, lbl = [run.deepest(gt)[0]], [1]
     masks, scores, lo = first_click(view, pts[0], wrule, mrule)
     k = run.pick(masks, scores, mrule)
@@ -401,6 +401,9 @@ def selftest(_args=None):
     assert box_window(small, [(500, 400)], W, H) == square(499, 399, 256, W, H)  # tiny box: minimum window
     b = box_window(big, [(500, 400)], W, H)
     assert b[2] - b[0] == int(RATIO * 199)  # 1.4 x the box
+    fat = np.zeros((H, W), bool)
+    fat[389:411, 489:511] = True  # the 20 px defect drawn 1 px too big all round
+    assert run.iou(fat, small) < 0.9 and run.tiou(fat, small) == 1.0 and run.tiou(np.zeros_like(small), small) == 0.0
     print("selftest ok")
 
 

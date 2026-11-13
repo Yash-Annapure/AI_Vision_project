@@ -69,6 +69,15 @@ def iou(a, b):
     return float(np.logical_and(a, b).sum() / union) if union else 1.0
 
 
+def tiou(mask, gt, tol=1):
+    """IoU that forgives mistakes within `tol` px of the other outline (hand-drawn edges aren't pixel-exact; crack
+    studies score with a tolerance too). A mask 1 px too big or too small all round scores 1.0."""
+    k = np.ones((2 * tol + 1, 2 * tol + 1), np.uint8)
+    near_gt, near_mask = (cv2.dilate(x.astype(np.uint8), k).astype(bool) for x in (gt, mask))
+    tp, fp, fn = (mask & gt).sum(), (mask & ~near_gt).sum(), (gt & ~near_mask).sum()
+    return float(tp / (tp + fp + fn)) if tp + fp + fn else 1.0
+
+
 def deepest(region):
     """Point farthest from the region's edge (image border counts as edge). Returns ((x, y), distance)."""
     d = cv2.distanceTransform(np.pad(region, 1).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)[1:-1, 1:-1]
