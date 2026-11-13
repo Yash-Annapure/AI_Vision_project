@@ -52,6 +52,21 @@ Better/worse = IoU after 5 clicks differs from "as is" by more than 0.01.
 
 Most outlines are in the right place and off by about a pixel at the edge: forgiving 1 px nearly triples the share at 90% or more. The few dots near the diagonal at low values (Figure 2) are real mistakes, not edge disagreement.
 
+**Looks C and D, box instead of the first click, and the cleanup** (all 58 laptop defects, chosen zoom setup; `docs/figures/extras_box_look.png`, `docs/figures/extras_cleanup_look.png`):
+
+| Start | IoU after 1 | IoU after 5 | Tolerant after 5 | Plain ≥ 0.90 after 5 | Wait 2+ passes | Better than click | Worse |
+|---|---|---|---|---|---|---|---|
+| click | 0.421 | 0.718 | 0.852 | 21% | 26% | | |
+| click + cleanup | 0.420 | 0.717 | 0.851 | 19% | 26% | 8 | 6 |
+| box | 0.528 | 0.697 | 0.840 | 16% | 0% | 19 | 30 |
+| box + cleanup | 0.528 | 0.697 | 0.840 | 16% | 0% | 19 | 30 |
+
+IoU after 5 by size: under 37 px click 0.614, box 0.567; 37 px or more click 0.829, box 0.836. "After 5" for the box = the box plus 4 clicks.
+
+- **Box:** a much better start (+0.11 after the first interaction) and no window growth (0% wait 2+ passes), and in the pictures it fixes the click's wrong-object failures (chewing-gum crack 0.39 → 0.51, macaroni chip 0.43 → 0.62, gum edge 0.01 → 0.23, cashew edge 0.42 → 0.69 after 5). But after 5 interactions it is behind overall (19 better, 30 worse), worst on small blob-like defects, where SAM fills the loose box (macaroni2 scratch 0.73 → 0.39) and the box, kept as a prompt for every later click, holds the mask to its shape.
+- **Cleanup:** no gain (8 better, 6 worse, −0.001 on average). The pictures show it sometimes drops a real piece of a fragmented defect mask (pcb4 dirt 0.92 → 0.82). With a box it changes nothing (the mask stays inside the box).
+- **Against the bar** ("a clear gain after 5 interactions on most defects, or a failure type clearly fixed in the pictures"): cleanup fails both; the box fails the first and passes the second.
+
 ## Rule, prediction, result
 
 _Written before the data-lab run._
