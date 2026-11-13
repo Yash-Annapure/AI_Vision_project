@@ -135,10 +135,11 @@ def run_clicks(pred, gt, rule):
 
 # ---------- data and models ----------
 
-def cases(visa, stats, only=None):
-    """Yield (product, image_path, [(defect_type, region_mask), ...]) per defect image of the non-held-out products."""
+def cases(visa, stats, only=None, products=None):
+    """Yield (product, image_path, [(defect_type, region_mask), ...]) per defect image of the non-held-out products
+    (or only of `products`, layer 2 look)."""
     for prod_dir in sorted(p for p in Path(visa).iterdir() if (p / "Data/Images/Anomaly").is_dir()):
-        if prod_dir.name in HELD_OUT:
+        if prod_dir.name in HELD_OUT or (products and prod_dir.name not in products):
             continue
         for img_path in sorted((prod_dir / "Data/Images/Anomaly").glob("*.JPG")):
             if only and img_path.stem not in only:

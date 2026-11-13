@@ -21,6 +21,14 @@ Every check, because they are also good internal feedback data ("its really good
 - **Offered outline only when good enough:** accept / adjust / reject, shown only if adjusting is easier than drawing from scratch; otherwise the highlight only.
 - **When nothing is found:** "No anomalies found. Small or faint defects can still be missed."
 - **"Not a defect" button** on highlights; a dismissal adds that area to layer 2's memory of normal (training-free memory-bank correction), so the same false alarm doesn't come back.
+- **Quality-of-life features (chosen 2026-11-13, options 1, 2, 3, 5, 6, 7 of the research in `report_notes.md`):**
+  1. **Golden-sample view:** a matching good photo next to the flagged one (side by side, 1 s toggle, or see-through overlay), picked from several good photos.
+  2. **"Why flagged":** the few good patches that look closest to the flagged area.
+  3. **Sensitivity as a false-alarm budget:** "at most N false highlights per 100 good photos"; the threshold is set from good photos to keep that promise.
+  5. **Most suspicious photos first** in the work queue, with a random share kept (ranking alone under-samples small, faint defects).
+  6. **Drift check:** watch the scores of good photos over time and warn when they shift, so the threshold gets reset.
+  7. **Speed:** a small memory of good patches (about 1%), layer 2 runs when the photo opens, CPU export.
+  Not chosen: option 4 (extra highlight tidying beyond each method's own default smoothing).
 - **Success rules (from established methods, `report_notes.md`):** alarm threshold set from good photos only (MVTec AD 2 rule: mean + 3 standard deviations of the anomaly scores on defect-free photos); worth having if it handles at least 7 of 10 photos correctly (below about 70% an aid is worse than none, Wickens & Dixon 2007); catch rate reported per defect type, especially layer 1's weak types.
 
 ## Layer 1 (outline from clicks)
