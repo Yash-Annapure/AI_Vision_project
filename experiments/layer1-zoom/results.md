@@ -41,6 +41,17 @@ Where zoom helps and where it stops helping: this is how "small" is defined (REA
 | 0.3-1% | 216 | 0.774 | -0.000 | +0.009 | -0.004 | -0.001 | -0.004 | -0.004 |
 | > 1% | 149 | 0.815 | -0.001 | +0.031 | -0.002 | +0.012 | +0.016 | +0.005 |
 
+grow_smallest_v2 by size: gain with its 95% range (a range crossing 0 = no clear gain or loss), and the share of defects waiting 2 or more passes after the first click (the window had to grow).
+
+| Size | n | Gain [95% range] | Better | Worse | Wait 2+ passes |
+|---|---|---|---|---|---|
+| < 0.01% | 917 | +0.295 [+0.263, +0.330] | 844 | 72 | 14% |
+| 0.01-0.03% | 414 | +0.121 [+0.105, +0.136] | 354 | 54 | 13% |
+| 0.03-0.1% | 457 | +0.049 [+0.034, +0.064] | 336 | 117 | 11% |
+| 0.1-0.3% | 470 | +0.020 [+0.011, +0.031] | 309 | 152 | 19% |
+| 0.3-1% | 216 | -0.004 [-0.021, +0.011] | 117 | 98 | 20% |
+| > 1% | 149 | +0.016 [-0.009, +0.042] | 81 | 67 | 40% |
+
 ## 4. Decision rule applied (from README, fixed before the run)
 
 - Arms with a gain of at least 0.03, significant, and a median wait of at most 1 pass after the first click: grow_smallest, grow_score, box_smallest, box_score

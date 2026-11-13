@@ -254,6 +254,19 @@ def summarize(_args=None):
     lines.append(run.md_table(["Size", "n", f"{BASELINE} (mIoU@5)"] + [f"{a} gain" for a in size_arms],
                               [[s, int(counts.get(s, 0)), tab.loc[s, BASELINE]]
                                + [f"{tab.loc[s, a] - tab.loc[s, BASELINE]:+.3f}" for a in size_arms] for s in tab.index]))
+    if "grow_smallest_v2" in pv:  # the chosen arm (README): how sure each band's gain is, and what it costs in waiting
+        a, size = "grow_smallest_v2", by["grow_smallest_v2"].set_index(["img", "region"])["size"].reindex(pv.index)
+        rows = []
+        for s in size.cat.categories:
+            m = (size == s).to_numpy()
+            d = (pv[a] - pv[BASELINE]).to_numpy(float)[m]
+            lo, hi = run.boot_ci(d, groups[m])
+            w = by[a].set_index(["img", "region"]).wait1.reindex(pv.index)[m]
+            rows.append([s, int(m.sum()), f"{d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]", int((d > 0).sum()), int((d < 0).sum()),
+                         f"{100 * (w >= 2).mean():.0f}%"])
+        lines += ["", f"{a} by size: gain with its 95% range (a range crossing 0 = no clear gain or loss), and the share "
+                  "of defects waiting 2 or more passes after the first click (the window had to grow).", "",
+                  run.md_table(["Size", "n", "Gain [95% range]", "Better", "Worse", "Wait 2+ passes"], rows)]
 
     lines += ["", "## 4. Decision rule applied (from README, fixed before the run)", ""]
     if zoom_arms:
