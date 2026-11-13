@@ -68,6 +68,16 @@ IoU after 5 by size: under 37 px click 0.614, box 0.567; 37 px or more click 0.8
 - **Against the bar** ("a clear gain after 5 interactions on most defects, or a failure type clearly fixed in the pictures"): cleanup fails both; the box fails the first and passes the second.
 - **Decision (mine, 2026-11-13):** drop the cleanup; keep the box as an optional tool in the app regardless (clicking stays the default, `docs/app_notes.md`); take a quick look at the box used only for the first mask "to just see what it does", then move on to the data-lab run.
 
+**Look E, the box only for the first mask** (same 58 defects and boxes; `docs/figures/extras_box_once_look.png`):
+
+| Start | IoU after 1 | IoU after 5 | Tolerant after 5 | Better than click | Worse |
+|---|---|---|---|---|---|
+| click | 0.421 | 0.718 | 0.852 | | |
+| box kept as a prompt | 0.528 | 0.697 | 0.840 | 19 | 30 |
+| box only at the start | 0.528 | 0.685 | 0.810 | 21 | 25 |
+
+Box only at the start vs box kept: they differ on 47 of 58 defects (27 better, 20 worse), with big swings both ways. The pictures show the box works as a **fence**. Dropping it frees the shape where the mask had filled the box (macaroni2 scratches 0.41 → 0.69, 0.47 → 0.69, breakage 0.70 → 0.89), but without the fence later clicks let the mask spill onto the surroundings (macaroni2 scratch 0.39 → 0.07, macaroni chip 0.62 → 0.36, cashew edge 0.69 → 0.23). Neither version beats clicking after 5 interactions; keeping the box is the steadier of the two (fewer spills, higher tolerant IoU). For the app's box tool: the box stays as a prompt for the later clicks.
+
 ## Data-lab run: plain and tolerant IoU on every defect (plan written before the run)
 
 After the looks, only the measurement goes to the data lab (the filters and the cleanup are out, the box is an app tool). `extras.py quality` reruns no zoom and the chosen zoom (grow_smallest_v2) on all 2,623 defects with the same clicks as the stored runs and records the tolerant IoU of every mask; the chosen setup with the growth cap is built from the two. The plain IoU must reproduce the stored zoom runs (checked in `results.md`). No decision depends on it: it is the fairer measure for the report, shown next to plain IoU.
