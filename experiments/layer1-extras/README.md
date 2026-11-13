@@ -1,6 +1,6 @@
 # Experiment: layer 1 extras (looks first)
 
-Status: **looks only.** The rule and my prediction are written here before any data-lab run.
+Status: **done.** Filters and cleanup dropped, the box became an optional app tool, and the data-lab run measured plain and tolerant IoU on every defect. Each plan and prediction was written here before its run.
 
 ## Question
 
@@ -84,4 +84,16 @@ After the looks, only the measurement goes to the data lab (the filters and the 
 
 **Prediction (mine, 2026-11-13, before the run):** "under tolerant measure the gain will grow from 7% plain IOU to at least 50-60% tolerant IoU". What I had seen: Look B (58 laptop defects: 21% → 60% at 90%) and the plain shares from the stored runs (all defects 17.3%, under 37 px 7.8%). Reading: the share of defects reaching 90% after 5 clicks rises to at least 50–60% under the tolerant measure, and zoom's gain grows under it.
 
-**Result:** _filled in after the run (`results.md`, Figure 6 `docs/figures/extras_tolerant_all.png`)._
+**Result (2026-11-13, `results.md`, Figure 6 `docs/figures/extras_tolerant_all.png`).** Check: the plain IoU reproduces the stored zoom runs (largest difference 0.00000).
+
+| Setup | Plain mIoU@5 | Tolerant mIoU@5 | Plain ≥ 0.90 | Tolerant ≥ 0.90 |
+|---|---|---|---|---|
+| no zoom | 0.553 | 0.649 | 11.7% | 36.1% |
+| chosen (zoom with the growth cap) | 0.688 | 0.830 | 17.3% | 63.9% |
+
+mIoU@5 = average outline quality after 5 clicks (1.0 = perfect); ≥ 0.90 = share of defects at 90% overlap or more after 5 clicks.
+
+- **Most of "never reaches 90%" is the last pixel of a hand-drawn edge.** With 1 px forgiven, the share at 90% goes from 17.3% to 63.9%. Small defects gain most: under 37 px 7.8% → 65.8%, now level with bigger ones (37 px or more 36.6% → 60.0%). Scratches and cracks 1.1% → 44.8%, other types 23.5% → 71.0%.
+- **Zoom's gain grows under the tolerant measure:** +0.135 [+0.115, +0.157] plain, +0.181 [+0.154, +0.211] tolerant. Under plain IoU, part of zoom's improvement on small defects was hidden by the 1 px edge penalty.
+- **Against my prediction** ("from 7% plain IOU to at least 50-60% tolerant", and the gain will grow): right on both. Under 37 px it went from 7.8% to 65.8%; all defects 17.3% → 63.9%, above my 50–60%; zoom's gain grew from +0.135 to +0.181.
+- **For the report:** plain IoU stays the main measure (it is what the decisions used); tolerant IoU is shown next to it as the fairer view of how close the outlines really are.
