@@ -28,3 +28,70 @@ Size = the defect's width if it were a square; under 37 px, plain IoU can't reac
 | 37 px or more | 869 | 0.773 | 0.832 | 36.6% | 60.0% |
 | scratches and cracks | 718 | 0.525 | 0.716 | 1.1% | 44.8% |
 | other defect types | 1905 | 0.749 | 0.873 | 23.5% | 71.0% |
+
+## 4. Coverage: chosen setup by product and by defect type
+
+Tolerant mIoU@5 sorts the rows. Reach 90% = share of defects at tolerant IoU 0.90 or more after 5 clicks. Median px = typical defect width if it were a square. Tier (by tolerant mIoU@5): strong 0.90 or more, middle 0.75 to 0.90, weak under 0.75. strong: 22 types, 1149 defects, middle: 13 types, 645 defects, weak: 12 types, 734 defects; 10 types with fewer than 15 defects are left out.
+
+| Product | n | Plain mIoU@5 | Tolerant mIoU@5 | Reach 90% | Median px |
+|---|---|---|---|---|---|
+| candle | 280 | 0.70 | 0.92 | 75% | 10 |
+| pcb1 | 274 | 0.76 | 0.90 | 77% | 24 |
+| capsules | 154 | 0.78 | 0.88 | 79% | 39 |
+| pcb2 | 307 | 0.76 | 0.88 | 72% | 30 |
+| cashew | 142 | 0.77 | 0.88 | 67% | 35 |
+| pcb3 | 255 | 0.73 | 0.86 | 70% | 27 |
+| pcb4 | 472 | 0.65 | 0.79 | 52% | 21 |
+| chewinggum | 214 | 0.67 | 0.79 | 51% | 34 |
+| macaroni2 | 237 | 0.58 | 0.74 | 52% | 11 |
+| macaroni1 | 288 | 0.56 | 0.72 | 55% | 11 |
+
+| Product: defect type | n | Plain mIoU@5 | Tolerant mIoU@5 | Reach 90% | Median px | Tier |
+|---|---|---|---|---|---|---|
+| capsules: Misshape | 23 | 0.98 | 1.00 | 100% | 154 | strong |
+| macaroni1: Different Colour Spot | 23 | 0.86 | 0.99 | 100% | 17 | strong |
+| cashew: Small Holes | 41 | 0.83 | 0.99 | 100% | 13 | strong |
+| candle: Different Colour Spot | 24 | 0.78 | 0.99 | 100% | 8 | strong |
+| pcb3: Bent | 25 | 0.93 | 0.98 | 100% | 75 | strong |
+| pcb4: Extra | 33 | 0.92 | 0.98 | 97% | 73 | strong |
+| pcb1: Bent | 25 | 0.88 | 0.97 | 96% | 40 | strong |
+| cashew: Different Colour Spot | 17 | 0.84 | 0.97 | 88% | 14 | strong |
+| chewinggum: Similar Colour Spot | 25 | 0.91 | 0.96 | 96% | 61 | strong |
+| pcb1: Melt | 161 | 0.81 | 0.96 | 89% | 14 | strong |
+| pcb2: Melt | 127 | 0.84 | 0.96 | 88% | 26 | strong |
+| macaroni2: Color spot similar to the Object | 24 | 0.88 | 0.96 | 96% | 23 | strong |
+| pcb3: Melt | 145 | 0.80 | 0.95 | 86% | 20 | strong |
+| pcb2: Bent | 26 | 0.86 | 0.95 | 88% | 51 | strong |
+| macaroni1: Similar Colour Spot | 29 | 0.84 | 0.95 | 90% | 28 | strong |
+| pcb2: Scratch | 69 | 0.75 | 0.95 | 81% | 19 | strong |
+| capsules: Bubble | 53 | 0.86 | 0.94 | 89% | 45 | strong |
+| cashew: Same Colour Spot | 17 | 0.83 | 0.93 | 88% | 32 | strong |
+| candle: Foreign Particals on Candle | 167 | 0.66 | 0.93 | 80% | 6 | strong |
+| chewinggum: Chunk of gum missing | 56 | 0.88 | 0.93 | 89% | 129 | strong |
+| capsules: Leak | 22 | 0.86 | 0.92 | 91% | 67 | strong |
+| candle: Chunk Of Wax Missing | 17 | 0.82 | 0.91 | 71% | 49 | strong |
+| cashew: Burnt | 16 | 0.80 | 0.89 | 50% | 45 | middle |
+| pcb4: Scratch | 37 | 0.65 | 0.88 | 59% | 11 | middle |
+| capsules: Discolor | 19 | 0.73 | 0.88 | 79% | 12 | middle |
+| candle: Wax Melded out of the candle | 18 | 0.80 | 0.86 | 50% | 69 | middle |
+| pcb4: Wrong Place | 15 | 0.82 | 0.86 | 73% | 77 | middle |
+| candle: Damaged Corner of Packaging | 31 | 0.72 | 0.83 | 45% | 35 | middle |
+| pcb4: Damage | 28 | 0.76 | 0.82 | 57% | 65 | middle |
+| pcb4: Dirt | 280 | 0.64 | 0.81 | 57% | 11 | middle |
+| pcb3: Scratch | 51 | 0.63 | 0.81 | 53% | 16 | middle |
+| macaroni1: Chip Around Edge And Corner | 27 | 0.72 | 0.80 | 59% | 32 | middle |
+| pcb1: Scratch | 58 | 0.62 | 0.79 | 53% | 17 | middle |
+| cashew: Corner or Edge Breakage | 18 | 0.70 | 0.78 | 17% | 56 | middle |
+| chewinggum: Corner Missing | 47 | 0.68 | 0.77 | 38% | 37 | middle |
+| macaroni2: Small Scratches | 149 | 0.52 | 0.74 | 45% | 8 | weak |
+| chewinggum: Scratches | 29 | 0.53 | 0.71 | 31% | 19 | weak |
+| macaroni1: Small Scratches | 171 | 0.49 | 0.70 | 49% | 7 | weak |
+| macaroni2: Small chip around edge | 26 | 0.64 | 0.70 | 42% | 35 | weak |
+| capsules: Scratch | 37 | 0.50 | 0.70 | 46% | 10 | weak |
+| pcb2: Missing | 85 | 0.62 | 0.69 | 35% | 30 | weak |
+| pcb1: Missing | 30 | 0.65 | 0.67 | 43% | 166 | weak |
+| chewinggum: Small Cracks | 57 | 0.42 | 0.62 | 16% | 16 | weak |
+| cashew: Small Scratches | 19 | 0.46 | 0.54 | 5% | 47 | weak |
+| pcb4: Missing | 70 | 0.49 | 0.53 | 0% | 70 | weak |
+| pcb3: Missing | 34 | 0.46 | 0.50 | 6% | 42 | weak |
+| macaroni1: Small Cracks | 27 | 0.09 | 0.14 | 0% | 10 | weak |

@@ -101,9 +101,21 @@ def load():
     info = t[t.arm == ARMS[1]].set_index(["product", "image", "region"]).loc[out.index]
     wh = {p.parents[3].name: Image.open(p).size for p in run.DATA.glob("*/Data/Images/Anomaly/*.JPG")}
     out["side"] = [(a * wh[p][0] * wh[p][1]) ** 0.5 for a, (p, _, _) in zip(info.area_frac, out.index)]
+    out["defect"] = info.defect.to_numpy()
     out["thin"] = info.defect.str.contains("Scratch|Crack").to_numpy()
     out["img"] = [f"{p}/{int(i):03d}" for p, i, _ in out.index]
     return out.reset_index(), t
+
+
+def coverage(d, by=("product", "defect"), min_n=15):
+    """Chosen setup per group: n, plain and tolerant mIoU@5, share reaching tolerant 0.90, median width, tier."""
+    import pandas as pd
+    g = d.groupby(list(by)).apply(lambda x: pd.Series({
+        "n": len(x), "plain": x["plain chosen"].mean(), "tolerant": x["tolerant chosen"].mean(),
+        "reach": (x["tolerant chosen"] >= 0.9).mean(), "px": x.side.median()}))
+    g = g[g.n >= min_n].sort_values("tolerant", ascending=False)
+    g["tier"] = pd.cut(g.tolerant, [0, 0.75, 0.9, 1.01], right=False, labels=["weak", "middle", "strong"]).astype(str)
+    return g
 
 
 def summarize(_args=None):
@@ -141,6 +153,20 @@ def summarize(_args=None):
                             share(d["plain chosen"][m]), share(d["tolerant chosen"][m])]
                            for name, m in (("all", d.side > 0), ("under 37 px", d.side < 37), ("37 px or more", d.side >= 37),
                                            ("scratches and cracks", d.thin), ("other defect types", ~d.thin))])]
+
+    cov = coverage(d)
+    tiers = cov.groupby("tier", sort=False).n.agg(["count", "sum"])
+    row = lambda k, r: [k, int(r.n), f"{r.plain:.2f}", f"{r.tolerant:.2f}", f"{100 * r.reach:.0f}%", f"{r.px:.0f}"]
+    lines += ["", "## 4. Coverage: chosen setup by product and by defect type", "",
+              "Tolerant mIoU@5 sorts the rows. Reach 90% = share of defects at tolerant IoU 0.90 or more after 5 clicks. "
+              "Median px = typical defect width if it were a square. Tier (by tolerant mIoU@5): strong 0.90 or more, middle "
+              "0.75 to 0.90, weak under 0.75. "
+              + ", ".join(f"{t}: {int(r['count'])} types, {int(r['sum'])} defects" for t, r in tiers.iterrows())
+              + f"; {int((d.groupby(['product', 'defect']).size() < 15).sum())} types with fewer than 15 defects are left out.", "",
+              run.md_table(["Product", "n", "Plain mIoU@5", "Tolerant mIoU@5", "Reach 90%", "Median px"],
+                           [row(k, r) for k, r in coverage(d, ["product"], 0).iterrows()]), "",
+              run.md_table(["Product: defect type", "n", "Plain mIoU@5", "Tolerant mIoU@5", "Reach 90%", "Median px", "Tier"],
+                           [row(f"{k[0]}: {k[1]}", r) + [r.tier] for k, r in cov.iterrows()])]
     (HERE / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote results.md")
 
