@@ -2,12 +2,16 @@
 with a golden-sample view and "why flagged" examples. Data lab only (it needs good photos, fetched here).
 
 Both methods are minimal versions of the published ones: a memory of good-photo patches, and a test patch's score is
-its distance to the nearest remembered patch.
-  PatchCore (Roth et al., CVPR 2022): WideResNet-50 layers 2+3, 3x3 local averaging, 1% greedy coreset, Euclidean
-    distance, image score = highest patch score, map smoothed with a Gaussian (sigma 4).
+its distance to the nearest remembered patch. Each runs at its published input size; both give a 32 x 32 patch grid.
+  PatchCore (Roth et al., CVPR 2022): WideResNet-50 layers 2+3 at 256 px, 3x3 local averaging, 1% greedy coreset,
+    Euclidean distance, image score = highest patch score.
   AnomalyDINO (Damm et al., WACV 2025): DINOv2 ViT-S/14 patch tokens at 448 px, cosine distance, full memory,
     image score = mean of the top 1% patch scores. (Its background masking and rotations are left out: option 4.)
+Both maps are smoothed with a Gaussian of half a patch (PatchCore's published sigma 4 at 8 px patches), so the
+smoothing is the same for both in photo terms.
 Tiled = the tiled-ensemble idea (Rolih et al., CVPRW 2024): 2x2 overlapping tiles, one memory per tile position.
+What the person sees: a photo is flagged when its image score passes the image threshold; only flagged photos show
+highlights (pixels above the pixel threshold); an unflagged photo shows "No anomalies found" (docs/app_notes.md).
   python look2.py    # self-test, no model or data needed
 """
 import re
@@ -31,6 +35,7 @@ import run  # noqa: E402  data paths, VisA URL, defect regions, drawing
 PRODUCTS = {"pcb4": "Missing", "macaroni1": "Small Cracks", "chewinggum": "Small Cracks"}  # layer 1's weak types
 N_BANK, N_CAL, N_TEST = 200, 50, 50  # good photos per product: memory, thresholds, false-alarm check (disjoint)
 VARIANTS = [("patchcore", 1), ("patchcore", 2), ("dino", 1), ("dino", 2)]  # (method, tiles per side)
+COLORS = {"patchcore": "#1f77b4", "patchcore tiled": "#6baed6", "dino": "#ff7f0e", "dino tiled": "#fdae6b"}
 
 
 def fetch_good(visa=run.DATA, products=tuple(PRODUCTS), n=N_BANK + N_CAL + N_TEST):
@@ -80,6 +85,13 @@ def coreset(x, n, proj=128):
 def auroc(defect, good):
     """Chance that a random defect photo scores above a random good photo (1 = perfect, 0.5 = guessing)."""
     return float(mannwhitneyu(defect, good).statistic / (len(defect) * len(good)))
+
+
+def wilson(k, n, z=1.96):
+    """95% range of a share k/n (Wilson); with 50 photos a 5% rate can easily show as 0% or 10%."""
+    p, d = k / n, 1 + z * z / n
+    c, h = (p + z * z / (2 * n)) / d, z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return max(0.0, c - h), min(1.0, c + h)
 
 
 class Extractor:
@@ -172,7 +184,8 @@ class Detector:
             dist = bank.nearest(f.reshape(-1, d))[0][:, 0].view(h, w)
             patch.append(dist.flatten())
             m = F.interpolate(dist[None, None], (self.ext.size, self.ext.size), mode="bilinear", align_corners=False)
-            m = cv2.resize(gaussian_filter(m[0, 0].cpu().numpy(), 4), (x1 - x0, y1 - y0))
+            sigma = 0.5 * self.ext.size / h  # half a patch: 4 px for PatchCore (as published), 7 px for AnomalyDINO
+            m = cv2.resize(gaussian_filter(m[0, 0].cpu().numpy(), sigma), (x1 - x0, y1 - y0))
             acc[y0:y1, x0:x1] += m
             cnt[y0:y1, x0:x1] += 1
         d = torch.cat(patch)
@@ -201,24 +214,85 @@ class Detector:
 
 
 def evaluate(det, product, test_good):
-    """Per defect region: caught (any highlighted pixel inside it); per photo: image score, flagged, highlighted.
-    Returns (regions, photos) as lists of dicts, plus the mean seconds per photo."""
+    """Every check photo and defect photo of the product, as the person would see it.
+    Per photo: image score, flagged, highlighted (any pixel above the pixel threshold), share of the photo highlighted.
+    Per defect region: touched (the map's highlight touches it, whether or not the photo is flagged: a diagnostic),
+    caught (the photo is flagged AND a highlight touches it: what the person sees), share of the region covered.
+    Returns (regions, photos, mean seconds per photo); the first photo is scored once untimed (GPU warm-up)."""
     regions, photos, secs = [], [], []
     items = [(p, None) for p in test_good]
     items += [(path, regs) for _, path, regs in run.cases(run.DATA, {"skipped": 0}, products={product})]
+    det.score(run.rgb_of(items[0][0]))  # warm-up, not timed
     for path, regs in items:
         rgb = run.rgb_of(path)
         t0 = time.perf_counter()
         smap, s = det.score(rgb)
         secs.append(time.perf_counter() - t0)
-        hl = smap > det.pix_thr
-        photos.append(dict(product=product, photo=Path(path).stem, defect=regs is not None, score=s,
-                           flagged=s > det.img_thr, highlighted=bool(hl.any())))
+        hl, flagged = smap > det.pix_thr, s > det.img_thr
+        photo = ("defect/" if regs is not None else "good/") + Path(path).stem
+        photos.append(dict(product=product, photo=photo, defect=regs is not None, score=s, flagged=flagged,
+                           highlighted=bool(hl.any()), hl_share=float(hl.mean())))
         for r, (name, gt) in enumerate(regs or []):
-            regions.append(dict(product=product, photo=Path(path).stem, region=r, defect=name,
-                                weak=name == PRODUCTS[product], caught=bool((hl & gt).any()),
-                                covered=float((hl & gt).sum() / gt.sum()), side=float(np.sqrt(gt.sum()))))
+            touched = bool((hl & gt).any())
+            regions.append(dict(product=product, photo=photo, region=r, defect=name, weak=name == PRODUCTS[product],
+                                touched=touched, caught=flagged and touched, covered=float((hl & gt).sum() / gt.sum()),
+                                side=float(np.sqrt(gt.sum()))))
     return regions, photos, float(np.mean(secs))
+
+
+def summarize(R, P, T, path=HERE / "results.md"):
+    """results.md and three CSVs (written next to it) from the per-region, per-photo and timing tables, with plain
+    meanings. Returns the results.md path."""
+    for name, df in (("regions", R), ("photos", P), ("timing", T)):
+        df.to_csv(path.parent / f"{name}.csv", index=False)
+    pct = lambda k, n: "{:.0f}% [{:.0f}, {:.0f}]".format(100 * k / n, *(100 * v for v in wilson(k, n))) if n else "n/a"
+    rows = []
+    groups = [(k, g) for k, g in P.groupby(["product", "variant"], sort=False)]
+    groups += [(("all", v), g) for v, g in P.groupby("variant", sort=False)]
+    for (product, variant), g in groups:
+        pick = (R.variant == variant) if product == "all" else (R["product"] == product) & (R.variant == variant)
+        r, t = R[pick], T[(T.variant == variant) & ((T["product"] == product) | (product == "all"))]
+        good, bad, weak = g[~g.defect], g[g.defect], R[pick & R.weak]
+        bad_ok = bad.photo.map(r.groupby("photo").caught.any()).fillna(False).astype(bool)
+        rows.append([product, variant, f"{auroc(bad.score, good.score):.3f}" if product != "all" else "per product",
+                     pct(good.flagged.sum(), len(good)), pct(bad.flagged.sum(), len(bad)),
+                     pct(r.caught.sum(), len(r)), pct(weak.caught.sum(), len(weak)), f"{100 * r.touched.mean():.0f}%",
+                     f"{100 * r[r.caught].covered.median():.0f}%" if r.caught.any() else "n/a",
+                     f"{100 * g[g.flagged].hl_share.mean():.2f}%" if g.flagged.any() else "n/a",
+                     int((g.flagged & ~g.highlighted).sum()),
+                     f"{50 * (bad_ok.mean() + (~good.flagged).mean()):.0f}%", f"{t.s_per_photo.mean():.2f}"])
+    lines = ["# Layer 2 look: results", "",
+             "Generated by `look2.summarize` (notebook step 3). A look on three products, not the decision. "
+             "What the person sees: a photo is flagged when its score passes the image threshold (false-alarm budget "
+             "5 per 100 good photos, set on 50 good photos); only flagged photos show highlights (pixel threshold: "
+             "mean + 3 standard deviations on the same 50 good photos). Checked on 50 other good photos and all defect "
+             "photos of each product. [ ] = 95% range (Wilson): with 50 good photos a 5% rate can show as 0% or 10% "
+             "by chance.", "",
+             run.md_table(["Product", "Variant", "Image AUROC", "Good photos flagged", "Defect photos flagged",
+                           "Defects caught", "Weak type caught", "Map touches defect", "Median covered (caught)",
+                           "Highlighted area (flagged photos)", "Flagged, nothing highlighted",
+                           "Photos handled correctly (balanced)", "s per photo"], rows), "",
+             "- **Image AUROC:** chance that a random defect photo scores above a random good photo (1 = perfect, "
+             "0.5 = guessing); threshold-free. Ballpark only against the papers (our memory is 200 good photos, the "
+             "official split uses more, and our check set is 50 good photos); not pooled across products (scores "
+             "aren't on one scale).",
+             "- **Good photos flagged:** false alarms; the budget promised about 5%.",
+             "- **Defect photos flagged:** share of defect photos the person is told about.",
+             "- **Defects caught:** the photo is flagged and a highlight touches the defect (lenient: touching counts, "
+             "so read it with the covered share and the highlighted area). **Weak type caught:** the same for the "
+             "type layer 1 struggles with on that product.",
+             "- **Map touches defect:** the highlight touches the defect whether or not the photo is flagged; if this "
+             "is much higher than caught, the image threshold is what misses.",
+             "- **Median covered (caught):** how much of a caught defect the highlight covers.",
+             "- **Highlighted area (flagged photos):** share of the photo highlighted; large means clutter.",
+             "- **Flagged, nothing highlighted:** photos flagged but with no pixel above the pixel threshold; the "
+             "person would be told about a defect without being shown where.",
+             "- **Photos handled correctly (balanced):** average of \"defect photo: flagged and a defect caught\" and "
+             "\"good photo: not flagged\" (balanced because there are twice as many defect photos), against the "
+             "7-of-10 bar.",
+             "- **s per photo:** data lab GPU, after a warm-up; relative only (the app runs on a CPU)."]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
 
 
 def selftest():
@@ -232,6 +306,10 @@ def selftest():
     sel = set(coreset(x, 3, proj=8).tolist())
     assert 100 in sel and len(sel) == 3  # the far-out point is kept
     assert auroc([2, 3, 4], [0, 1]) == 1.0 and auroc([0, 1], [2, 3]) == 0.0
+    lo, hi = wilson(0, 50)
+    assert lo == 0.0 and 0.06 < hi < 0.08  # 0 of 50 still allows up to ~7%
+    lo, hi = wilson(25, 50)
+    assert 0.36 < lo < 0.37 and 0.63 < hi < 0.64
     print("selftest ok")
 
 
