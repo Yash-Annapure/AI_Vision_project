@@ -72,6 +72,6 @@ IoU after 5 by size: under 37 px click 0.614, box 0.567; 37 px or more click 0.8
 
 After the looks, only the measurement goes to the data lab (the filters and the cleanup are out, the box is an app tool). `extras.py quality` reruns no zoom and the chosen zoom (grow_smallest_v2) on all 2,623 defects with the same clicks as the stored runs and records the tolerant IoU of every mask; the chosen setup with the growth cap is built from the two. The plain IoU must reproduce the stored zoom runs (checked in `results.md`). No decision depends on it: it is the fairer measure for the report, shown next to plain IoU.
 
-**Prediction (mine):** _to be filled in before the run._
+**Prediction (mine, 2026-11-13, before the run):** "under tolerant measure the gain will grow from 7% plain IOU to at least 50-60% tolerant IoU". What I had seen: Look B (58 laptop defects: 21% → 60% at 90%) and the plain shares from the stored runs (all defects 17.3%, under 37 px 7.8%). Reading: the share of defects reaching 90% after 5 clicks rises to at least 50–60% under the tolerant measure, and zoom's gain grows under it.
 
 **Result:** _filled in after the run (`results.md`, Figure 6 `docs/figures/extras_tolerant_all.png`)._
