@@ -69,12 +69,15 @@ class View:
         x0, y0, x1, y1 = self.win
         return x0 <= xy[0] < x1 and y0 <= xy[1] < y1
 
-    def predict(self, pts, lbl, prev=None, multi=None):
-        """run.predict on the current window (clicks outside it are left out); masks come back on the whole photo."""
+    def predict(self, pts, lbl, prev=None, multi=None, box=None):
+        """run.predict on the current window (clicks outside it are left out, a box is cut to it); masks come back on
+        the whole photo."""
         x0, y0, x1, y1 = self.win
         keep = [i for i, p in enumerate(pts) if self.inside(p)]
+        if box is not None:
+            box = (max(box[0], x0) - x0, max(box[1], y0) - y0, min(box[2], x1) - x0, min(box[3], y1) - y0)
         m, s, lo = run.predict(self.pred, [(pts[i][0] - x0, pts[i][1] - y0) for i in keep], [lbl[i] for i in keep],
-                               prev, multi)
+                               prev, multi, box)
         full = np.zeros((len(m), self.H, self.W), bool)
         full[:, y0:y1, x0:x1] = m
         return full, s, lo
@@ -100,31 +103,45 @@ def first_click(view, click, wrule, mrule):
         side *= 2
 
 
-def run_arm(pred, rgb, gt, arm, view_cls=View):
+def run_arm(pred, rgb, gt, arm, view_cls=View, box=None, post=None):
     """Same click simulation as the head-to-head, inside the window. Returns the IoU after each click, the model
     passes the person waits for after each click (a whole-photo pass at photo open isn't counted), and the mask
-    after 5 clicks (or the last one, if the sequence stopped earlier) for pictures."""
+    after 5 clicks (or the last one, if the sequence stopped earlier) for pictures.
+    layer1-extras hooks: `view_cls` changes what the model sees; `box` = a box drag instead of the first click (it
+    sets the window: 1.4 x its longer side, at least 256 px, the whole photo above 512 px, as the growth cap);
+    `post(mask, pts, lbl, box)` cleans the mask the person sees (IoU and the next simulated click use it, the model's
+    own feedback doesn't)."""
     wrule, mrule, *v2 = arm.split("_")
-    view = view_cls(pred, rgb)  # a View subclass can change what the model sees (layer1-extras looks)
-    pts, lbl = [run.deepest(gt)[0]], [1]
-    masks, scores, lo = first_click(view, pts[0], wrule, mrule)
-    k = run.pick(masks, scores, mrule)
-    mask, prev, ious = masks[k], lo[k:k + 1], [run.iou(masks[k], gt)]
-    opened = int(wrule in ("box", "none"))
+    view = view_cls(pred, rgb)
+    show = post or (lambda m, *_: m)
+    if box is None:
+        pts, lbl = [run.deepest(gt)[0]], [1]
+        masks, scores, lo = first_click(view, pts[0], wrule, mrule)
+        k = run.pick(masks, scores, mrule)
+    else:
+        pts, lbl = [], []
+        side = max(int(RATIO * max(box[2] - box[0], box[3] - box[1])), SIDE_MIN)
+        view.look(square(int(box[0] + box[2]) // 2, int(box[1] + box[3]) // 2, side, view.W, view.H)
+                  if side <= 2 * SIDE_MIN else (0, 0, view.W, view.H))
+        masks, scores, lo = view.predict(pts, lbl, multi=False, box=box)  # a box isn't ambiguous: 1 mask
+        k = 0
+    mask, prev = show(masks[k], pts, lbl, box), lo[k:k + 1]
+    ious = [run.iou(mask, gt)]
+    opened = int(wrule in ("box", "none")) if box is None else int(view.win == (0, 0, view.W, view.H))
     waits, shown = [view.passes - opened], mask
     while len(ious) < run.MAX_CLICKS and not (ious[-1] >= 0.90 and len(ious) >= 5) and (mask ^ gt).any():
         xy, positive = run.next_click(mask, gt)
         pts.append(xy)
         lbl.append(positive)
         if view.inside(xy):
-            masks, _, lo = view.predict(pts, lbl, prev)
+            masks, _, lo = view.predict(pts, lbl, prev, box=box)
             k = 0
         else:  # part of the defect lies outside the window: new window around mask + positive clicks (as RITM)
             view.look(box_window(mask, [p for p, ok in zip(pts, lbl) if ok], view.W, view.H))
             # v1: 3 masks and the first-click choice again; v2: SAM's single mask from all clicks (k = 0)
-            masks, scores, lo = view.predict(pts, lbl, multi=False if v2 else None)
+            masks, scores, lo = view.predict(pts, lbl, multi=False if v2 else None, box=box)
             k = run.pick(masks, scores, mrule)
-        mask, prev = masks[k], lo[k:k + 1]
+        mask, prev = show(masks[k], pts, lbl, box), lo[k:k + 1]
         ious.append(run.iou(mask, gt))
         waits.append(view.passes - opened)
         if len(ious) <= 5:
