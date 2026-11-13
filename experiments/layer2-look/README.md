@@ -44,6 +44,25 @@ A photo is **flagged** when its score passes the image threshold; only flagged p
 3. Figure 2 (`docs/figures/layer2_look_highlights.png`): six weak-case defects, all four variants (orange highlight only on flagged photos).
 4. Figure 3 (`docs/figures/layer2_look_golden_why.png`): golden sample and the three closest good patches, for the variant that caught the most weak-type defects.
 
+## Result (data lab, 2026-11-13)
+
+Full table in `results.md`; figures `docs/figures/layer2_look_numbers.png`, `layer2_look_highlights.png`, `layer2_look_golden_why.png`.
+
+| Variant (all 3 products) | Good photos flagged | Defects caught | Weak type caught | Highlighted area (flagged photos) | Handled correctly (balanced) | s per photo (GPU) |
+|---|---|---|---|---|---|---|
+| PatchCore | 19% [13, 26] | 77% | 85% | 9.5% | 91% | 0.01 |
+| PatchCore tiled | 13% [8, 19] | 82% | 92% | 7.5% | 94% | 0.03 |
+| AnomalyDINO | 8% [5, 13] | 79% | 81% | 13.0% | 96% | 0.03 |
+| AnomalyDINO tiled | 10% [6, 16] | 86% | 99% | 12.4% | 95% | 0.13 |
+
+- **Telling defect photos from good ones works on pcb4 and chewing gum** (image AUROC 0.96–0.99, in the papers' ballpark), weaker on macaroni1 (0.82–0.89).
+- **The false-alarm budget is not kept:** promised about 5%, observed 6–42%; worst PatchCore on pcb4 (42% [29, 56]). 50 good photos are too few to set a 95th-percentile threshold reliably, and the highest-patch photo score is jumpy.
+- **The highlights are far too big:** 3–18% of a flagged photo is highlighted, and caught defects are covered 100% (median), so "caught" mostly means a large blob touches the defect (Figure 2: the orange region covers most of the crop on pcb4 and chewing gum). The MVTec AD 2 pixel rule (mean + 3 standard deviations of good-photo pixels) is too low for these maps; the MVTec AD 2 authors call it a baseline.
+- **Tiling helps the small cracks:** macaroni1 small cracks caught 22% → 52% (PatchCore) and 52% → 96% (AnomalyDINO), and PatchCore's pcb4 false alarms drop 42% → 18%; about 3–4 times slower, still 0.03–0.13 s per photo on the GPU.
+- **Golden sample:** on pcb4 the good photo shows the component exactly where it is missing (Figure 3), which makes the absence obvious; on macaroni and chewing gum the crop doesn't line up (pieces lie in different positions), so the app needs the whole good photo side by side there.
+- **Why flagged:** works mechanically, but on macaroni and chewing gum the strongest point in the crop is a false hotspot beside the defect, so the three patches explain the wrong spot.
+- No photo was flagged without any highlight (0 everywhere).
+
 ## How to run (data lab)
 
 `git pull`, open `layer2_look.ipynb` with the *Python (ai-vision)* kernel, run all cells (the good photos download once, a few minutes; building and checking 3 products × 4 variants takes roughly 15–30 minutes). Afterwards push `experiments/layer2-look/results.md`, the three CSVs and `docs/figures/layer2_look_*.png`.
