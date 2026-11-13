@@ -6,3 +6,5 @@ weights/
 .venv/
 .cache/
 __pycache__/
+# brainstorming mockups (local only)
+.superpowers/

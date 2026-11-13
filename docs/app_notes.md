@@ -2,6 +2,13 @@
 
 Collected while the experiments run, so nothing is lost before the app is built. Each line says where it was decided.
 
+## Layer 2 (proposals), decided 2026-11-13 (`docs/layer1_limitations.md`)
+
+- **Highlight, not a message:** areas that differ from good parts get a visual glow; no defect name at that moment.
+- **Offered outline only when good enough:** accept / adjust / reject, shown only if adjusting is easier than drawing from scratch; otherwise the highlight only.
+- **When nothing is found:** "No anomalies found. Small or faint defects can still be missed."
+- Suggested, to confirm: a "not a defect" button on glow-only highlights.
+
 ## Layer 1 (outline from clicks)
 
 - **Model:** SAM 2.1 tiny (`experiments/layer1-head-to-head/README.md`).
