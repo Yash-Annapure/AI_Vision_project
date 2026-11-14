@@ -63,6 +63,28 @@ The look's open issues stay open for now: the false-alarm budget isn't kept with
 
 `git pull`, open `layer2_handover.ipynb` with the *Python (ai-vision)* kernel, run all cells (about 30–60 minutes; the good photos are already there from the look). Push `results.md`, the three CSVs and `docs/figures/layer2_handover_*.png`.
 
-## Result
+## Result (data lab, 2026-11-14)
 
-_Filled in after the run._
+Full table and the rule's outcome in `results.md`; figures `docs/figures/layer2_handover_vs_perfect.png`, `layer2_handover_rule.png`, `layer2_handover_pictures.png`. The check passed (layer 2 reproduced the look's scores).
+
+| All 3 products | PatchCore tiled | AnomalyDINO tiled | Perfect click (reference) |
+|---|---|---|---|
+| Defect photos flagged | 86% | 81% | (needs no flag) |
+| Spot on or next to the defect | 40% | 41% | |
+| Defects handed a near-correct outline | 7% | 7% | 25% |
+| Hard (weak-type) defects: same | 1% | 1% | 5% |
+| Defect photos with at least one near-correct offered outline | 21% | 22% | |
+| Offered outlines that are near-correct (bar: 70%) | **7%** [5, 8] | **4%** [3, 5] | |
+| Near-correct outlines that were offered | 94% | 95% | |
+| Offers per good photo / per flagged defect photo | 0.48 / 3.6 | 0.69 / 7.2 | |
+
+Near-correct = tolerant IoU 0.75 or more after one click.
+
+- **Rule outcome: no variant meets the 70% bar**, so the app offers no outlines (glow only). Step 2: hard defects handed a near-correct outline, PatchCore minus AnomalyDINO = +0.0 points [−1.9, +2.0], a tie.
+- **Even a perfect click gives a near-correct outline only 25% of the time on these products** (0% on pcb4 "Missing" and macaroni1 "Small Cracks", 14% on chewing-gum cracks): layer 1 needs several clicks on its weak cases, so a single handed-over click can't produce a ready outline there, whoever places it.
+- **Layer 2's hottest spot is on or next to the defect for only about 40% of defects;** the rest are false hotspots (Figure 3: the brown blob on the chewing gum, a spot beside the macaroni crack).
+- **The offer rule doesn't select:** it lets through almost every good outline (94–95%) but also almost every bad one (Figure 2: offered outlines mostly near 0). The click is placed at the hottest point, so the outline sits in the hot core almost by construction; the rule needs evidence that is independent of the spot.
+- **Against my prediction:** (1) near-correct outline handed over "more than 60–70% of the time": 7% of defects (21–22% of defect photos); (2) "fall just short" of 70%: far short (4–7%); (3) "dino comes out on top": a tie on the handover measure.
+- **Scope:** only layer 1's weakest cases, on purpose. On easy types (colour spots, melt, bent parts) a single click is often near-correct, so offering outlines might work there; not tested.
+
+*Correction made while reading (2026-11-14):* the pooled "defect photos with a near-correct offered outline" first read 44% / 51%; photo names repeat across products and the pooled row matched by name alone. Fixed (21% / 22%); the same bug was fixed in the look's pooled "handled correctly".

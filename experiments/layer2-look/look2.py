@@ -253,7 +253,8 @@ def summarize(R, P, T, path=HERE / "results.md"):
         pick = (R.variant == variant) if product == "all" else (R["product"] == product) & (R.variant == variant)
         r, t = R[pick], T[(T.variant == variant) & ((T["product"] == product) | (product == "all"))]
         good, bad, weak = g[~g.defect], g[g.defect], R[pick & R.weak]
-        bad_ok = bad.photo.map(r.groupby("photo").caught.any()).fillna(False).astype(bool)
+        key = lambda df: df["product"] + "/" + df.photo  # photo names repeat across products ("defect/000")
+        bad_ok = key(bad).map(r.assign(k=key(r)).groupby("k").caught.any()).fillna(False).astype(bool)
         rows.append([product, variant, f"{auroc(bad.score, good.score):.3f}" if product != "all" else "per product",
                      pct(good.flagged.sum(), len(good)), pct(bad.flagged.sum(), len(bad)),
                      pct(r.caught.sum(), len(r)), pct(weak.caught.sum(), len(weak)), f"{100 * r.touched.mean():.0f}%",
