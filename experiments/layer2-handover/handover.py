@@ -29,6 +29,8 @@ K_SPOTS, SEP = 10, 64  # at most 10 hot spots per flagged photo, at least 64 px 
 # defects sit on photos with more than 3 defects, so a small cap would undercount the handover)
 NEAR = 16  # a spot "points at" a defect if it lies on it or within 16 px (a thin crack is only 3-5 px wide)
 GOOD_TIOU = 0.75  # "near-correct" outline: tolerant IoU 0.75 or more (layer 1's strong/middle tiers)
+BAR, MARGIN = 0.70, 0.05  # decision rule (README): offered outlines at least 70% near-correct; PatchCore tiled wins
+# if it hands over near-correct outlines for at most 5 points fewer hard defects than AnomalyDINO tiled (non-inferiority)
 
 
 def spots(smap, thr, k=K_SPOTS, sep=SEP):
@@ -183,8 +185,41 @@ def summarize(Ph, O, Rg, path=HERE / "results.md"):
              f"- **Offers per flagged defect photo:** how many outlines a flagged defect photo shows (clutter; at most "
              f"{K_SPOTS} spots per photo, at least {SEP} px apart).",
              "- **Layer 1 passes per flagged photo:** model passes for the outlines (about 1.6 s each on a laptop CPU)."]
+    lines += ["", "## Decision rule (fixed before the results, README)", ""] + decide(O, Rg)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
+
+
+def decide(O, Rg, cheap="patchcore tiled", other="dino tiled"):
+    """Step 1: a variant qualifies if at least 70% of its offered outlines are near-correct. Step 2 (non-inferiority):
+    the cheaper variant wins if, on the hard defects, its share handed a near-correct outline is at most 5 points below
+    the other's (lower end of the 95% range of the paired difference, resampling whole photos); otherwise the other."""
+    lines, ok = [], []
+    for v in (cheap, other):
+        off = O[(O.variant == v) & O.offered.astype(bool)]
+        k, n = int((off.tiou.astype(float) >= GOOD_TIOU).sum()), len(off)
+        share = k / n if n else 0.0
+        lo, hi = look2.wilson(k, n) if n else (0.0, 0.0)
+        ok += [v] if share >= BAR else []
+        lines.append(f"- Step 1, {v}: {100 * share:.0f}% [{100 * lo:.0f}, {100 * hi:.0f}] of {n} offered outlines are "
+                     f"near-correct -> {'meets' if share >= BAR else 'misses'} the {100 * BAR:.0f}% bar")
+    hit = Rg.assign(hit=(Rg.best_offered >= GOOD_TIOU).astype(float))
+    pv = hit[hit.weak].pivot_table(index=["product", "photo", "region"], columns="variant", values="hit").dropna()
+    d = (pv[cheap] - pv[other]).to_numpy()
+    lo, hi = run.boot_ci(d, np.array([f"{p}/{ph}" for p, ph, _ in pv.index]))
+    lines.append(f"- Step 2, hard defects handed a near-correct outline, {cheap} minus {other}: "
+                 f"{100 * d.mean():+.1f} points [{100 * lo:+.1f}, {100 * hi:+.1f}] on {len(d)} defects; margin "
+                 f"{100 * MARGIN:.0f} points")
+    if not ok:
+        verdict = "no variant meets the bar: the app offers no outlines (glow only) until the rule is improved"
+    elif len(ok) == 1:
+        verdict = f"only {ok[0]} meets the bar: {ok[0]}"
+    else:
+        verdict = cheap if lo > -MARGIN else other
+        verdict += (" (not worse than the other by more than the margin, and lighter)" if lo > -MARGIN
+                    else f" ({cheap} may be more than {100 * MARGIN:.0f} points worse)")
+    lines.append(f"- Rule outcome: **{verdict}** (to be confirmed by me after reading the results)")
+    return lines
 
 
 def selftest():

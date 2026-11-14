@@ -39,10 +39,15 @@ An outline is **offered** only if it sits on the hot spot; otherwise the person 
 | Offers per good photo | False offers |
 | Layer 1 passes per flagged photo | Cost (about 1.6 s per pass on a laptop CPU) |
 
-## Proposed rule (to confirm before the run)
+## Decision rule (confirmed 2026-11-14, before I saw any result)
 
-1. **The offer rule goes into the app** if, for the chosen variant, at least 70% of offered outlines are near-correct (below about 70% an aid does more harm than good: Wickens & Dixon 2007, the same bar as layer 2's success rule). Otherwise the app offers no outline (glow only) until the rule is improved.
-2. **Layer 2's variant:** the one that hands over a near-correct outline for more weak-type defects, as long as it meets step 1; if the two are within each other's 95% range, the lighter and faster one (PatchCore tiled).
+1. **The offer rule goes into the app** if at least 70% of offered outlines are near-correct (below about 70% an aid does more harm than good: Wickens & Dixon 2007, the same bar as layer 2's success rule). If not: "we can try to tweak it a lil to push it over that threshold" (mine); a tweak made after the results is labelled as such and checked on photos it wasn't tuned on.
+2. **Layer 2's variant (non-inferiority):** PatchCore tiled wins if, on the hard defects, its share handed a near-correct outline is at most **5 percentage points** below AnomalyDINO tiled's (lower end of the 95% range of the paired difference on the same defects, resampling whole photos); otherwise AnomalyDINO tiled. Both must meet step 1.
+   - *Why the cheaper one gets the benefit of the doubt:* the standard methods for a tie all choose the simpler / cheaper model: the one-standard-error rule (Breiman et al. 1984; Hastie, Tibshirani & Friedman), non-inferiority testing with a margin fixed beforehand (clinical trials), and efficiency as an evaluation criterion (Green AI, Schwartz et al. 2020). It is also my layer 1 reason: "decent performance with minimal processing time". PatchCore tiled is about 4× faster and keeps 1% of the patches. That DINOv2 might also serve layer 3 doesn't count yet (layer 3 isn't decided).
+   - *Why 5 points* (I asked; "yeah makes sense to me"): with 154 hard defects a share's 95% range is about ±5 to ±8 points, so a smaller margin couldn't be checked (the cheaper model could never be shown "not worse"); 5 points is about 8 of 154 hard defects the person would outline by hand, against layer 2 running about 4× faster on every photo; and it matches layer 1's speed-friendly check margin (0.05).
+3. `handover.summarize` applies 1–2 mechanically (`decide`); I confirm or overrule after reading the results.
+
+**Timing note:** the notebook was run on the data lab before the prediction and this rule were written; I hadn't seen any result (the run takes about an hour, and the results stay on the server until pushed).
 
 ## Prediction (mine, written before the run, 2026-11-14)
 
