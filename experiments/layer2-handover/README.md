@@ -44,9 +44,11 @@ An outline is **offered** only if it sits on the hot spot; otherwise the person 
 1. **The offer rule goes into the app** if, for the chosen variant, at least 70% of offered outlines are near-correct (below about 70% an aid does more harm than good: Wickens & Dixon 2007, the same bar as layer 2's success rule). Otherwise the app offers no outline (glow only) until the rule is improved.
 2. **Layer 2's variant:** the one that hands over a near-correct outline for more weak-type defects, as long as it meets step 1; if the two are within each other's 95% range, the lighter and faster one (PatchCore tiled).
 
-## Prediction (mine)
+## Prediction (mine, written before the run, 2026-11-14)
 
-_To be written before the run._
+1. **Near-correct outline handed over before any click:** "combined with layer 1 and layer 2 very often i'd say more than 60-70% of the time".
+2. **The 70% bar for offered outlines:** "i hope it will but i think it will fall just short, to clear % that we may have to think of other changes".
+3. **Which variant wins:** "dino just comes out on top is my guess, cause its a recent model and its more well rounded than PatchCore" (after reading the look's candidates and results).
 
 ## Not included
 
