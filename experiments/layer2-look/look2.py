@@ -234,7 +234,7 @@ def evaluate(det, product, test_good):
                            highlighted=bool(hl.any()), hl_share=float(hl.mean())))
         for r, (name, gt) in enumerate(regs or []):
             touched = bool((hl & gt).any())
-            regions.append(dict(product=product, photo=photo, region=r, defect=name, weak=name == PRODUCTS[product],
+            regions.append(dict(product=product, photo=photo, region=r, defect=name, weak=name == PRODUCTS.get(product),
                                 touched=touched, caught=flagged and touched, covered=float((hl & gt).sum() / gt.sum()),
                                 side=float(np.sqrt(gt.sum()))))
     return regions, photos, float(np.mean(secs))
