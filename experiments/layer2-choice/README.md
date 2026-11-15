@@ -23,14 +23,16 @@ Layer 2's job is decided: it **points** (flags the photo, glows where something 
 | Highlighted area | Share of a flagged photo lit up (clutter) |
 | Seconds per photo | GPU, relative only |
 
-## Proposed rule (to confirm before the run)
+## Decision rule (confirmed by me 2026-11-15, before the run: "confirm the rule")
 
 1. **A variant qualifies** if it handles at least 70% of photos correctly (balanced): layer 2's success bar (Wickens & Dixon 2007).
 2. **Non-inferiority, as before:** PatchCore tiled wins if its share of defects caught is at most 5 points below AnomalyDINO tiled's (lower end of the 95% range of the paired difference on the same defects, resampling whole photos); otherwise AnomalyDINO tiled. If neither qualifies, layer 2 isn't worth having yet.
 
-## Prediction (mine)
+## Prediction (mine, written before the run, 2026-11-15)
 
-_To be written before the run._
+1. **Which variant wins:** "dino wins".
+2. **Both clear 70% on all 10 products:** "both clear 70%".
+3. **Tier caught most:** "considering dino's performance it will catcth the mid to hard tiers the most".
 
 ## How to run (data lab)
 
