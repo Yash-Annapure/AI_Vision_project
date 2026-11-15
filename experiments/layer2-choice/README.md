@@ -56,4 +56,5 @@ Full tables in `results.md` (regenerated from the CSVs on the laptop: identical,
 - **The two fail on different products:** capsules AnomalyDINO 81% vs PatchCore 44% caught; macaroni2 PatchCore 47% vs AnomalyDINO 15% (AnomalyDINO flags only 10% of macaroni2's defect photos). Also AnomalyDINO better on chewing gum and pcb3/pcb4, PatchCore on cashew.
 - **By tier:** AnomalyDINO clearly better on middle types (87% vs 77%); PatchCore better on weak (69% vs 65%) and rare types (74% vs 61%); strong about equal.
 - **Still open:** neither keeps the 5% false-alarm budget with 50 threshold photos (10% and 7%).
+- **Decision (mine, 2026-11-15): PatchCore tiled.** My reason: "its lighter and faster, we can try and see if we can DINO in the next layer" (DINOv2 as a candidate for layer 3).
 - **Against my prediction:** (1) "dino wins": AnomalyDINO caught 1.6 points more, but within the margin, so the rule picks PatchCore; (2) "both clear 70%": right (82%, 84%); (3) "dino will catch the mid to hard tiers the most": right for middle (its best tier, 87%), not for weak (65%, its lowest, below PatchCore's 69%).

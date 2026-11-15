@@ -17,6 +17,8 @@ Every check, because they are also good internal feedback data ("its really good
 
 ## Layer 2 (proposals), decided 2026-11-13 (`docs/layer1_limitations.md`)
 
+- **Model: PatchCore tiled** (decided 2026-11-15, `experiments/layer2-choice/README.md`): WideResNet-50 features on 2×2 overlapping tiles, 1% coreset memory per tile, built per product from good photos; handles 82% of photos correctly (balanced) on all 10 products, catches 76% of defects; lighter and about 4× faster than AnomalyDINO tiled, which caught 1.6 points more (within the 5-point margin). Open: the false-alarm budget needs more threshold photos (10% instead of 5% with 50).
+
 - **Highlight, not a message:** areas that differ from good parts get a visual glow; no defect name at that moment.
 - **No automatically offered outlines (decided 2026-11-15):** tested twice (`experiments/layer2-handover/`, `experiments/layer2-handover2/`): no offer rule reached the 70% bar (best 48%); about three quarters of layer 2's hottest spots sit on no defect. Layer 2 points (flag, glow, golden sample); the person outlines with layer 1 (clicks or the box tool). Offered outlines are future work.
 - **When nothing is found:** "No anomalies found. Small or faint defects can still be missed."
