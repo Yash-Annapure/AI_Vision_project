@@ -37,3 +37,8 @@ Tier = how well layer 1 outlines that defect type after 5 clicks (layer 1 covera
 - Step 1, box+points: 0% of 0 offered outlines near-correct -> misses the 70% bar
 - Step 2, defects handed a near-correct outline, click minus box+points: +0.0 points [+0.0, +0.0] on 1363 test defects; margin 5 points
 - Rule outcome: **no arm meets the bar: the app offers no outlines (glow only)** (to be confirmed by me after reading the results)
+
+## 4. Diagnosis (both halves; why the rule did or didn't find offers)
+
+- **click:** 3611 outlines; spot on or within 16 px of a defect for 26%; near-correct 19% when the spot is near a defect, 0.0% when it isn't; best calibration share near-correct by signal: sam_score 30% (14/47), stability 23% (22/95), contrast 23% (8/35)
+- **box+points:** 3611 outlines; spot on or within 16 px of a defect for 26%; near-correct 11% when the spot is near a defect, 0.1% when it isn't; best calibration share near-correct by signal: sam_score 48% (20/42), stability 33% (17/51), contrast 30% (6/20)

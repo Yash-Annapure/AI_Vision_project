@@ -247,8 +247,29 @@ def summarize(Ph, O, Rg, path=HERE / "results.md"):
              "whole-photo pass is read when the photo opens and not counted).",
              "- **Perfect click:** layer 1 from the ideal click (no flag needed), the best one click can do."]
     lines += ["", "## 3. Decision rule (fixed before the results, README)", ""] + decide(O, Rg, gates)
+    lines += ["", "## 4. Diagnosis (both halves; why the rule did or didn't find offers)", ""] + diagnose(O)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
+
+
+def diagnose(O):
+    """Where the outlines go wrong: is layer 2's spot on a defect at all, and how good is the outline when it is?
+    Plus the best share near-correct any signal reaches on the calibration half (at least MIN_OFFERS offers)."""
+    lines = []
+    for arm in ARMS:
+        o = O[O.arm == arm].astype({"spot_near": bool})
+        ok = o.tiou >= GOOD_TIOU
+        best = []
+        for s in SIGNALS:
+            cv = [x for x in curve(o[o.split == "cal"], s) if x[1] >= MIN_OFFERS]
+            if cv:
+                t, n, k, share = max(cv, key=lambda x: x[3])
+                best.append(f"{s} {100 * share:.0f}% ({k}/{n})")
+        lines.append(f"- **{arm}:** {len(o)} outlines; spot on or within {handover.NEAR} px of a defect for "
+                     f"{100 * o.spot_near.mean():.0f}%; near-correct {100 * ok[o.spot_near].mean():.0f}% when the spot is "
+                     f"near a defect, {100 * ok[~o.spot_near].mean():.1f}% when it isn't; best calibration share "
+                     f"near-correct by signal: {', '.join(best) or 'n/a'}")
+    return lines
 
 
 def decide(O, Rg, gates, simple="click", other="box+points"):

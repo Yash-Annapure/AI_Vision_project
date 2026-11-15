@@ -50,6 +50,25 @@ Near-correct = tolerant IoU 0.75 or more (1 px of edge forgiven).
 
 `git pull`, open `layer2_handover2.ipynb` with the *Python (ai-vision)* kernel, run all cells (good photos for 7 more products download once, about 10 minutes; the run takes about 1–1.5 hours). Push `results.md`, the three CSVs and `docs/figures/layer2_handover2_*.png`.
 
-## Result
+## Result (data lab, 2026-11-15)
 
-_Filled in after the run._
+Full numbers in `results.md` (regenerated from the CSVs on the laptop: identical, keys unique; section 4 "diagnosis" added afterwards from the same CSVs); figures `docs/figures/layer2_handover2_rule.png`, `layer2_handover2_tiers.png`, `layer2_handover2_pictures.png`. 1,500 photos, 2,623 defect regions, 7,222 outlines.
+
+| | Click | Box + points |
+|---|---|---|
+| Offer rule found on the calibration half (≥ 70% near-correct, ≥ 20 offers) | none | none |
+| Best share near-correct any signal reaches on calibration | 30% (SAM's predicted IoU, 14 of 47) | 48% (SAM's predicted IoU, 20 of 42) |
+| Spot on or within 16 px of a defect | 26% of outlines | 26% (same spots) |
+| Near-correct when the spot is near a defect / when not | 19% / 0.0% | 11% / 0.1% |
+| Old hot-core rule, test half: offered near-correct | 7% | 6% |
+| Layer 1 passes per outline | 1.25 | 0.94 |
+
+Perfect click (layer 1 from the ideal click), test half, near-correct: strong types 46%, middle 23%, weak 15%, rare types 43%.
+
+- **Rule outcome: no prompt meets the bar, so the app offers no outlines (glow only).**
+- **The main cause is layer 2's spots:** about three quarters of them sit on no defect (false hotspots), and those outlines are never near-correct.
+- **Box + points did worse than one click** (near-correct 11% vs 19% when the spot is on a defect): the box comes from layer 2's wide glow, so it is much bigger than the defect, and SAM outlines the box area (Figure 3). The published methods assume a tight anomaly region; ours is coarse.
+- **No evidence signal sorts good outlines from bad well enough:** SAM's own predicted IoU is the best (up to 48%), stability and contrast weaker.
+- **Even a perfect click** gives a ready outline for under half of the strong-type defects (46%), so the ceiling for one prompt is low on VisA.
+- **Against my prediction:** (1) "it will hold that threshold": no rule reached 70% even on the calibration half (best 48%); (2) "box+points wins": worse per outline, better best-case gate (48% vs 30%), neither passes; (3) "layer 1 will benefit the most": no tier was handed outlines; one click works best on strong types (46% from a perfect click).
+- **What it means:** with this layer 2 (coarse maps, many false hotspots), automatically offered outlines aren't reliable on VisA; the limit is layer 2's localization, not layer 1. Layer 2 stays a pointer (flag, glow, golden sample) and the person outlines with layer 1. A supervised model trained on the labels the tool collects could localize far better: future work, and a reason for layer 3.
