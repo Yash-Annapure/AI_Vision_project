@@ -38,6 +38,22 @@ Layer 2's job is decided: it **points** (flags the photo, glows where something 
 
 `git pull`, open `layer2_choice.ipynb` with the *Python (ai-vision)* kernel, run all cells (about 20–40 minutes; the good photos are already there from handover v2). Push `results.md`, the three CSVs and `docs/figures/layer2_choice_*.png`.
 
-## Result
+## Result (data lab, 2026-11-15)
 
-_Filled in after the run._
+Full tables in `results.md` (regenerated from the CSVs on the laptop: identical, keys unique); figures `docs/figures/layer2_choice_products.png`, `layer2_choice_tiers.png`. 10 products, 2,623 defects, 1,500 photos per variant.
+
+| All 10 products | PatchCore tiled | AnomalyDINO tiled |
+|---|---|---|
+| Photos handled correctly (balanced; bar 70%) | 82% | 84% |
+| Defects caught | 76% [74, 78] | 78% [76, 79] |
+| Good photos flagged (budget 5%) | 10% [7, 12] | 7% [5, 9] |
+| Highlighted area on flagged photos | 5.5% | 8.7% |
+| Flagged, nothing highlighted | 6 photos | 0 |
+| Seconds per photo (GPU) | 0.03 | 0.13 |
+| Caught by layer 1 tier: strong / middle / weak / rare | 80 / 77 / 69 / 74% | 82 / 87 / 65 / 61% |
+
+- **Rule outcome: PatchCore tiled.** Both meet the 70% bar; defects caught, PatchCore minus AnomalyDINO = −1.6 points [−4.7, +1.4]: the lower end stays inside the 5-point margin (just: −4.7), so the lighter model wins.
+- **The two fail on different products:** capsules AnomalyDINO 81% vs PatchCore 44% caught; macaroni2 PatchCore 47% vs AnomalyDINO 15% (AnomalyDINO flags only 10% of macaroni2's defect photos). Also AnomalyDINO better on chewing gum and pcb3/pcb4, PatchCore on cashew.
+- **By tier:** AnomalyDINO clearly better on middle types (87% vs 77%); PatchCore better on weak (69% vs 65%) and rare types (74% vs 61%); strong about equal.
+- **Still open:** neither keeps the 5% false-alarm budget with 50 threshold photos (10% and 7%).
+- **Against my prediction:** (1) "dino wins": AnomalyDINO caught 1.6 points more, but within the margin, so the rule picks PatchCore; (2) "both clear 70%": right (82%, 84%); (3) "dino will catch the mid to hard tiers the most": right for middle (its best tier, 87%), not for weak (65%, its lowest, below PatchCore's 69%).
