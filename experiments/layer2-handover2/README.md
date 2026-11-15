@@ -34,15 +34,17 @@ With a better prompt and an offer rule based on independent evidence, does the h
 
 Near-correct = tolerant IoU 0.75 or more (1 px of edge forgiven).
 
-## Proposed rule (to confirm before the run)
+## Decision rule (confirmed by me 2026-11-15, before the run: "yes confirm the rule")
 
 1. **Offered outlines go into the app** if, for the chosen prompt, at least 70% of its offered outlines on the test half are near-correct (the same bar as before). Otherwise glow only.
 2. **Prompt (non-inferiority, as in v1):** the simpler *click* wins if its share of test defects handed a near-correct outline is at most 5 points below *box + points* (lower end of the 95% range of the paired difference); otherwise *box + points*. Both must meet step 1.
 3. The tier table shows where it helps; it is not part of the decision (the app doesn't know a defect's type when it offers an outline).
 
-## Prediction (mine)
+## Prediction (mine, written before the run, 2026-11-15)
 
-_To be written before the run._
+1. **Does the chosen offer rule reach 70% on the test half?** "yes i think it will hold that threshold".
+2. **Box + points vs click:** "i think box+points wins".
+3. **Which tier benefits most:** "layer 1 will benifit the most with detections" (no tier named).
 
 ## How to run (data lab)
 
