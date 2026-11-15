@@ -18,7 +18,7 @@ Every check, because they are also good internal feedback data ("its really good
 ## Layer 2 (proposals), decided 2026-11-13 (`docs/layer1_limitations.md`)
 
 - **Highlight, not a message:** areas that differ from good parts get a visual glow; no defect name at that moment.
-- **Offered outline only when good enough:** accept / adjust / reject, shown only if adjusting is easier than drawing from scratch; otherwise the highlight only.
+- **No automatically offered outlines (decided 2026-11-15):** tested twice (`experiments/layer2-handover/`, `experiments/layer2-handover2/`): no offer rule reached the 70% bar (best 48%); about three quarters of layer 2's hottest spots sit on no defect. Layer 2 points (flag, glow, golden sample); the person outlines with layer 1 (clicks or the box tool). Offered outlines are future work.
 - **When nothing is found:** "No anomalies found. Small or faint defects can still be missed."
 - **"Not a defect" button** on highlights; a dismissal adds that area to layer 2's memory of normal (training-free memory-bank correction), so the same false alarm doesn't come back.
 - **Quality-of-life features (chosen 2026-11-13, options 1, 2, 3, 5, 6, 7 of the research in `report_notes.md`):**
