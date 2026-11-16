@@ -1,10 +1,10 @@
 # Experiment: layer 3 feature choice (suggesting the defect type)
 
-Status: **built and smoke-tested on the laptop (untrained weights, one product); queue setting decided before any result was seen.**
+Status: **run on the laptop CPU, 2026-11-16; rule outcome DINOv2, to be confirmed by me (result below).**
 
 ## Question
 
-Layer 3 suggests a defect's type once layer 1 has outlined it: features of a zoomed crop around the outline, averaged inside it, compared with each type's average of the person's saved examples (nearest prototype, updated on every save). The look (`../layer3-look/README.md`) showed the crop clearly beats the whole photo; the whole photo is dropped (my decision 2026-11-16: "drop the whole photo setup ... cropping is working the best"). Which features, on all 10 products: **WideResNet** (layer 2 computes it anyway, so free in the app) or **DINOv2**?
+Layer 3 suggests a defect's type once layer 1 has outlined it: features of a zoomed crop around the outline, averaged inside it, compared with each type's average of the person's saved examples (nearest prototype, updated on every save). The look (`../layer3-look/README.md`) showed the crop clearly beats the whole photo; the whole photo is dropped (my decision 2026-11-16: "drop the whole photo setup ... cropping is working the best"). Which features, on all 10 products: **WideResNet** (layer 2 already loads it, so no second model in the app; layer 3 still needs its own pass on the crop, since layer 2 reads whole-photo tiles) or **DINOv2**?
 
 ## Setup
 
@@ -63,6 +63,29 @@ Limits this run can't remove (equal for both feature sources, so the choice stay
 - **The crop was picked on pcb4 and macaroni1,** two of these 10 products (the look), for both feature sources.
 - **Queue order is random;** the app's queue puts the most suspicious photos first with a random share (option 5), which may bring common, obvious types earlier.
 - **Unseen products:** Fryum and Pipe fryum stay held out for the final test.
+
+## Result (laptop CPU, 2026-11-16)
+
+Full tables in `results.md` (re-run from the feature cache: identical); figures `docs/figures/layer3_choice_queue.png`, `layer3_choice_products.png`, `layer3_choice_types.png`, `layer3_choice_klabels.png`. 10 products, 2,623 defects, 57 types, 50 queue orders per product; keys and types identical to layer 1's results.
+
+| The queue, VisA outline, all 10 products | WideResNet | DINOv2 | Baseline |
+|---|---|---|---|
+| Shown suggestions right, per type (balanced; bar 70%) | 80% [79, 82] | **87% [86, 89]** | chance 19% |
+| Shown suggestions right | 82% [80, 84] | 89% [88, 91] | always the most-saved type 51% |
+| Only the first defect on each photo, per type | 79% | 86% | chance 18% |
+| Outline grown by 2 px, per type | 80% | 87% | |
+| With 1 saved example of its type | 59% | 77% | most-saved type 11% |
+| Reaches 70% sustained | 9 of 10 products from photo 1 (pcb1 not sustained) | all 10 from photo 1 | |
+| Seconds per defect (laptop CPU) | 0.16 | 0.35 | |
+
+- **Rule outcome: DINOv2.** Both clear the 70% bar; WideResNet minus DINOv2 = −6.8 points [−8.0, −5.0], beyond the 5-point margin.
+- **Controls pass:** types shuffled 18% against 18% chance (no sign of leakage); the outline's size alone 45%, far below either feature source.
+- **Real use turned out no harder than "k labels of every type" overall** (DINOv2 87% on the queue vs 85% with 5 labels of every type; I expected the queue to be harder): most suggestions come once the type has 10 or more saved examples (2,068 of 2,566 shown suggestions per order). Real use is harder only at the start of each type (1 saved example: DINOv2 77%, WideResNet 59%) and for the 1–6% of a product's defects that are the first of their type (no suggestion possible).
+- **Steady over the queue:** DINOv2 88–90% right in every window of 10 photos, against about 50% for the most-saved type; the cold start (no suggestion possible) is 18% in the first 10 photos, 2% in the next 10, then 0.
+- **Per product:** DINOv2 higher on all 10 (+2 to +10 points), clearly (range above 0) on 7; on candle (range lopsided by the 2-defect "Other" type), chewing gum and pcb4 the range reaches 0. pcb4 is the weakest product for both (per type 74% / 76%).
+- **Weak types (DINOv2):** pcb4 Burnt 50%, Extra 51%, Damage 61%; candle Chunk of Wax Missing and Wax Melded 68%; every other type 71% or more. WideResNet is slightly better on exactly those pcb4 types (Extra 60%, Burnt 56%, Damage 66%).
+- **By layer 1 tier:** layer 3 names layer 1's weak types as well as its strong ones (DINOv2 89% weak, 88% strong); PCB Missing 81–98%.
+- **Against my prediction** ("dino crop wins on all 10 products"): DINOv2 wins the rule, and is higher on every product; clearly so on 7 of 10.
 
 ## How to run (laptop)
 

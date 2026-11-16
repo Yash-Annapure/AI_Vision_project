@@ -1,0 +1,551 @@
+product,defect,pred,count,feature
+candle,Chunk Of Wax Missing,Chunk Of Wax Missing,521,patchcore
+candle,Chunk Of Wax Missing,Damaged Corner of Packaging,16,patchcore
+candle,Chunk Of Wax Missing,Different Colour Spot,88,patchcore
+candle,Chunk Of Wax Missing,Extra Wax in Candle,9,patchcore
+candle,Chunk Of Wax Missing,Foreign Particals on Candle,15,patchcore
+candle,Chunk Of Wax Missing,Other,1,patchcore
+candle,Chunk Of Wax Missing,Wax Melded out of the candle,90,patchcore
+candle,Chunk Of Wax Missing,weird candle wick,60,patchcore
+candle,Damaged Corner of Packaging,Chunk Of Wax Missing,45,patchcore
+candle,Damaged Corner of Packaging,Damaged Corner of Packaging,1221,patchcore
+candle,Damaged Corner of Packaging,Extra Wax in Candle,19,patchcore
+candle,Damaged Corner of Packaging,Foreign Particals on Candle,13,patchcore
+candle,Damaged Corner of Packaging,Wax Melded out of the candle,200,patchcore
+candle,Damaged Corner of Packaging,weird candle wick,2,patchcore
+candle,Different Colour Spot,Chunk Of Wax Missing,4,patchcore
+candle,Different Colour Spot,Damaged Corner of Packaging,46,patchcore
+candle,Different Colour Spot,Different Colour Spot,990,patchcore
+candle,Different Colour Spot,Foreign Particals on Candle,59,patchcore
+candle,Different Colour Spot,Other,37,patchcore
+candle,Different Colour Spot,Wax Melded out of the candle,6,patchcore
+candle,Different Colour Spot,weird candle wick,8,patchcore
+candle,Extra Wax in Candle,Damaged Corner of Packaging,1,patchcore
+candle,Extra Wax in Candle,Extra Wax in Candle,361,patchcore
+candle,Extra Wax in Candle,Wax Melded out of the candle,85,patchcore
+candle,Extra Wax in Candle,weird candle wick,3,patchcore
+candle,Foreign Particals on Candle,Chunk Of Wax Missing,32,patchcore
+candle,Foreign Particals on Candle,Damaged Corner of Packaging,482,patchcore
+candle,Foreign Particals on Candle,Different Colour Spot,18,patchcore
+candle,Foreign Particals on Candle,Extra Wax in Candle,1,patchcore
+candle,Foreign Particals on Candle,Foreign Particals on Candle,7593,patchcore
+candle,Foreign Particals on Candle,Other,9,patchcore
+candle,Foreign Particals on Candle,Wax Melded out of the candle,67,patchcore
+candle,Foreign Particals on Candle,weird candle wick,98,patchcore
+candle,Other,Chunk Of Wax Missing,2,patchcore
+candle,Other,Different Colour Spot,8,patchcore
+candle,Other,Foreign Particals on Candle,1,patchcore
+candle,Other,Other,21,patchcore
+candle,Other,weird candle wick,18,patchcore
+candle,Wax Melded out of the candle,Chunk Of Wax Missing,44,patchcore
+candle,Wax Melded out of the candle,Damaged Corner of Packaging,156,patchcore
+candle,Wax Melded out of the candle,Extra Wax in Candle,92,patchcore
+candle,Wax Melded out of the candle,Wax Melded out of the candle,547,patchcore
+candle,Wax Melded out of the candle,weird candle wick,11,patchcore
+candle,weird candle wick,Chunk Of Wax Missing,20,patchcore
+candle,weird candle wick,Extra Wax in Candle,7,patchcore
+candle,weird candle wick,Foreign Particals on Candle,2,patchcore
+candle,weird candle wick,Wax Melded out of the candle,2,patchcore
+candle,weird candle wick,weird candle wick,469,patchcore
+candle,Chunk Of Wax Missing,Chunk Of Wax Missing,539,dino
+candle,Chunk Of Wax Missing,Damaged Corner of Packaging,42,dino
+candle,Chunk Of Wax Missing,Different Colour Spot,85,dino
+candle,Chunk Of Wax Missing,Extra Wax in Candle,3,dino
+candle,Chunk Of Wax Missing,Foreign Particals on Candle,3,dino
+candle,Chunk Of Wax Missing,Other,1,dino
+candle,Chunk Of Wax Missing,Wax Melded out of the candle,61,dino
+candle,Chunk Of Wax Missing,weird candle wick,66,dino
+candle,Damaged Corner of Packaging,Chunk Of Wax Missing,36,dino
+candle,Damaged Corner of Packaging,Damaged Corner of Packaging,1400,dino
+candle,Damaged Corner of Packaging,Extra Wax in Candle,5,dino
+candle,Damaged Corner of Packaging,Foreign Particals on Candle,4,dino
+candle,Damaged Corner of Packaging,Wax Melded out of the candle,54,dino
+candle,Damaged Corner of Packaging,weird candle wick,1,dino
+candle,Different Colour Spot,Chunk Of Wax Missing,1,dino
+candle,Different Colour Spot,Different Colour Spot,1048,dino
+candle,Different Colour Spot,Foreign Particals on Candle,55,dino
+candle,Different Colour Spot,Other,46,dino
+candle,Extra Wax in Candle,Damaged Corner of Packaging,14,dino
+candle,Extra Wax in Candle,Extra Wax in Candle,317,dino
+candle,Extra Wax in Candle,Wax Melded out of the candle,114,dino
+candle,Extra Wax in Candle,weird candle wick,5,dino
+candle,Foreign Particals on Candle,Chunk Of Wax Missing,93,dino
+candle,Foreign Particals on Candle,Damaged Corner of Packaging,199,dino
+candle,Foreign Particals on Candle,Different Colour Spot,1,dino
+candle,Foreign Particals on Candle,Foreign Particals on Candle,7934,dino
+candle,Foreign Particals on Candle,Other,19,dino
+candle,Foreign Particals on Candle,Wax Melded out of the candle,4,dino
+candle,Foreign Particals on Candle,weird candle wick,50,dino
+candle,Other,Foreign Particals on Candle,1,dino
+candle,Other,Other,49,dino
+candle,Wax Melded out of the candle,Chunk Of Wax Missing,47,dino
+candle,Wax Melded out of the candle,Damaged Corner of Packaging,167,dino
+candle,Wax Melded out of the candle,Different Colour Spot,1,dino
+candle,Wax Melded out of the candle,Extra Wax in Candle,48,dino
+candle,Wax Melded out of the candle,Wax Melded out of the candle,570,dino
+candle,Wax Melded out of the candle,weird candle wick,17,dino
+candle,weird candle wick,Chunk Of Wax Missing,26,dino
+candle,weird candle wick,Extra Wax in Candle,2,dino
+candle,weird candle wick,Wax Melded out of the candle,10,dino
+candle,weird candle wick,weird candle wick,462,dino
+capsules,Bubble,Bubble,2119,patchcore
+capsules,Bubble,Discolor,59,patchcore
+capsules,Bubble,Leak,79,patchcore
+capsules,Bubble,Misshape,281,patchcore
+capsules,Bubble,Scratch,62,patchcore
+capsules,Discolor,Bubble,17,patchcore
+capsules,Discolor,Discolor,674,patchcore
+capsules,Discolor,Leak,137,patchcore
+capsules,Discolor,Misshape,7,patchcore
+capsules,Discolor,Scratch,65,patchcore
+capsules,Leak,Bubble,2,patchcore
+capsules,Leak,Discolor,1,patchcore
+capsules,Leak,Leak,988,patchcore
+capsules,Leak,Misshape,32,patchcore
+capsules,Leak,Scratch,27,patchcore
+capsules,Misshape,Misshape,1100,patchcore
+capsules,Scratch,Bubble,113,patchcore
+capsules,Scratch,Discolor,18,patchcore
+capsules,Scratch,Leak,151,patchcore
+capsules,Scratch,Misshape,162,patchcore
+capsules,Scratch,Scratch,1356,patchcore
+capsules,Bubble,Bubble,2267,dino
+capsules,Bubble,Discolor,7,dino
+capsules,Bubble,Leak,11,dino
+capsules,Bubble,Misshape,263,dino
+capsules,Bubble,Scratch,52,dino
+capsules,Discolor,Bubble,15,dino
+capsules,Discolor,Discolor,699,dino
+capsules,Discolor,Leak,138,dino
+capsules,Discolor,Scratch,48,dino
+capsules,Leak,Bubble,8,dino
+capsules,Leak,Discolor,2,dino
+capsules,Leak,Leak,967,dino
+capsules,Leak,Misshape,71,dino
+capsules,Leak,Scratch,2,dino
+capsules,Misshape,Bubble,1,dino
+capsules,Misshape,Leak,1,dino
+capsules,Misshape,Misshape,1097,dino
+capsules,Misshape,Scratch,1,dino
+capsules,Scratch,Bubble,9,dino
+capsules,Scratch,Discolor,4,dino
+capsules,Scratch,Leak,139,dino
+capsules,Scratch,Misshape,125,dino
+capsules,Scratch,Scratch,1523,dino
+cashew,Burnt,Burnt,547,patchcore
+cashew,Burnt,Corner or Edge Breakage,8,patchcore
+cashew,Burnt,Different Colour Spot,8,patchcore
+cashew,Burnt,Middle Breakage,10,patchcore
+cashew,Burnt,Same Colour Spot,144,patchcore
+cashew,Burnt,Small Holes,29,patchcore
+cashew,Burnt,Small Scratches,4,patchcore
+cashew,Corner or Edge Breakage,Burnt,6,patchcore
+cashew,Corner or Edge Breakage,Corner or Edge Breakage,685,patchcore
+cashew,Corner or Edge Breakage,Different Colour Spot,7,patchcore
+cashew,Corner or Edge Breakage,Middle Breakage,83,patchcore
+cashew,Corner or Edge Breakage,Same Colour Spot,44,patchcore
+cashew,Corner or Edge Breakage,Small Holes,1,patchcore
+cashew,Corner or Edge Breakage,Small Scratches,5,patchcore
+cashew,Corner or Edge Breakage,Stuck Together,19,patchcore
+cashew,Different Colour Spot,Burnt,50,patchcore
+cashew,Different Colour Spot,Corner or Edge Breakage,67,patchcore
+cashew,Different Colour Spot,Different Colour Spot,380,patchcore
+cashew,Different Colour Spot,Middle Breakage,6,patchcore
+cashew,Different Colour Spot,Same Colour Spot,23,patchcore
+cashew,Different Colour Spot,Small Holes,273,patchcore
+cashew,Different Colour Spot,Small Scratches,1,patchcore
+cashew,Middle Breakage,Burnt,2,patchcore
+cashew,Middle Breakage,Corner or Edge Breakage,4,patchcore
+cashew,Middle Breakage,Different Colour Spot,11,patchcore
+cashew,Middle Breakage,Middle Breakage,277,patchcore
+cashew,Middle Breakage,Small Holes,29,patchcore
+cashew,Middle Breakage,Small Scratches,26,patchcore
+cashew,Middle Breakage,Stuck Together,1,patchcore
+cashew,Same Colour Spot,Burnt,123,patchcore
+cashew,Same Colour Spot,Corner or Edge Breakage,21,patchcore
+cashew,Same Colour Spot,Different Colour Spot,25,patchcore
+cashew,Same Colour Spot,Middle Breakage,39,patchcore
+cashew,Same Colour Spot,Same Colour Spot,504,patchcore
+cashew,Same Colour Spot,Small Holes,9,patchcore
+cashew,Same Colour Spot,Small Scratches,74,patchcore
+cashew,Same Colour Spot,Stuck Together,5,patchcore
+cashew,Small Holes,Burnt,6,patchcore
+cashew,Small Holes,Corner or Edge Breakage,2,patchcore
+cashew,Small Holes,Different Colour Spot,77,patchcore
+cashew,Small Holes,Middle Breakage,85,patchcore
+cashew,Small Holes,Same Colour Spot,8,patchcore
+cashew,Small Holes,Small Holes,1821,patchcore
+cashew,Small Holes,Small Scratches,1,patchcore
+cashew,Small Scratches,Burnt,1,patchcore
+cashew,Small Scratches,Middle Breakage,6,patchcore
+cashew,Small Scratches,Same Colour Spot,12,patchcore
+cashew,Small Scratches,Small Scratches,880,patchcore
+cashew,Small Scratches,Stuck Together,1,patchcore
+cashew,Stuck Together,Stuck Together,250,patchcore
+cashew,Burnt,Burnt,740,dino
+cashew,Burnt,Different Colour Spot,1,dino
+cashew,Burnt,Same Colour Spot,6,dino
+cashew,Burnt,Small Holes,3,dino
+cashew,Corner or Edge Breakage,Burnt,5,dino
+cashew,Corner or Edge Breakage,Corner or Edge Breakage,683,dino
+cashew,Corner or Edge Breakage,Middle Breakage,86,dino
+cashew,Corner or Edge Breakage,Same Colour Spot,43,dino
+cashew,Corner or Edge Breakage,Small Holes,2,dino
+cashew,Corner or Edge Breakage,Small Scratches,31,dino
+cashew,Different Colour Spot,Burnt,12,dino
+cashew,Different Colour Spot,Corner or Edge Breakage,1,dino
+cashew,Different Colour Spot,Different Colour Spot,583,dino
+cashew,Different Colour Spot,Same Colour Spot,1,dino
+cashew,Different Colour Spot,Small Holes,203,dino
+cashew,Middle Breakage,Corner or Edge Breakage,14,dino
+cashew,Middle Breakage,Middle Breakage,325,dino
+cashew,Middle Breakage,Small Holes,11,dino
+cashew,Same Colour Spot,Burnt,116,dino
+cashew,Same Colour Spot,Corner or Edge Breakage,13,dino
+cashew,Same Colour Spot,Different Colour Spot,2,dino
+cashew,Same Colour Spot,Middle Breakage,4,dino
+cashew,Same Colour Spot,Same Colour Spot,623,dino
+cashew,Same Colour Spot,Small Holes,5,dino
+cashew,Same Colour Spot,Stuck Together,37,dino
+cashew,Small Holes,Burnt,49,dino
+cashew,Small Holes,Corner or Edge Breakage,2,dino
+cashew,Small Holes,Different Colour Spot,97,dino
+cashew,Small Holes,Middle Breakage,109,dino
+cashew,Small Holes,Same Colour Spot,3,dino
+cashew,Small Holes,Small Holes,1740,dino
+cashew,Small Scratches,Burnt,3,dino
+cashew,Small Scratches,Corner or Edge Breakage,2,dino
+cashew,Small Scratches,Different Colour Spot,37,dino
+cashew,Small Scratches,Middle Breakage,2,dino
+cashew,Small Scratches,Same Colour Spot,4,dino
+cashew,Small Scratches,Small Holes,5,dino
+cashew,Small Scratches,Small Scratches,847,dino
+cashew,Stuck Together,Stuck Together,250,dino
+chewinggum,Chunk of gum missing,Chunk of gum missing,2322,patchcore
+chewinggum,Chunk of gum missing,Corner Missing,244,patchcore
+chewinggum,Chunk of gum missing,Scratches,60,patchcore
+chewinggum,Chunk of gum missing,Similar Colour Spot,97,patchcore
+chewinggum,Chunk of gum missing,Small Cracks,27,patchcore
+chewinggum,Corner Missing,Chunk of gum missing,223,patchcore
+chewinggum,Corner Missing,Corner Missing,2067,patchcore
+chewinggum,Corner Missing,Similar Colour Spot,2,patchcore
+chewinggum,Corner Missing,Small Cracks,8,patchcore
+chewinggum,Scratches,Chunk of gum missing,13,patchcore
+chewinggum,Scratches,Corner Missing,42,patchcore
+chewinggum,Scratches,Scratches,985,patchcore
+chewinggum,Scratches,Small Cracks,360,patchcore
+chewinggum,Similar Colour Spot,Chunk of gum missing,65,patchcore
+chewinggum,Similar Colour Spot,Similar Colour Spot,1135,patchcore
+chewinggum,Small Cracks,Chunk of gum missing,222,patchcore
+chewinggum,Small Cracks,Corner Missing,21,patchcore
+chewinggum,Small Cracks,Scratches,211,patchcore
+chewinggum,Small Cracks,Similar Colour Spot,1,patchcore
+chewinggum,Small Cracks,Small Cracks,2345,patchcore
+chewinggum,Chunk of gum missing,Chunk of gum missing,2426,dino
+chewinggum,Chunk of gum missing,Corner Missing,169,dino
+chewinggum,Chunk of gum missing,Scratches,8,dino
+chewinggum,Chunk of gum missing,Similar Colour Spot,105,dino
+chewinggum,Chunk of gum missing,Small Cracks,42,dino
+chewinggum,Corner Missing,Chunk of gum missing,177,dino
+chewinggum,Corner Missing,Corner Missing,2111,dino
+chewinggum,Corner Missing,Scratches,2,dino
+chewinggum,Corner Missing,Similar Colour Spot,5,dino
+chewinggum,Corner Missing,Small Cracks,5,dino
+chewinggum,Scratches,Chunk of gum missing,50,dino
+chewinggum,Scratches,Corner Missing,44,dino
+chewinggum,Scratches,Scratches,1096,dino
+chewinggum,Scratches,Similar Colour Spot,2,dino
+chewinggum,Scratches,Small Cracks,208,dino
+chewinggum,Similar Colour Spot,Chunk of gum missing,8,dino
+chewinggum,Similar Colour Spot,Similar Colour Spot,1192,dino
+chewinggum,Small Cracks,Chunk of gum missing,168,dino
+chewinggum,Small Cracks,Corner Missing,69,dino
+chewinggum,Small Cracks,Scratches,198,dino
+chewinggum,Small Cracks,Similar Colour Spot,2,dino
+chewinggum,Small Cracks,Small Cracks,2363,dino
+macaroni1,Chip Around Edge And Corner,Chip Around Edge And Corner,1273,patchcore
+macaroni1,Chip Around Edge And Corner,Similar Colour Spot,10,patchcore
+macaroni1,Chip Around Edge And Corner,Small Cracks,11,patchcore
+macaroni1,Chip Around Edge And Corner,Small Scratches,6,patchcore
+macaroni1,Different Colour Spot,Chip Around Edge And Corner,24,patchcore
+macaroni1,Different Colour Spot,Different Colour Spot,941,patchcore
+macaroni1,Different Colour Spot,Middle Breakage,3,patchcore
+macaroni1,Different Colour Spot,Similar Colour Spot,68,patchcore
+macaroni1,Different Colour Spot,Small Cracks,35,patchcore
+macaroni1,Different Colour Spot,Small Scratches,29,patchcore
+macaroni1,Middle Breakage,Middle Breakage,441,patchcore
+macaroni1,Middle Breakage,Small Scratches,59,patchcore
+macaroni1,Similar Colour Spot,Chip Around Edge And Corner,155,patchcore
+macaroni1,Similar Colour Spot,Different Colour Spot,3,patchcore
+macaroni1,Similar Colour Spot,Similar Colour Spot,1016,patchcore
+macaroni1,Similar Colour Spot,Small Cracks,78,patchcore
+macaroni1,Similar Colour Spot,Small Scratches,148,patchcore
+macaroni1,Small Cracks,Chip Around Edge And Corner,198,patchcore
+macaroni1,Small Cracks,Similar Colour Spot,23,patchcore
+macaroni1,Small Cracks,Small Cracks,890,patchcore
+macaroni1,Small Cracks,Small Scratches,189,patchcore
+macaroni1,Small Scratches,Chip Around Edge And Corner,383,patchcore
+macaroni1,Small Scratches,Middle Breakage,789,patchcore
+macaroni1,Small Scratches,Similar Colour Spot,136,patchcore
+macaroni1,Small Scratches,Small Cracks,287,patchcore
+macaroni1,Small Scratches,Small Scratches,6905,patchcore
+macaroni1,Chip Around Edge And Corner,Chip Around Edge And Corner,1263,dino
+macaroni1,Chip Around Edge And Corner,Middle Breakage,1,dino
+macaroni1,Chip Around Edge And Corner,Similar Colour Spot,1,dino
+macaroni1,Chip Around Edge And Corner,Small Cracks,34,dino
+macaroni1,Chip Around Edge And Corner,Small Scratches,1,dino
+macaroni1,Different Colour Spot,Different Colour Spot,1084,dino
+macaroni1,Different Colour Spot,Middle Breakage,1,dino
+macaroni1,Different Colour Spot,Similar Colour Spot,15,dino
+macaroni1,Middle Breakage,Chip Around Edge And Corner,2,dino
+macaroni1,Middle Breakage,Middle Breakage,498,dino
+macaroni1,Similar Colour Spot,Chip Around Edge And Corner,88,dino
+macaroni1,Similar Colour Spot,Different Colour Spot,1,dino
+macaroni1,Similar Colour Spot,Similar Colour Spot,1194,dino
+macaroni1,Similar Colour Spot,Small Cracks,8,dino
+macaroni1,Similar Colour Spot,Small Scratches,109,dino
+macaroni1,Small Cracks,Chip Around Edge And Corner,148,dino
+macaroni1,Small Cracks,Middle Breakage,2,dino
+macaroni1,Small Cracks,Similar Colour Spot,1,dino
+macaroni1,Small Cracks,Small Cracks,1058,dino
+macaroni1,Small Cracks,Small Scratches,91,dino
+macaroni1,Small Scratches,Chip Around Edge And Corner,112,dino
+macaroni1,Small Scratches,Middle Breakage,295,dino
+macaroni1,Small Scratches,Similar Colour Spot,58,dino
+macaroni1,Small Scratches,Small Cracks,228,dino
+macaroni1,Small Scratches,Small Scratches,7807,dino
+macaroni2,Breakage down the middle,Breakage down the middle,398,patchcore
+macaroni2,Breakage down the middle,Color spot similar to the Object,16,patchcore
+macaroni2,Breakage down the middle,Different Color spot,8,patchcore
+macaroni2,Breakage down the middle,Small Cracks,27,patchcore
+macaroni2,Breakage down the middle,Small Scratches,50,patchcore
+macaroni2,Breakage down the middle,Small chip around edge,1,patchcore
+macaroni2,Color spot similar to the Object,Breakage down the middle,24,patchcore
+macaroni2,Color spot similar to the Object,Color spot similar to the Object,1002,patchcore
+macaroni2,Color spot similar to the Object,Different Color spot,7,patchcore
+macaroni2,Color spot similar to the Object,Small Cracks,13,patchcore
+macaroni2,Color spot similar to the Object,Small Scratches,68,patchcore
+macaroni2,Color spot similar to the Object,Small chip around edge,36,patchcore
+macaroni2,Different Color spot,Breakage down the middle,19,patchcore
+macaroni2,Different Color spot,Color spot similar to the Object,4,patchcore
+macaroni2,Different Color spot,Different Color spot,529,patchcore
+macaroni2,Different Color spot,Small Cracks,26,patchcore
+macaroni2,Different Color spot,Small Scratches,20,patchcore
+macaroni2,Different Color spot,Small chip around edge,2,patchcore
+macaroni2,Small Cracks,Color spot similar to the Object,3,patchcore
+macaroni2,Small Cracks,Small Cracks,423,patchcore
+macaroni2,Small Cracks,Small Scratches,172,patchcore
+macaroni2,Small Cracks,Small chip around edge,52,patchcore
+macaroni2,Small Scratches,Breakage down the middle,663,patchcore
+macaroni2,Small Scratches,Color spot similar to the Object,28,patchcore
+macaroni2,Small Scratches,Different Color spot,3,patchcore
+macaroni2,Small Scratches,Small Cracks,289,patchcore
+macaroni2,Small Scratches,Small Scratches,6020,patchcore
+macaroni2,Small Scratches,Small chip around edge,397,patchcore
+macaroni2,Small chip around edge,Color spot similar to the Object,1,patchcore
+macaroni2,Small chip around edge,Different Color spot,1,patchcore
+macaroni2,Small chip around edge,Small Cracks,56,patchcore
+macaroni2,Small chip around edge,Small Scratches,37,patchcore
+macaroni2,Small chip around edge,Small chip around edge,1155,patchcore
+macaroni2,Breakage down the middle,Breakage down the middle,440,dino
+macaroni2,Breakage down the middle,Color spot similar to the Object,3,dino
+macaroni2,Breakage down the middle,Different Color spot,1,dino
+macaroni2,Breakage down the middle,Small Cracks,44,dino
+macaroni2,Breakage down the middle,Small Scratches,12,dino
+macaroni2,Color spot similar to the Object,Breakage down the middle,7,dino
+macaroni2,Color spot similar to the Object,Color spot similar to the Object,1062,dino
+macaroni2,Color spot similar to the Object,Small Cracks,39,dino
+macaroni2,Color spot similar to the Object,Small Scratches,41,dino
+macaroni2,Color spot similar to the Object,Small chip around edge,1,dino
+macaroni2,Different Color spot,Breakage down the middle,6,dino
+macaroni2,Different Color spot,Different Color spot,547,dino
+macaroni2,Different Color spot,Small Cracks,1,dino
+macaroni2,Different Color spot,Small Scratches,46,dino
+macaroni2,Small Cracks,Color spot similar to the Object,1,dino
+macaroni2,Small Cracks,Small Cracks,511,dino
+macaroni2,Small Cracks,Small Scratches,76,dino
+macaroni2,Small Cracks,Small chip around edge,62,dino
+macaroni2,Small Scratches,Breakage down the middle,229,dino
+macaroni2,Small Scratches,Color spot similar to the Object,22,dino
+macaroni2,Small Scratches,Different Color spot,4,dino
+macaroni2,Small Scratches,Small Cracks,148,dino
+macaroni2,Small Scratches,Small Scratches,6804,dino
+macaroni2,Small Scratches,Small chip around edge,193,dino
+macaroni2,Small chip around edge,Small Cracks,53,dino
+macaroni2,Small chip around edge,Small Scratches,2,dino
+macaroni2,Small chip around edge,Small chip around edge,1195,dino
+pcb1,Bent,Bent,1172,patchcore
+pcb1,Bent,Melt,23,patchcore
+pcb1,Bent,Missing,3,patchcore
+pcb1,Bent,Scratch,2,patchcore
+pcb1,Melt,Bent,953,patchcore
+pcb1,Melt,Melt,4971,patchcore
+pcb1,Melt,Missing,181,patchcore
+pcb1,Melt,Scratch,1895,patchcore
+pcb1,Missing,Bent,23,patchcore
+pcb1,Missing,Melt,117,patchcore
+pcb1,Missing,Missing,1306,patchcore
+pcb1,Missing,Scratch,4,patchcore
+pcb1,Scratch,Bent,35,patchcore
+pcb1,Scratch,Melt,396,patchcore
+pcb1,Scratch,Missing,5,patchcore
+pcb1,Scratch,Scratch,2414,patchcore
+pcb1,Bent,Bent,1200,dino
+pcb1,Melt,Bent,185,dino
+pcb1,Melt,Melt,6913,dino
+pcb1,Melt,Missing,11,dino
+pcb1,Melt,Scratch,891,dino
+pcb1,Missing,Bent,21,dino
+pcb1,Missing,Melt,56,dino
+pcb1,Missing,Missing,1367,dino
+pcb1,Missing,Scratch,6,dino
+pcb1,Scratch,Bent,23,dino
+pcb1,Scratch,Melt,404,dino
+pcb1,Scratch,Scratch,2423,dino
+pcb2,Bent,Bent,1040,patchcore
+pcb2,Bent,Melt,185,patchcore
+pcb2,Bent,Missing,20,patchcore
+pcb2,Bent,Scratch,5,patchcore
+pcb2,Melt,Bent,562,patchcore
+pcb2,Melt,Melt,4753,patchcore
+pcb2,Melt,Missing,430,patchcore
+pcb2,Melt,Scratch,555,patchcore
+pcb2,Missing,Bent,184,patchcore
+pcb2,Missing,Melt,562,patchcore
+pcb2,Missing,Missing,3405,patchcore
+pcb2,Missing,Scratch,49,patchcore
+pcb2,Scratch,Bent,5,patchcore
+pcb2,Scratch,Melt,81,patchcore
+pcb2,Scratch,Missing,196,patchcore
+pcb2,Scratch,Scratch,3118,patchcore
+pcb2,Bent,Bent,1175,dino
+pcb2,Bent,Melt,3,dino
+pcb2,Bent,Missing,72,dino
+pcb2,Melt,Bent,194,dino
+pcb2,Melt,Melt,5547,dino
+pcb2,Melt,Missing,352,dino
+pcb2,Melt,Scratch,207,dino
+pcb2,Missing,Bent,117,dino
+pcb2,Missing,Melt,207,dino
+pcb2,Missing,Missing,3833,dino
+pcb2,Missing,Scratch,43,dino
+pcb2,Scratch,Bent,1,dino
+pcb2,Scratch,Melt,154,dino
+pcb2,Scratch,Missing,50,dino
+pcb2,Scratch,Scratch,3195,dino
+pcb3,Bent,Bent,971,patchcore
+pcb3,Bent,Melt,218,patchcore
+pcb3,Bent,Missing,11,patchcore
+pcb3,Melt,Bent,387,patchcore
+pcb3,Melt,Melt,5439,patchcore
+pcb3,Melt,Missing,418,patchcore
+pcb3,Melt,Scratch,956,patchcore
+pcb3,Missing,Bent,23,patchcore
+pcb3,Missing,Melt,236,patchcore
+pcb3,Missing,Missing,1297,patchcore
+pcb3,Missing,Scratch,94,patchcore
+pcb3,Scratch,Bent,2,patchcore
+pcb3,Scratch,Melt,284,patchcore
+pcb3,Scratch,Missing,25,patchcore
+pcb3,Scratch,Scratch,2189,patchcore
+pcb3,Bent,Bent,1112,dino
+pcb3,Bent,Melt,74,dino
+pcb3,Bent,Missing,14,dino
+pcb3,Melt,Bent,50,dino
+pcb3,Melt,Melt,6151,dino
+pcb3,Melt,Missing,349,dino
+pcb3,Melt,Scratch,650,dino
+pcb3,Missing,Bent,5,dino
+pcb3,Missing,Melt,294,dino
+pcb3,Missing,Missing,1328,dino
+pcb3,Missing,Scratch,23,dino
+pcb3,Scratch,Bent,1,dino
+pcb3,Scratch,Melt,101,dino
+pcb3,Scratch,Missing,69,dino
+pcb3,Scratch,Scratch,2329,dino
+pcb4,Burnt,Burnt,222,patchcore
+pcb4,Burnt,Damage,56,patchcore
+pcb4,Burnt,Extra,84,patchcore
+pcb4,Burnt,Missing,9,patchcore
+pcb4,Burnt,Scratch,29,patchcore
+pcb4,Damage,Burnt,135,patchcore
+pcb4,Damage,Damage,899,patchcore
+pcb4,Damage,Dirt,103,patchcore
+pcb4,Damage,Extra,113,patchcore
+pcb4,Damage,Missing,95,patchcore
+pcb4,Damage,Scratch,2,patchcore
+pcb4,Damage,Wrong Place,3,patchcore
+pcb4,Dirt,Burnt,7,patchcore
+pcb4,Dirt,Damage,1396,patchcore
+pcb4,Dirt,Dirt,12497,patchcore
+pcb4,Dirt,Extra,42,patchcore
+pcb4,Dirt,Missing,6,patchcore
+pcb4,Dirt,Wrong Place,2,patchcore
+pcb4,Extra,Burnt,121,patchcore
+pcb4,Extra,Damage,81,patchcore
+pcb4,Extra,Dirt,7,patchcore
+pcb4,Extra,Extra,952,patchcore
+pcb4,Extra,Missing,81,patchcore
+pcb4,Extra,Scratch,96,patchcore
+pcb4,Extra,Wrong Place,262,patchcore
+pcb4,Missing,Burnt,2,patchcore
+pcb4,Missing,Damage,45,patchcore
+pcb4,Missing,Dirt,1,patchcore
+pcb4,Missing,Extra,123,patchcore
+pcb4,Missing,Missing,3270,patchcore
+pcb4,Missing,Scratch,6,patchcore
+pcb4,Missing,Wrong Place,3,patchcore
+pcb4,Scratch,Burnt,3,patchcore
+pcb4,Scratch,Damage,95,patchcore
+pcb4,Scratch,Dirt,46,patchcore
+pcb4,Scratch,Extra,94,patchcore
+pcb4,Scratch,Missing,144,patchcore
+pcb4,Scratch,Scratch,1414,patchcore
+pcb4,Scratch,Wrong Place,4,patchcore
+pcb4,Wrong Place,Damage,5,patchcore
+pcb4,Wrong Place,Extra,142,patchcore
+pcb4,Wrong Place,Missing,20,patchcore
+pcb4,Wrong Place,Wrong Place,533,patchcore
+pcb4,Burnt,Burnt,198,dino
+pcb4,Burnt,Damage,78,dino
+pcb4,Burnt,Dirt,1,dino
+pcb4,Burnt,Extra,72,dino
+pcb4,Burnt,Missing,14,dino
+pcb4,Burnt,Scratch,37,dino
+pcb4,Damage,Burnt,199,dino
+pcb4,Damage,Damage,828,dino
+pcb4,Damage,Dirt,94,dino
+pcb4,Damage,Extra,148,dino
+pcb4,Damage,Missing,63,dino
+pcb4,Damage,Scratch,14,dino
+pcb4,Damage,Wrong Place,4,dino
+pcb4,Dirt,Burnt,6,dino
+pcb4,Dirt,Damage,533,dino
+pcb4,Dirt,Dirt,13359,dino
+pcb4,Dirt,Extra,36,dino
+pcb4,Dirt,Missing,8,dino
+pcb4,Dirt,Scratch,7,dino
+pcb4,Dirt,Wrong Place,1,dino
+pcb4,Extra,Burnt,91,dino
+pcb4,Extra,Damage,152,dino
+pcb4,Extra,Dirt,10,dino
+pcb4,Extra,Extra,805,dino
+pcb4,Extra,Missing,151,dino
+pcb4,Extra,Scratch,51,dino
+pcb4,Extra,Wrong Place,340,dino
+pcb4,Missing,Burnt,31,dino
+pcb4,Missing,Damage,16,dino
+pcb4,Missing,Dirt,4,dino
+pcb4,Missing,Extra,8,dino
+pcb4,Missing,Missing,3386,dino
+pcb4,Missing,Scratch,2,dino
+pcb4,Missing,Wrong Place,3,dino
+pcb4,Scratch,Burnt,4,dino
+pcb4,Scratch,Damage,72,dino
+pcb4,Scratch,Dirt,42,dino
+pcb4,Scratch,Extra,22,dino
+pcb4,Scratch,Missing,61,dino
+pcb4,Scratch,Scratch,1599,dino
+pcb4,Wrong Place,Extra,61,dino
+pcb4,Wrong Place,Missing,15,dino
+pcb4,Wrong Place,Wrong Place,624,dino

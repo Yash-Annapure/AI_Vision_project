@@ -1,4 +1,4 @@
-"""Layer 3 feature choice: WideResNet (free from layer 2) vs DINOv2 for suggesting a defect's type from its outline,
+"""Layer 3 feature choice: WideResNet (layer 2 already loads it) vs DINOv2 for suggesting a defect's type from its outline,
 all 10 tuning products (README.md next to this file).
 
 Decision setting: the person's work queue replayed (test-then-train, Gama et al. 2013): each product's defect photos
@@ -24,7 +24,7 @@ import look3  # noqa: E402  crop_box, pool, episodes, check_keys (brings look2 a
 import handover2  # noqa: E402  products(), tiers()
 
 run, look2 = look3.run, look3.look2
-FEATURES = CHEAP, OTHER = "patchcore", "dino"  # WideResNet (layer 2 computes it anyway), DINOv2
+FEATURES = CHEAP, OTHER = "patchcore", "dino"  # WideResNet (layer 2 already loads it), DINOv2
 NAMES = look3.NAMES
 OUTLINES, KS, MEASURES = ["visa", "grown"], [1, 3, 5, 10], ["shown", "first on photo"]
 ORDERS, WINDOW = 50, 10  # queue orders per product; photos per step of the queue curve (sliding window, Gama 2013)
