@@ -83,6 +83,7 @@ def episodes(D, X, k=K, draws=DRAWS, seed=SEED):
                 support.setdefault(t, []).append(rng.choice(D.index[(D.defect == t) & (D.photo == p)]))
         used = set(D.photo[[i for v in support.values() for i in v]])
         test = D.index[D.defect.isin(types) & ~D.photo.isin(used)]
+        assert not set(D.photo[test]) & used and not set(test) & {i for v in support.values() for i in v}
         protos = F.normalize(torch.stack([X[support[t]].mean(0) for t in types]), dim=1)
         pred = (X[test] @ protos.T).argmax(1).numpy()
         out.append(D.loc[test, ["product", "photo", "region", "defect"]].assign(draw=draw, pred=np.array(types)[pred]))
