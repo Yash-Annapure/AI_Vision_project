@@ -33,6 +33,17 @@ Every check, because they are also good internal feedback data ("its really good
   Not chosen: option 4 (extra highlight tidying beyond each method's own default smoothing).
 - **Success rules (from established methods, `report_notes.md`):** alarm threshold set from good photos only (MVTec AD 2 rule: mean + 3 standard deviations of the anomaly scores on defect-free photos); worth having if it handles at least 7 of 10 photos correctly (below about 70% an aid is worse than none, Wickens & Dixon 2007); catch rate reported per defect type, especially layer 1's weak types.
 
+## Layer 3 (defect type), decided 2026-11-16 (`experiments/layer3-choice/README.md`)
+
+- **When:** after the person saves an outline (layer 1), layer 3 suggests its type; it names the type only (not filtering layer 2's highlights).
+- **Model: DINOv2 ViT-S/14** at 448 px on a **zoomed crop** around the outline (layer 1's box rule: 1.4 × the outline's longer side, at least 256 px; the whole photo was clearly worse, `experiments/layer3-look/`); features averaged inside the outline. On the replayed work queue, all 10 products: shown suggestions right 87% per type (89% overall), against 80% for WideResNet; about 0.35 s per saved outline on a laptop CPU. A second model next to layer 2's WideResNet.
+- **Learns from every saved label, no training:** each product keeps one average per type of the saved examples; saving a label updates that average at once. The suggestion is the closest average.
+- **What the person sees:** the product's type list sorted by closeness, always. **Pre-selected only per type, when reliable** ("pre-select per type", decided 2026-11-16): a type is pre-selected only while its own suggestions have been right at least 70% of the time. Claude's default for that, to confirm when building: counted over that type's last 10 suggestions; fewer than 5 suggestions so far, the sorted list only.
+- **A type nobody has saved yet can't be suggested:** the person picks it from the list or adds it (1–6% of a product's defects in the queue, almost all in the first 20 photos).
+- **Known weak types (DINOv2):** pcb4 Burnt 50%, Extra 51%, Damage 61%; candle Chunk of Wax Missing and Wax Melded 68%: the per-type rule keeps these from being pre-selected while they stay below 70%.
+- **Accepted unchanged:** logged like layer 2's (anchoring guard, quality checks above); a wrongly accepted type also spoils that type's average, so the review sample matters here too.
+- **Open:** a "maybe a new type?" flag (distance to every type average above a threshold) was in the approach but not tested.
+
 ## Layer 1 (outline from clicks)
 
 - **Model:** SAM 2.1 tiny (`experiments/layer1-head-to-head/README.md`).

@@ -22,12 +22,12 @@ Handles 82% of photos correctly (balanced; bar 70%) and catches 76% of defects o
 
 | # | Covered by | Status |
 |---|---|---|
-| 1 | **Layer 3** suggests the defect type once the outline exists | Approach decided (below); look and experiment next |
+| 1 | **Layer 3** suggests the defect type once the outline exists | Decided 2026-11-16: DINOv2 on a zoomed crop, 87% right per type on the replayed queue; pre-selected per type when reliable (`experiments/layer3-choice/README.md`) |
 | 2 | The person's own look stays the main search; queue keeps a random share (option 5) | Decided; a per-product warning where layer 2 is below the bar (macaroni2) is open |
 | 3 | More threshold photos in the app; drift check (option 6) | Open; drift check decided |
 | 4 | The person outlines with layer 1 | Decided; offered outlines are future work (a model trained on the tool's own labels) |
 | 5 | App message: flagged, look over the whole photo | Open |
-| 6 | **Layer 3** learns from every saved label | Approach decided (below) |
+| 6 | **Layer 3** learns from every saved label | Decided 2026-11-16: each saved label updates its type's average at once |
 | 7 | Final unseen-product test | Planned |
 
 ## Layer 3, proposed by Claude, approach confirmed by me 2026-11-16 ("yeah sure that works"): names the type only

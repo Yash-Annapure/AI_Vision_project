@@ -1,6 +1,6 @@
 # Experiment: layer 3 feature choice (suggesting the defect type)
 
-Status: **run on the laptop CPU, 2026-11-16; rule outcome DINOv2, to be confirmed by me (result below).**
+Status: **decided 2026-11-16: DINOv2, pre-selecting per type (result and decision below).**
 
 ## Question
 
@@ -86,6 +86,7 @@ Full tables in `results.md` (re-run from the feature cache: identical); figures 
 - **Weak types (DINOv2):** pcb4 Burnt 50%, Extra 51%, Damage 61%; candle Chunk of Wax Missing and Wax Melded 68%; every other type 71% or more. WideResNet is slightly better on exactly those pcb4 types (Extra 60%, Burnt 56%, Damage 66%).
 - **By layer 1 tier:** layer 3 names layer 1's weak types as well as its strong ones (DINOv2 89% weak, 88% strong); PCB Missing 81–98%.
 - **Against my prediction** ("dino crop wins on all 10 products"): DINOv2 wins the rule, and is higher on every product; clearly so on 7 of 10.
+- **Decision (mine, 2026-11-16): DINOv2, pre-select per type.** "confirm dino, pre-select per type": instead of rule step 3's per-product switch, the app pre-selects a type only while that type's own suggestions have been right at least 70% of the time; otherwise the sorted list only (because a few types, such as pcb4 Burnt and Extra, are wrong about half the time on products that clear the bar overall).
 
 ## How to run (laptop)
 
