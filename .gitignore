@@ -6,5 +6,9 @@ weights/
 .venv/
 .cache/
 __pycache__/
+# app: installed packages, build output and the app's own data (rebuilt by npm / docker)
+node_modules/
+app/frontend/dist/
+app_data/
 # brainstorming mockups (local only)
 .superpowers/

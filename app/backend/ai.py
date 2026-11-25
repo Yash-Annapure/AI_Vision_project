@@ -1,0 +1,185 @@
+"""The three AI layers, wrapped for the app. Each wraps the experiments' own code, so the app runs exactly what was
+evaluated (experiments/*/README.md, decisions in docs/app_notes.md):
+  layer 1 outline  SAM 2.1 tiny, always zoomed: the window grows 256 -> 512 px -> whole photo around the first click,
+                   the smallest of the 3 first-click masks is kept; a positive click outside the window cuts a new
+                   window around mask + positive clicks (one mask); a dragged box sets the window and stays as a fence
+  layer 2 pointer  PatchCore tiled: a memory of good-photo patches per product; flag + glow + golden sample
+  layer 3 type     DINOv2 on a zoomed crop, averaged inside the outline; the closest average of the saved labels;
+                   a type is pre-selected only while its own suggestions have been right >= 70% (last 10, at least 5)
+"""
+import sys
+import threading
+from pathlib import Path
+
+import cv2
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[2]
+for d in ("layer1-head-to-head", "layer1-zoom", "layer2-look", "layer3-look"):
+    sys.path.insert(0, str(ROOT / "experiments" / d))
+import look2  # noqa: E402
+import look3  # noqa: E402
+import run  # noqa: E402
+import zoom  # noqa: E402
+
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+LOCK = threading.RLock()  # ponytail: one model call at a time (single-user app); a worker queue if many people share one server
+PRESELECT_BAR, PRESELECT_LAST, PRESELECT_MIN = 0.70, 10, 5
+_models = {}
+
+
+def model(name):
+    """sam (SAM 2.1 tiny predictor), patchcore (WideResNet-50 features), dino (DINOv2 ViT-S/14 features); loaded once."""
+    with LOCK:
+        if name not in _models:
+            _models[name] = run.load_model("sam2.1-tiny", DEVICE) if name == "sam" else look2.Extractor(name, DEVICE)
+        return _models[name]
+
+
+def polygons(mask):
+    """Outer outlines of a mask as [[x, y], ...] lists (display and COCO export)."""
+    cs, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    return [c[:, 0, :].tolist() for c in cs if len(c) >= 3]
+
+
+def fill(polys, H, W):
+    """A mask from polygons (manual drawing)."""
+    m = np.zeros((H, W), np.uint8)
+    cv2.fillPoly(m, [np.round(np.array(p)).astype(np.int32) for p in polys if len(p) >= 3], 1)
+    return m.astype(bool)
+
+
+# ---------- layer 1 ----------
+
+class Outline:
+    """One defect being outlined on one photo: clicks and an optional box, with undo."""
+
+    def __init__(self, rgb):
+        self.view = zoom.View(model("sam"), rgb)
+        self.pts, self.lbl, self.box, self.mask, self.prev, self.history = [], [], None, None, None, []
+
+    def _save(self):
+        self.history.append((list(self.pts), list(self.lbl), self.box, self.mask, self.prev, self.view.win))
+
+    def click(self, xy, positive):
+        if self.mask is None and not positive:
+            raise ValueError("start with a positive click (left click on the defect)")
+        W, H = self.view.W, self.view.H
+        with LOCK:
+            self._save()
+            self.pts.append(xy)
+            self.lbl.append(int(positive))
+            if self.mask is None:  # first click: growing window, smallest of the 3 masks (zoom v2 + growth cap)
+                for side in (zoom.SIDE_MIN, 2 * zoom.SIDE_MIN, None):
+                    self.view.look(zoom.square(xy[0], xy[1], side, W, H) if side else (0, 0, W, H))
+                    masks, scores, lo = self.view.predict(self.pts, self.lbl)
+                    k = run.pick(masks, scores, "smallest")
+                    if self.view.win == (0, 0, W, H) or zoom.has_margin(masks[k], self.view.win, W, H):
+                        break
+            elif self.view.inside(xy):
+                (masks, _, lo), k = self.view.predict(self.pts, self.lbl, self.prev, box=self.box), 0
+            else:  # part of the defect lies outside the window: a new window around mask + positive clicks
+                self.view.look(zoom.box_window(self.mask, [p for p, ok in zip(self.pts, self.lbl) if ok], W, H))
+                (masks, _, lo), k = self.view.predict(self.pts, self.lbl, multi=False, box=self.box), 0
+            self.mask, self.prev = masks[k], lo[k:k + 1]
+
+    def drag_box(self, box):
+        """A box instead of the first click: it sets the window (1.4 x its longer side, at least 256 px, the whole photo
+        above 512 px) and stays as a prompt for later clicks."""
+        W, H = self.view.W, self.view.H
+        side = max(int(zoom.RATIO * max(box[2] - box[0], box[3] - box[1])), zoom.SIDE_MIN)
+        with LOCK:
+            self._save()
+            self.pts, self.lbl, self.box = [], [], tuple(box)
+            self.view.look(zoom.square((box[0] + box[2]) // 2, (box[1] + box[3]) // 2, side, W, H)
+                           if side <= 2 * zoom.SIDE_MIN else (0, 0, W, H))
+            masks, _, lo = self.view.predict([], [], multi=False, box=self.box)
+            self.mask, self.prev = masks[0], lo[0:1]
+
+    def undo(self):
+        if self.history:
+            self.pts, self.lbl, self.box, self.mask, self.prev, win = self.history.pop()
+            if win is not None:
+                with LOCK:
+                    self.view.look(win)
+
+
+# ---------- layer 2 ----------
+
+def build_pointer(good_paths):
+    """PatchCore tiled from a product's good photos: 4 of 5 for the memory, every 5th for the thresholds (pixel: mean +
+    3 SD; image: false-alarm budget 5 per 100). Uses its own feature model, so outlining isn't blocked meanwhile."""
+    good = sorted(good_paths)
+    det = look2.Detector(look2.Extractor("patchcore", DEVICE), 2, [p for i, p in enumerate(good) if i % 5],
+                         good[::5])
+    det.paths = [Path(p).name for p in det.paths]  # names, so the project folder can move
+    det.ext = None
+    return det
+
+
+def save_pointer(det, path):
+    ext, det.ext = det.ext, None
+    torch.save(det, path)
+    det.ext = ext
+
+
+def load_pointer(path):
+    det = torch.load(path, weights_only=False)  # our own file, written by save_pointer
+    det.ext = model("patchcore")
+    return det
+
+
+def point(det, rgb):
+    """What the person sees: flagged or not, the glow (pixels above the pixel threshold, only on a flagged photo), the
+    image score and the most similar good photo."""
+    with LOCK:
+        smap, score = det.score(rgb)
+        golden = det.golden(rgb)
+    flagged = score > det.img_thr
+    glow = (smap > det.pix_thr) & flagged
+    return dict(flagged=bool(flagged), score=float(score), glow=glow, golden=golden)
+
+
+# ---------- layer 3 ----------
+
+def embed(rgb, mask):
+    """DINOv2 features of the zoomed crop around the outline, averaged inside it (unit length)."""
+    x0, y0, x1, y1 = look3.crop_box(mask, *rgb.shape[:2])
+    with LOCK:
+        grid = model("dino")(rgb[y0:y1, x0:x1])
+    return look3.pool(grid, mask[y0:y1, x0:x1]).numpy()
+
+
+def suggest(emb, types, saved, history):
+    """The type list sorted by closeness to each type's average of saved examples (types without one at the end, in
+    the project's order), and the type to pre-select or None. saved: [(type, embedding)]; history: [(suggested,
+    saved type)] in saving order."""
+    sums = {}
+    for t, e in saved:
+        sums[t] = sums.get(t, 0) + e
+    score = {t: float(emb @ (s / np.linalg.norm(s))) for t, s in sums.items()}
+    ranked = sorted(types, key=lambda t: (t not in score, -score.get(t, 0), types.index(t)))
+    top = ranked[0] if ranked and ranked[0] in score else None
+    recent = [saved_t == sug for sug, saved_t in history if sug == top][-PRESELECT_LAST:]
+    pre = top if len(recent) >= PRESELECT_MIN and np.mean(recent) >= PRESELECT_BAR else None
+    return [dict(type=t, score=score.get(t)) for t in ranked], pre
+
+
+def selftest():
+    m = np.zeros((50, 60), bool)
+    m[10:20, 5:25] = True
+    assert fill(polygons(m), 50, 60).sum() >= 0.9 * m.sum()
+    e = lambda v: np.array(v, float) / np.linalg.norm(v)
+    saved = [("a", e([1, 0])), ("b", e([0, 1]))]
+    ranked, pre = suggest(e([1, 0.1]), ["c", "b", "a"], saved, [])
+    assert [r["type"] for r in ranked] == ["a", "b", "c"] and pre is None  # no history yet: nothing pre-selected
+    hist = [("a", "a")] * 4 + [("a", "b")]
+    assert suggest(e([1, 0.1]), ["a", "b"], saved, hist)[1] == "a"  # 4 of 5 right (80%)
+    assert suggest(e([1, 0.1]), ["a", "b"], saved, hist + [("a", "b")] * 2)[1] is None  # 4 of 7 (57%)
+    assert suggest(e([1, 0.1]), ["a", "b"], saved, [("a", "a")] * 4)[1] is None  # only 4 suggestions so far
+    print("selftest ok")
+
+
+if __name__ == "__main__":
+    selftest()

@@ -1,0 +1,451 @@
+"""Defect annotation app: the API and the built React app in one process (docker compose up; README.md).
+
+One project = one product (layer 2's memory of good photos and layer 3's type averages are per product). Everything
+is stored as files under DATA_DIR/projects/<id>/: project.json, images.json, annotations.json, images/, good/,
+masks/ (one PNG per annotation), emb/ (layer 3 features per annotation), layer2.pt, log.jsonl (every action, for the
+quality checks and the manual-vs-assisted comparison).
+"""
+import base64
+import io
+import json
+import os
+import random
+import threading
+import time
+import uuid
+import zipfile
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from PIL import Image, ImageOps
+from pydantic import BaseModel
+
+import ai
+
+DATA = Path(os.environ.get("DATA_DIR", ai.ROOT / "app_data")) / "projects"
+DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+EXT = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
+MIN_GOOD, GLOW = 10, (255, 140, 0, 110)
+FILES = threading.Lock()  # read-modify-write of the json files
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    threading.Thread(target=lambda: [ai.model(n) for n in ("sam", "dino")], daemon=True).start()  # warm up
+    yield
+
+
+app = FastAPI(title="Defect annotation", lifespan=lifespan)
+current = {}  # the one outline being drawn: key, Outline, layer 3 features of its mask (SAM holds one image at a time)
+pointers, status, glows = {}, {}, {}  # layer 2 per project, its build status, cached glows per (project, image)
+
+
+# ---------- storage ----------
+
+def pdir(pid):
+    d = DATA / pid
+    if not (d / "project.json").is_file():
+        raise HTTPException(404, "no such project")
+    return d
+
+
+def rjson(path, default):
+    return json.loads(path.read_text("utf-8")) if path.exists() else default
+
+
+def wjson(path, obj):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj), "utf-8")
+    tmp.replace(path)
+
+
+def log(pid, **event):
+    with FILES, open(DATA / pid / "log.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(dict(t=time.time(), **event)) + "\n")
+
+
+def rgb(path):
+    return np.array(Image.open(path).convert("RGB"))
+
+
+def store(upload, folder):
+    """Save an uploaded image under a new id; returns (file name, width, height) or None if it isn't an image.
+    Photos with a rotation tag are turned upright first, so masks line up with what the person sees."""
+    ext, data = Path(upload.filename or "").suffix.lower(), upload.file.read()
+    if ext not in EXT:
+        return None
+    im, name = Image.open(io.BytesIO(data)), uuid.uuid4().hex[:10]
+    if im.getexif().get(274, 1) == 1:
+        (folder / f"{name}{ext}").write_bytes(data)
+        return f"{name}{ext}", *im.size
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    im.save(folder / f"{name}.png")
+    return f"{name}.png", *im.size
+
+
+def image(pid, iid):
+    i = next((i for i in rjson(pdir(pid) / "images.json", []) if i["id"] == iid), None)
+    if i is None:
+        raise HTTPException(404, "no such image")
+    return i, DATA / pid / "images" / i["file"]
+
+
+def set_image(pid, iid, **fields):
+    with FILES:
+        imgs = rjson(DATA / pid / "images.json", [])
+        for i in imgs:
+            if i["id"] == iid:
+                i.update(fields)
+        wjson(DATA / pid / "images.json", imgs)
+
+
+def queue(imgs):
+    """Most suspicious photos first (layer 2's score), every 5th at random: ranking alone under-samples small, faint
+    defects (option 5). Photos not scored yet keep their upload order, at the end."""
+    pool = sorted((i for i in imgs if i.get("score") is not None), key=lambda i: -i["score"])
+    rng, out = random.Random(0), []
+    while pool:
+        out.append(pool.pop(rng.randrange(len(pool)) if len(out) % 5 == 4 else 0))
+    return out + [i for i in imgs if i.get("score") is None]
+
+
+# ---------- projects and images ----------
+
+class NewProject(BaseModel):
+    name: str
+    types: list[str] = []
+
+
+@app.get("/api/projects")
+def projects():
+    DATA.mkdir(parents=True, exist_ok=True)
+    return [dict(rjson(d / "project.json", {}), images=len(rjson(d / "images.json", [])))
+            for d in sorted(DATA.iterdir()) if (d / "project.json").is_file()]
+
+
+@app.post("/api/projects")
+def create(p: NewProject):
+    pid = uuid.uuid4().hex[:8]
+    for sub in ("images", "good", "masks", "emb"):
+        (DATA / pid / sub).mkdir(parents=True)
+    proj = dict(id=pid, name=p.name.strip() or "Untitled", types=[t.strip() for t in p.types if t.strip()],
+                created=time.time())
+    wjson(DATA / pid / "project.json", proj)
+    return proj
+
+
+@app.get("/api/projects/{pid}")
+def project(pid: str):
+    d = pdir(pid)
+    anns = rjson(d / "annotations.json", [])
+    per = {}
+    for a in anns:
+        per[a["image"]] = per.get(a["image"], 0) + 1
+    imgs = [dict(i, annotations=per.get(i["id"], 0)) for i in queue(rjson(d / "images.json", []))]
+    l2 = status.get(pid) or ("ready" if (d / "layer2.pt").exists() else "off")
+    return dict(rjson(d / "project.json", {}), images=imgs, good=len(list((d / "good").iterdir())), layer2=l2,
+                annotations=len(anns))
+
+
+@app.post("/api/projects/{pid}/types")
+def add_type(pid: str, body: dict):
+    name = str(body.get("name", "")).strip()
+    with FILES:
+        proj = rjson(pdir(pid) / "project.json", {})
+        if name and name not in proj["types"]:
+            proj["types"].append(name)
+            wjson(DATA / pid / "project.json", proj)
+    return proj
+
+
+@app.post("/api/projects/{pid}/images")
+def upload(pid: str, files: list[UploadFile] = File(...)):
+    d = pdir(pid)
+    new = [s for s in (store(f, d / "images") for f in files) if s]
+    with FILES:
+        imgs = rjson(d / "images.json", [])
+        imgs += [dict(id=Path(n).stem, file=n, name=f.filename, width=w, height=h, done=False, score=None)
+                 for (n, w, h), f in zip(new, [f for f in files if Path(f.filename or "").suffix.lower() in EXT])]
+        wjson(d / "images.json", imgs)
+    if pointer(pid):
+        threading.Thread(target=score_all, args=(pid,), daemon=True).start()
+    log(pid, event="upload", images=len(new))
+    return project(pid)
+
+
+@app.get("/api/projects/{pid}/images/{iid}/file")
+def image_file(pid: str, iid: str):
+    return FileResponse(image(pid, iid)[1])
+
+
+@app.post("/api/projects/{pid}/images/{iid}/done")
+def done(pid: str, iid: str, body: dict):
+    """The person finished a photo (with or without defects): time on it and the mode, for the comparison."""
+    image(pid, iid)
+    set_image(pid, iid, done=True)
+    log(pid, event="done", image=iid, seconds=body.get("seconds"), mode=body.get("mode"), clicks=body.get("clicks"))
+    return dict(ok=True)
+
+
+# ---------- layer 2: pointer ----------
+
+def pointer(pid):
+    if pid not in pointers and (DATA / pid / "layer2.pt").exists():
+        pointers[pid] = ai.load_pointer(DATA / pid / "layer2.pt")
+    return pointers.get(pid)
+
+
+def build(pid):
+    good = sorted((DATA / pid / "good").iterdir())
+    if len(good) < MIN_GOOD:
+        status[pid] = f"needs at least {MIN_GOOD} good photos ({len(good)} so far)"
+        return
+    status[pid] = f"building from {len(good)} good photos"
+    try:
+        det = ai.build_pointer(good)
+        ai.save_pointer(det, DATA / pid / "layer2.pt")
+        det.ext = ai.model("patchcore")
+        pointers[pid] = det
+        glows.update({k: None for k in glows if k[0] == pid})
+        status[pid] = "ready"
+        log(pid, event="layer2_built", good=len(good))
+        score_all(pid, again=True)
+    except Exception as e:  # shown in the app; the rest keeps working without layer 2
+        status[pid] = f"failed: {e}"
+
+
+def point(pid, iid):
+    if not glows.get((pid, iid)):
+        r = ai.point(pointer(pid), rgb(image(pid, iid)[1]))
+        rgba = np.zeros(r["glow"].shape + (4,), np.uint8)
+        rgba[r["glow"]] = GLOW
+        buf = io.BytesIO()
+        Image.fromarray(rgba).save(buf, "PNG")
+        glows[(pid, iid)] = dict(flagged=r["flagged"], score=r["score"], golden=r["golden"],
+                                 glow=base64.b64encode(buf.getvalue()).decode())
+        set_image(pid, iid, score=r["score"], flagged=r["flagged"])
+    return glows[(pid, iid)]
+
+
+def score_all(pid, again=False):
+    for i in rjson(DATA / pid / "images.json", []):
+        if again or i.get("score") is None:
+            point(pid, i["id"])
+
+
+@app.post("/api/projects/{pid}/good")
+def upload_good(pid: str, files: list[UploadFile] = File(...)):
+    d = pdir(pid)
+    n = sum(store(f, d / "good") is not None for f in files)
+    if not str(status.get(pid, "")).startswith("building"):
+        threading.Thread(target=build, args=(pid,), daemon=True).start()
+    log(pid, event="upload_good", images=n)
+    return project(pid)
+
+
+@app.get("/api/projects/{pid}/good/{name}")
+def good_file(pid: str, name: str):
+    path = pdir(pid) / "good" / Path(name).name
+    if not path.is_file():
+        raise HTTPException(404, "no such photo")
+    return FileResponse(path)
+
+
+@app.get("/api/projects/{pid}/images/{iid}/layer2")
+def layer2(pid: str, iid: str):
+    image(pid, iid)
+    if not pointer(pid):
+        return dict(ready=False, status=status.get(pid) or "off: upload good photos of this product to switch it on")
+    return dict(ready=True, **point(pid, iid))
+
+
+# ---------- layer 1: outline ----------
+
+class Click(BaseModel):
+    x: float
+    y: float
+    positive: bool = True
+
+
+class Box(BaseModel):
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+
+def outline(pid, iid, new=False):
+    if new or current.get("key") != (pid, iid):
+        current.clear()
+        current.update(key=(pid, iid), outline=ai.Outline(rgb(image(pid, iid)[1])))
+    current.pop("emb", None)  # the mask is about to change
+    return current["outline"]
+
+
+def shown(o, t0):
+    return dict(polygons=ai.polygons(o.mask) if o.mask is not None else [], clicks=len(o.pts), box=o.box,
+                ms=int(1000 * (time.time() - t0)))
+
+
+@app.post("/api/projects/{pid}/images/{iid}/outline/click")
+def click(pid: str, iid: str, c: Click):
+    t0, o = time.time(), outline(pid, iid)
+    try:
+        o.click((int(c.x), int(c.y)), c.positive)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    log(pid, event="click", image=iid, positive=c.positive)
+    return shown(o, t0)
+
+
+@app.post("/api/projects/{pid}/images/{iid}/outline/box")
+def box(pid: str, iid: str, b: Box):
+    t0, o = time.time(), outline(pid, iid, new=True)
+    o.drag_box([int(min(b.x0, b.x1)), int(min(b.y0, b.y1)), int(max(b.x0, b.x1)), int(max(b.y0, b.y1))])
+    log(pid, event="box", image=iid)
+    return shown(o, t0)
+
+
+@app.post("/api/projects/{pid}/images/{iid}/outline/undo")
+def undo(pid: str, iid: str):
+    t0, o = time.time(), outline(pid, iid)
+    o.undo()
+    log(pid, event="undo", image=iid)
+    return shown(o, t0)
+
+
+@app.post("/api/projects/{pid}/images/{iid}/outline/reset")
+def reset(pid: str, iid: str):
+    if current.get("key") == (pid, iid):
+        current.clear()
+    return dict(ok=True)
+
+
+# ---------- layer 3: type, and saving ----------
+
+def the_mask(pid, iid, polys):
+    """The manual polygon if one is sent (AI off), otherwise the current outline's mask."""
+    i, _ = image(pid, iid)
+    if polys:
+        return ai.fill(polys, i["height"], i["width"])
+    if current.get("key") != (pid, iid) or current["outline"].mask is None:
+        raise HTTPException(400, "nothing outlined on this photo")
+    return current["outline"].mask
+
+
+def suggestions(pid, emb):
+    d = DATA / pid
+    anns = rjson(d / "annotations.json", [])
+    saved = [(a["type"], np.load(d / "emb" / f"{a['id']}.npy")) for a in anns if (d / "emb" / f"{a['id']}.npy").exists()]
+    return ai.suggest(emb, rjson(d / "project.json", {})["types"], saved,
+                      [(a["suggested"], a["type"]) for a in anns if a.get("suggested")])
+
+
+@app.post("/api/projects/{pid}/images/{iid}/suggest")
+def suggest(pid: str, iid: str, body: dict | None = None):
+    t0 = time.time()
+    polys = (body or {}).get("polygons")
+    emb = ai.embed(rgb(image(pid, iid)[1]), the_mask(pid, iid, polys))
+    if not polys:
+        current["emb"] = emb
+    ranked, pre = suggestions(pid, emb)
+    log(pid, event="suggest", image=iid, top=ranked[0]["type"] if ranked else None, preselect=pre)
+    return dict(ranked=ranked, preselect=pre, ms=int(1000 * (time.time() - t0)))
+
+
+class Save(BaseModel):
+    type: str
+    polygons: list | None = None  # manual drawing (AI off); otherwise the current outline is saved
+    suggested: str | None = None  # layer 3's first suggestion when the person chose
+    preselected: str | None = None  # the type that was pre-selected, if any
+    mode: str = "ai"
+    clicks: int = 0
+    seconds: float = 0
+
+
+@app.post("/api/projects/{pid}/images/{iid}/annotations")
+def save(pid: str, iid: str, s: Save):
+    d, name = pdir(pid), s.type.strip()
+    if not name:
+        raise HTTPException(400, "choose a defect type")
+    mask = the_mask(pid, iid, s.polygons)
+    if not mask.any():
+        raise HTTPException(400, "the outline is empty")
+    emb = current.get("emb") if not s.polygons and current.get("key") == (pid, iid) else None
+    emb = emb if emb is not None else ai.embed(rgb(image(pid, iid)[1]), mask)
+    aid = uuid.uuid4().hex[:10]
+    Image.fromarray(mask.astype(np.uint8) * 255).save(d / "masks" / f"{aid}.png")
+    np.save(d / "emb" / f"{aid}.npy", emb)
+    ys, xs = np.nonzero(mask)
+    ann = dict(id=aid, image=iid, type=name, polygons=ai.polygons(mask),
+               bbox=[int(xs.min()), int(ys.min()), int(np.ptp(xs)) + 1, int(np.ptp(ys)) + 1], area=int(mask.sum()),
+               suggested=s.suggested, preselected=s.preselected,
+               accepted_unchanged=s.preselected is not None and s.preselected == name,
+               mode=s.mode, clicks=s.clicks, seconds=s.seconds, created=time.time())
+    with FILES:
+        anns = rjson(d / "annotations.json", []) + [ann]
+        wjson(d / "annotations.json", anns)
+        proj = rjson(d / "project.json", {})
+        if name not in proj["types"]:
+            proj["types"].append(name)
+            wjson(d / "project.json", proj)
+    if current.get("key") == (pid, iid):
+        current.clear()
+    log(pid, event="save", image=iid, annotation=aid, type=name, suggested=s.suggested, preselected=s.preselected,
+        mode=s.mode, clicks=s.clicks, seconds=s.seconds)
+    return ann
+
+
+@app.get("/api/projects/{pid}/images/{iid}/annotations")
+def annotations(pid: str, iid: str):
+    return [a for a in rjson(pdir(pid) / "annotations.json", []) if a["image"] == iid]
+
+
+@app.delete("/api/projects/{pid}/annotations/{aid}")
+def delete(pid: str, aid: str):
+    d = pdir(pid)
+    with FILES:
+        anns = rjson(d / "annotations.json", [])
+        wjson(d / "annotations.json", [a for a in anns if a["id"] != aid])
+    for f in (d / "masks" / f"{aid}.png", d / "emb" / f"{aid}.npy"):
+        f.unlink(missing_ok=True)
+    log(pid, event="delete", annotation=aid)
+    return dict(ok=True)
+
+
+# ---------- export ----------
+
+@app.get("/api/projects/{pid}/export")
+def export(pid: str):
+    """COCO instance segmentation (polygons) with the images, as one zip."""
+    d = pdir(pid)
+    proj, imgs, anns = rjson(d / "project.json", {}), rjson(d / "images.json", []), rjson(d / "annotations.json", [])
+    cat = {t: k + 1 for k, t in enumerate(proj["types"])}
+    num = {i["id"]: k + 1 for k, i in enumerate(imgs)}
+    coco = dict(info=dict(description=f"{proj['name']}: defects annotated with the defect annotation app",
+                          date_created=time.strftime("%Y-%m-%d")),
+                images=[dict(id=num[i["id"]], file_name=i["file"], width=i["width"], height=i["height"],
+                             original_name=i["name"]) for i in imgs],
+                annotations=[dict(id=k + 1, image_id=num[a["image"]], category_id=cat[a["type"]],
+                                  segmentation=[sum(p, []) for p in a["polygons"]], area=a["area"], bbox=a["bbox"],
+                                  iscrowd=0) for k, a in enumerate(anns) if a["image"] in num],
+                categories=[dict(id=k, name=t, supercategory="defect") for t, k in cat.items()])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("annotations/instances.json", json.dumps(coco))
+        for i in imgs:
+            z.write(d / "images" / i["file"], f"images/{i['file']}")
+        z.writestr("README.txt", "COCO instance segmentation (polygons). Annotated with the defect annotation app.\n"
+                   "If the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
+                   "original authors; the annotations here were added or changed with this app.\n")
+    log(pid, event="export", annotations=len(coco["annotations"]))
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{proj["name"]}_coco.zip"'})
+
+
+if DIST.is_dir():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="app")

@@ -1,0 +1,450 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, goodUrl, imageUrl, typeColor } from "./api.js";
+import { aiMode, go } from "./App.jsx";
+
+const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
+const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
+const EMPTY = { polygons: [], clicks: [], box: null };
+
+export default function Annotator({ pid, iid }) {
+  const ai = aiMode(pid);
+  const [project, setProject] = useState(null);
+  const [anns, setAnns] = useState([]);
+  const [outline, setOutline] = useState(EMPTY); // layer 1's outline of the defect being labelled
+  const [poly, setPoly] = useState([]); // manual polygon (AI off, or the polygon tool)
+  const [closed, setClosed] = useState(false);
+  const [tool, setTool] = useState(ai ? "click" : "polygon");
+  const [sugg, setSugg] = useState(null); // layer 3: { ranked, preselect }
+  const [type, setType] = useState("");
+  const [l2, setL2] = useState(null); // layer 2: { ready, flagged, glow, golden } or { ready: false, status }
+  const [showGlow, setShowGlow] = useState(true);
+  const [flip, setFlip] = useState(false); // hold S: the matching good photo instead of this one
+  const [view, setView] = useState({ s: 1, x: 0, y: 0 });
+  const [filters, setFilters] = useState({ contrast: 1, brightness: 1, sharpness: 0 });
+  const [drag, setDrag] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [newType, setNewType] = useState("");
+  const stage = useRef(null);
+  const svg = useRef(null);
+  const space = useRef(false);
+  const picked = useRef(false); // the person chose a type themselves: later suggestions don't overwrite it
+  const asked = useRef(0); // ignore suggestions that arrive after a newer request
+  const t = useRef({ opened: Date.now(), last: Date.now(), clicks: 0, total: 0 });
+  const img = project?.images.find((i) => i.id === iid);
+  const base = `/projects/${pid}/images/${iid}`;
+
+  useEffect(() => {
+    api.get(`/projects/${pid}`).then(setProject).catch((e) => setError(e.message));
+    api.get(`${base}/annotations`).then(setAnns);
+    if (ai) api.get(`${base}/layer2`).then(setL2).catch(() => setL2(null));
+    return () => {
+      api.post(`${base}/outline/reset`).catch(() => {});
+    };
+  }, [pid, iid]);
+
+  const fit = useCallback(() => {
+    if (!img || !stage.current) return;
+    const r = stage.current.getBoundingClientRect();
+    const s = Math.min(r.width / img.width, r.height / img.height) * 0.98;
+    setView({ s, x: (r.width - img.width * s) / 2, y: (r.height - img.height * s) / 2 });
+  }, [img]);
+  useEffect(fit, [fit]);
+
+  // mouse position -> photo pixels, through the zoom and pan
+  const toImg = (e) => {
+    const p = svg.current.createSVGPoint();
+    p.x = e.clientX;
+    p.y = e.clientY;
+    const q = p.matrixTransform(svg.current.getScreenCTM().inverse());
+    return [Math.round(q.x), Math.round(q.y)];
+  };
+
+  const call = async (label, fn) => {
+    if (busy) return;
+    setBusy(label);
+    setError("");
+    try {
+      return await fn();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const suggest = (polygons) => {
+    if (!ai) return;
+    const n = ++asked.current;
+    api
+      .post(`${base}/suggest`, polygons ? { polygons } : {})
+      .then((r) => {
+        if (n !== asked.current) return;
+        setSugg(r);
+        if (!picked.current) setType(r.preselect || "");
+      })
+      .catch((e) => setError(e.message));
+  };
+
+  const countClick = () => {
+    t.current.clicks++;
+    t.current.total++;
+  };
+
+  const addClick = (xy, positive) =>
+    call(positive ? "Outlining…" : "Removing…", async () => {
+      const r = await api.post(`${base}/outline/click`, { x: xy[0], y: xy[1], positive });
+      countClick();
+      setOutline((o) => ({ polygons: r.polygons, box: r.box, clicks: [...o.clicks, { x: xy[0], y: xy[1], positive }] }));
+      suggest();
+    });
+
+  const finishBox = (a, b) =>
+    call("Outlining…", async () => {
+      const r = await api.post(`${base}/outline/box`, { x0: a[0], y0: a[1], x1: b[0], y1: b[1] });
+      countClick();
+      setOutline({ polygons: r.polygons, box: r.box, clicks: [] });
+      suggest();
+    });
+
+  const reset = () => {
+    setOutline(EMPTY);
+    setPoly([]);
+    setClosed(false);
+    setSugg(null);
+    setType("");
+    picked.current = false;
+    asked.current++;
+    t.current.clicks = 0;
+  };
+
+  const cancel = () => {
+    api.post(`${base}/outline/reset`).catch(() => {});
+    reset();
+  };
+
+  const undo = () => {
+    if (poly.length) {
+      setClosed(false);
+      return setPoly((p) => p.slice(0, -1));
+    }
+    if (!outline.polygons.length) return;
+    call("Undoing…", async () => {
+      const r = await api.post(`${base}/outline/undo`);
+      setOutline((o) => ({ polygons: r.polygons, box: r.box, clicks: o.clicks.slice(0, r.clicks) }));
+      r.polygons.length ? suggest() : setSugg(null);
+    });
+  };
+
+  const closePoly = () => {
+    if (poly.length < 3) return;
+    setClosed(true);
+    suggest([poly]);
+  };
+
+  const shape = closed ? poly.length >= 3 : outline.polygons.length > 0;
+  const save = () => {
+    if (!shape) return setError(closed || tool !== "polygon" ? "Outline a defect first" : "Close the shape first (click its first point)");
+    if (!type) return setError("Choose a defect type");
+    call("Saving…", async () => {
+      const now = Date.now();
+      const top = sugg?.ranked?.[0];
+      const a = await api.post(`${base}/annotations`, {
+        type,
+        polygons: closed ? [poly] : null,
+        suggested: top && top.score != null ? top.type : null,
+        preselected: sugg?.preselect || null,
+        mode: ai ? "ai" : "manual",
+        clicks: t.current.clicks,
+        seconds: (now - t.current.last) / 1000,
+      });
+      t.current.last = now;
+      setAnns((x) => [...x, a]);
+      if (!project.types.includes(a.type)) setProject((p) => ({ ...p, types: [...p.types, a.type] }));
+      reset();
+    });
+  };
+
+  const neighbour = (step) => {
+    const list = project?.images || [];
+    return list[list.findIndex((i) => i.id === iid) + step];
+  };
+  const done = () =>
+    call("…", async () => {
+      await api.post(`${base}/done`, { seconds: (Date.now() - t.current.opened) / 1000, mode: ai ? "ai" : "manual", clicks: t.current.total });
+      const n = neighbour(1);
+      go(pid, n?.id);
+    });
+
+  const remove = (id) => api.del(`/projects/${pid}/annotations/${id}`).then(() => setAnns((x) => x.filter((a) => a.id !== id)));
+
+  const addType = async (e) => {
+    e.preventDefault();
+    if (!newType.trim()) return;
+    const p = await api.post(`/projects/${pid}/types`, { name: newType });
+    setProject((x) => ({ ...x, types: p.types }));
+    setType(newType.trim());
+    picked.current = true;
+    setNewType("");
+  };
+
+  const types = ai && sugg ? sugg.ranked.map((r) => r.type) : project?.types || [];
+  const choose = (name) => {
+    setType(name);
+    picked.current = true;
+  };
+
+  useEffect(() => {
+    const down = (e) => {
+      if (e.target.tagName === "INPUT") return;
+      const k = e.key.toLowerCase();
+      if (e.key === "Enter") save();
+      else if (e.key === "Escape") cancel();
+      else if ((e.ctrlKey || e.metaKey) && k === "z") {
+        e.preventDefault();
+        undo();
+      } else if (k === "c" && ai) setTool("click");
+      else if (k === "b" && ai) setTool("box");
+      else if (k === "p") setTool("polygon");
+      else if (k === "n") done();
+      else if (k === "g") setShowGlow((v) => !v);
+      else if (k === "s") setFlip(true);
+      else if (k === "f") fit();
+      else if (/^[1-9]$/.test(e.key) && types[+e.key - 1]) choose(types[+e.key - 1]);
+      else if (e.key === " ") {
+        space.current = true;
+        e.preventDefault();
+      }
+    };
+    const up = (e) => {
+      if (e.key.toLowerCase() === "s") setFlip(false);
+      if (e.key === " ") space.current = false;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  });
+
+  const onDown = (e) => {
+    if (!img) return;
+    if (e.button === 1 || space.current) {
+      e.preventDefault();
+      return setDrag({ pan: true, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y });
+    }
+    const xy = toImg(e);
+    if (xy[0] < 0 || xy[1] < 0 || xy[0] >= img.width || xy[1] >= img.height) return;
+    if (tool === "box" && e.button === 0) setDrag({ box: true, a: xy, b: xy });
+    else if (tool === "click" && (e.button === 0 || e.button === 2)) addClick(xy, e.button === 0 && !e.altKey);
+    else if (tool === "polygon" && e.button === 0) {
+      if (closed) {
+        setPoly([xy]);
+        setClosed(false);
+      } else if (poly.length >= 3 && Math.hypot(xy[0] - poly[0][0], xy[1] - poly[0][1]) * view.s < 10) return closePoly();
+      else setPoly((p) => [...p, xy]);
+      countClick();
+    }
+  };
+  const onMove = (e) => {
+    if (drag?.pan) setView((v) => ({ ...v, x: drag.vx + e.clientX - drag.sx, y: drag.vy + e.clientY - drag.sy }));
+    else if (drag?.box) setDrag((d) => ({ ...d, b: toImg(e) }));
+  };
+  const onUp = () => {
+    if (drag?.box && Math.abs(drag.a[0] - drag.b[0]) > 3 && Math.abs(drag.a[1] - drag.b[1]) > 3) finishBox(drag.a, drag.b);
+    setDrag(null);
+  };
+  const onWheel = (e) => {
+    const r = stage.current.getBoundingClientRect();
+    const mx = e.clientX - r.left;
+    const my = e.clientY - r.top;
+    setView((v) => {
+      const s = Math.min(40, Math.max(0.05, v.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+      return { s, x: mx - ((mx - v.x) * s) / v.s, y: my - ((my - v.y) * s) / v.s };
+    });
+  };
+
+  if (!project) return <div className="page">{error || "Loading…"}</div>;
+  if (!img) return <div className="page">No such photo. <a href={`#/p/${pid}`}>Back</a></div>;
+  const k = filters.sharpness;
+  const color = (name) => typeColor(project.types, name);
+  const position = project.images.findIndex((i) => i.id === iid) + 1;
+  return (
+    <div className="annotator">
+      <svg width="0" height="0" style={{ position: "absolute" }}>
+        <filter id="sharpen">
+          <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix={`0 ${-k} 0 ${-k} ${1 + 4 * k} ${-k} 0 ${-k} 0`} />
+        </filter>
+      </svg>
+      <header>
+        <a href={`#/p/${pid}`}>← {project.name}</a>
+        <span className="muted">
+          Photo {position} of {project.images.length} · {img.name}
+        </span>
+        <div className="tools">
+          {ai && (
+            <>
+              <button className={tool === "click" ? "on" : ""} onClick={() => setTool("click")} title="Left click: add · right click: remove (C)">
+                Click
+              </button>
+              <button className={tool === "box" ? "on" : ""} onClick={() => setTool("box")} title="Drag a box around the defect (B)">
+                Box
+              </button>
+            </>
+          )}
+          <button className={tool === "polygon" ? "on" : ""} onClick={() => setTool("polygon")} title="Draw by hand: click points, click the first point to close (P)">
+            Polygon
+          </button>
+          <button onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
+          <button onClick={cancel} title="Start this defect again (Esc)">Clear</button>
+          <button onClick={fit} title="Fit the photo (F)">Fit</button>
+        </div>
+        <span className={error ? "error" : "muted"}>{error || busy || (ai ? "AI assistance on" : "AI assistance off: manual drawing")}</span>
+        <div className="tools">
+          {neighbour(-1) && <button onClick={() => go(pid, neighbour(-1).id)}>Previous</button>}
+          <button className="primary" onClick={done} title="Done with this photo (N)">
+            Done, next photo
+          </button>
+        </div>
+      </header>
+      <div className="work">
+        <div
+          className={`stage tool-${tool}`}
+          ref={stage}
+          onMouseDown={onDown}
+          onMouseMove={onMove}
+          onMouseUp={onUp}
+          onMouseLeave={onUp}
+          onWheel={onWheel}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <div className="layer" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, width: img.width, height: img.height }}>
+            <img
+              src={flip && l2?.golden ? goodUrl(pid, l2.golden) : imageUrl(pid, iid)}
+              width={img.width}
+              height={img.height}
+              draggable={false}
+              alt=""
+              style={{ filter: `contrast(${filters.contrast}) brightness(${filters.brightness})${k > 0 ? " url(#sharpen)" : ""}` }}
+            />
+            {ai && showGlow && !flip && l2?.glow && <img className="glow" src={`data:image/png;base64,${l2.glow}`} width={img.width} height={img.height} draggable={false} alt="" />}
+            <svg ref={svg} width={img.width} height={img.height} viewBox={`0 0 ${img.width} ${img.height}`}>
+              {anns.map((a) =>
+                a.polygons.map((pl, j) => (
+                  <polygon key={a.id + j} points={pts(pl)} fill={color(a.type)} fillOpacity={0.25} stroke={color(a.type)} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                ))
+              )}
+              {anns.map((a) => (
+                <text key={a.id} x={a.bbox[0]} y={a.bbox[1] - 4 / view.s} fontSize={13 / view.s} fill={color(a.type)} stroke="black" strokeWidth={0.4 / view.s}>
+                  {a.type}
+                </text>
+              ))}
+              {outline.polygons.map((pl, j) => (
+                <polygon key={j} points={pts(pl)} fill="#00e5ff" fillOpacity={0.3} stroke="#00e5ff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+              ))}
+              {outline.box && (
+                <rect x={outline.box[0]} y={outline.box[1]} width={outline.box[2] - outline.box[0]} height={outline.box[3] - outline.box[1]} fill="none" stroke="#ffdc00" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+              )}
+              {drag?.box && (
+                <rect
+                  x={Math.min(drag.a[0], drag.b[0])}
+                  y={Math.min(drag.a[1], drag.b[1])}
+                  width={Math.abs(drag.b[0] - drag.a[0])}
+                  height={Math.abs(drag.b[1] - drag.a[1])}
+                  fill="none"
+                  stroke="#ffdc00"
+                  strokeDasharray="4"
+                  strokeWidth={1.5}
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+              {poly.length > 0 &&
+                (closed ? (
+                  <polygon points={pts(poly)} fill="#00e5ff" fillOpacity={0.3} stroke="#00e5ff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                ) : (
+                  <polyline points={pts(poly)} fill="none" stroke="#00e5ff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                ))}
+              {!closed && poly.map(([x, y], j) => <circle key={j} cx={x} cy={y} r={(j ? 3 : 5) / view.s} fill="#00e5ff" />)}
+              {outline.clicks.map((c, j) => (
+                <circle key={j} cx={c.x} cy={c.y} r={6 / view.s} fill={c.positive ? "#2ecc40" : "#ff4136"} stroke="white" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+              ))}
+            </svg>
+          </div>
+        </div>
+        <aside>
+          {ai && (
+            <section>
+              <h3>Unusual areas</h3>
+              {!l2 ? (
+                <p className="muted">Checking…</p>
+              ) : !l2.ready ? (
+                <p className="muted">Highlights {l2.status}</p>
+              ) : l2.flagged ? (
+                <p>
+                  <span className="dot" /> Highlighted where this photo differs from good ones. <label><input type="checkbox" checked={showGlow} onChange={() => setShowGlow(!showGlow)} /> show (G)</label>
+                </p>
+              ) : (
+                <p>{NO_ANOMALY}</p>
+              )}
+              {l2?.golden && (
+                <div className="golden">
+                  <img src={goodUrl(pid, l2.golden)} alt="most similar good photo" />
+                  <span className="muted">Most similar good photo · hold S to flip</span>
+                </div>
+              )}
+            </section>
+          )}
+          <section>
+            <h3>Defect type</h3>
+            {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
+            {ai && !shape && <p className="muted">Outline a defect: click it, or drag a box with the Box tool.</p>}
+            <div className="types">
+              {types.map((name, j) => {
+                const r = sugg?.ranked?.find((x) => x.type === name);
+                return (
+                  <button key={name} className={`type ${type === name ? "on" : ""}`} onClick={() => choose(name)} style={{ borderColor: color(name) }}>
+                    <span className="key">{j < 9 ? j + 1 : ""}</span> {name}
+                    {sugg?.preselect === name && <span className="muted"> · suggested</span>}
+                    {r && r.score == null && ai && <span className="muted"> · no example yet</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <form onSubmit={addType} className="newtype">
+              <input value={newType} onChange={(e) => setNewType(e.target.value)} placeholder="New type…" />
+            </form>
+            <button className="primary wide" onClick={save} disabled={!!busy}>
+              Save defect (Enter)
+            </button>
+          </section>
+          <section>
+            <h3>View</h3>
+            {[
+              ["contrast", 0.5, 3],
+              ["brightness", 0.5, 2.5],
+              ["sharpness", 0, 2],
+            ].map(([name, lo, hi]) => (
+              <label key={name} className="slider">
+                {name}
+                <input type="range" min={lo} max={hi} step={0.05} value={filters[name]} onChange={(e) => setFilters((f) => ({ ...f, [name]: +e.target.value }))} />
+              </label>
+            ))}
+          </section>
+          <section>
+            <h3>Saved on this photo ({anns.length})</h3>
+            {anns.map((a) => (
+              <div key={a.id} className="saved">
+                <span style={{ color: color(a.type) }}>■</span> {a.type}
+                <button onClick={() => remove(a.id)} title="Delete">✕</button>
+              </div>
+            ))}
+          </section>
+          <p className="muted small">
+            Scroll to zoom · drag with the middle button or Space to pan · 1–9 pick a type · Esc clear · N next photo
+          </p>
+        </aside>
+      </div>
+    </div>
+  );
+}
