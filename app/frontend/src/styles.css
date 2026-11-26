@@ -62,6 +62,7 @@ aside section { margin-bottom: 16px; }
 .type { text-align: left; border-left-width: 5px; margin: 0; }
 .type .key { display: inline-block; width: 14px; color: var(--muted); }
 .newtype input { width: 100%; margin: 4px 0 8px; }
+.note { background: #3a2f12; border: 1px solid #8a6d1d; border-radius: 6px; padding: 6px 8px; }
 .wide { width: 100%; }
 .slider { display: grid; grid-template-columns: 80px 1fr; align-items: center; text-transform: capitalize; }
 .saved { display: flex; align-items: center; gap: 6px; }

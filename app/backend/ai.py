@@ -26,6 +26,7 @@ import zoom  # noqa: E402
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 LOCK = threading.RLock()  # ponytail: one model call at a time (single-user app); a worker queue if many people share one server
 PRESELECT_BAR, PRESELECT_LAST, PRESELECT_MIN = 0.70, 10, 5
+NEW_TYPE_SIM = None  # "maybe a new type?" below this closeness to the nearest type average; set by experiments/layer3-variants
 _models = {}
 
 
@@ -151,10 +152,11 @@ def embed(rgb, mask):
     return look3.pool(grid, mask[y0:y1, x0:x1]).numpy()
 
 
-def suggest(emb, types, saved, history):
+def suggest(emb, types, saved, history, new_type_sim=None):
     """The type list sorted by closeness to each type's average of saved examples (types without one at the end, in
-    the project's order), and the type to pre-select or None. saved: [(type, embedding)]; history: [(suggested,
-    saved type)] in saving order."""
+    the project's order); the type to pre-select or None; the top type's track record (right, of: its last
+    suggestions, how often the person kept it); and whether the defect looks like a new type (far from every type
+    average: then nothing is pre-selected). saved: [(type, embedding)]; history: [(suggested, saved type)]."""
     sums = {}
     for t, e in saved:
         sums[t] = sums.get(t, 0) + e
@@ -162,8 +164,9 @@ def suggest(emb, types, saved, history):
     ranked = sorted(types, key=lambda t: (t not in score, -score.get(t, 0), types.index(t)))
     top = ranked[0] if ranked and ranked[0] in score else None
     recent = [saved_t == sug for sug, saved_t in history if sug == top][-PRESELECT_LAST:]
-    pre = top if len(recent) >= PRESELECT_MIN and np.mean(recent) >= PRESELECT_BAR else None
-    return [dict(type=t, score=score.get(t)) for t in ranked], pre
+    new_type = top is not None and new_type_sim is not None and score[top] < new_type_sim
+    pre = top if not new_type and len(recent) >= PRESELECT_MIN and np.mean(recent) >= PRESELECT_BAR else None
+    return [dict(type=t, score=score.get(t)) for t in ranked], pre, dict(right=int(sum(recent)), of=len(recent)), new_type
 
 
 def selftest():
@@ -172,12 +175,14 @@ def selftest():
     assert fill(polygons(m), 50, 60).sum() >= 0.9 * m.sum()
     e = lambda v: np.array(v, float) / np.linalg.norm(v)
     saved = [("a", e([1, 0])), ("b", e([0, 1]))]
-    ranked, pre = suggest(e([1, 0.1]), ["c", "b", "a"], saved, [])
-    assert [r["type"] for r in ranked] == ["a", "b", "c"] and pre is None  # no history yet: nothing pre-selected
+    ranked, pre, rec, new = suggest(e([1, 0.1]), ["c", "b", "a"], saved, [])
+    assert [r["type"] for r in ranked] == ["a", "b", "c"] and pre is None and rec == dict(right=0, of=0) and not new
     hist = [("a", "a")] * 4 + [("a", "b")]
-    assert suggest(e([1, 0.1]), ["a", "b"], saved, hist)[1] == "a"  # 4 of 5 right (80%)
+    assert suggest(e([1, 0.1]), ["a", "b"], saved, hist)[1:3] == ("a", dict(right=4, of=5))  # 4 of 5 right (80%)
     assert suggest(e([1, 0.1]), ["a", "b"], saved, hist + [("a", "b")] * 2)[1] is None  # 4 of 7 (57%)
     assert suggest(e([1, 0.1]), ["a", "b"], saved, [("a", "a")] * 4)[1] is None  # only 4 suggestions so far
+    _, pre, _, new = suggest(e([1, 1]), ["a", "b"], saved, hist, new_type_sim=0.9)  # 0.71 from both averages
+    assert new and pre is None  # far from every type: flagged, never pre-selected
     print("selftest ok")
 
 

@@ -41,6 +41,7 @@ async def lifespan(_app):
 
 app = FastAPI(title="Defect annotation", lifespan=lifespan)
 current = {}  # the one outline being drawn: key, Outline, layer 3 features of its mask (SAM holds one image at a time)
+last_poly = {}  # (project, image) -> (polygons as json, layer 3 features): a drawn polygon isn't embedded twice
 pointers, status, glows = {}, {}, {}  # layer 2 per project, its build status, cached glows per (project, image)
 
 
@@ -342,7 +343,7 @@ def suggestions(pid, emb):
     anns = rjson(d / "annotations.json", [])
     saved = [(a["type"], np.load(d / "emb" / f"{a['id']}.npy")) for a in anns if (d / "emb" / f"{a['id']}.npy").exists()]
     return ai.suggest(emb, rjson(d / "project.json", {})["types"], saved,
-                      [(a["suggested"], a["type"]) for a in anns if a.get("suggested")])
+                      [(a["suggested"], a["type"]) for a in anns if a.get("suggested")], ai.NEW_TYPE_SIM)
 
 
 @app.post("/api/projects/{pid}/images/{iid}/suggest")
@@ -350,11 +351,13 @@ def suggest(pid: str, iid: str, body: dict | None = None):
     t0 = time.time()
     polys = (body or {}).get("polygons")
     emb = ai.embed(rgb(image(pid, iid)[1]), the_mask(pid, iid, polys))
-    if not polys:
+    if polys:
+        last_poly[(pid, iid)] = (json.dumps(polys), emb)
+    else:
         current["emb"] = emb
-    ranked, pre = suggestions(pid, emb)
-    log(pid, event="suggest", image=iid, top=ranked[0]["type"] if ranked else None, preselect=pre)
-    return dict(ranked=ranked, preselect=pre, ms=int(1000 * (time.time() - t0)))
+    ranked, pre, record, new_type = suggestions(pid, emb)
+    log(pid, event="suggest", image=iid, top=ranked[0]["type"] if ranked else None, preselect=pre, new_type=new_type)
+    return dict(ranked=ranked, preselect=pre, record=record, new_type=new_type, ms=int(1000 * (time.time() - t0)))
 
 
 class Save(BaseModel):
@@ -375,7 +378,11 @@ def save(pid: str, iid: str, s: Save):
     mask = the_mask(pid, iid, s.polygons)
     if not mask.any():
         raise HTTPException(400, "the outline is empty")
-    emb = current.get("emb") if not s.polygons and current.get("key") == (pid, iid) else None
+    if s.polygons:
+        sent, emb = last_poly.pop((pid, iid), (None, None))
+        emb = emb if sent == json.dumps(s.polygons) else None
+    else:
+        emb = current.get("emb") if current.get("key") == (pid, iid) else None
     emb = emb if emb is not None else ai.embed(rgb(image(pid, iid)[1]), mask)
     aid = uuid.uuid4().hex[:10]
     Image.fromarray(mask.astype(np.uint8) * 255).save(d / "masks" / f"{aid}.png")

@@ -399,13 +399,21 @@ export default function Annotator({ pid, iid }) {
             <h3>Defect type</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
             {ai && !shape && <p className="muted">Outline a defect: click it, or drag a box with the Box tool.</p>}
+            {ai && sugg?.new_type && <p className="note">Maybe a new type: far from every saved type. Pick one from the list or add a new type.</p>}
             <div className="types">
               {types.map((name, j) => {
                 const r = sugg?.ranked?.find((x) => x.type === name);
+                const top = ai && j === 0 && r && r.score != null;
                 return (
                   <button key={name} className={`type ${type === name ? "on" : ""}`} onClick={() => choose(name)} style={{ borderColor: color(name) }}>
                     <span className="key">{j < 9 ? j + 1 : ""}</span> {name}
-                    {sugg?.preselect === name && <span className="muted"> · suggested</span>}
+                    {top && (
+                      <span className="muted">
+                        {" "}
+                        · {sugg.preselect === name ? "suggested" : "closest"} ·{" "}
+                        {sugg.record.of ? `right ${sugg.record.right} of last ${sugg.record.of}` : "no track record yet"}
+                      </span>
+                    )}
                     {r && r.score == null && ai && <span className="muted"> · no example yet</span>}
                   </button>
                 );
