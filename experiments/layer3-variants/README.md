@@ -1,6 +1,6 @@
 # Experiment: layer 3 variants and the "maybe a new type?" flag (offline)
 
-Status: **rule confirmed and prediction written (2026-11-26); running.**
+Status: **decided 2026-11-26: keep the type average; the "maybe a new type?" flag is on in the app (threshold 0.659).**
 
 ## Question
 
@@ -51,6 +51,7 @@ Full tables in `results.md`; figures `docs/figures/layer3_variants.png`, `layer3
 - **Centered** helps pcb4 Burnt (60% vs 50%, 9 defects) but costs 5 points overall, because it pulls suggestions away from the common types.
 - **Nearest** is the opposite trade: better on common types (91.1% overall), worse on rare ones (per type −2.5); its closeness also separates new types better (72% caught). Combining "pick by mean, flag by nearest" was not tested (an idea after seeing the results: future work).
 - **Against my prediction** ("centered wins by 2%"): centered is 0.4 points lower per type, within noise, and 5 points lower overall.
+- **Decision (mine, 2026-11-26):** "yes keep the type avg and switch the flag on". The app uses the threshold set on all 10 products (`app/backend/ai.py`, NEW_TYPE_SIM = 0.659).
 
 ## How to run (laptop)
 

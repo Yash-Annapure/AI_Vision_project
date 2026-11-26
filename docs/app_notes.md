@@ -43,7 +43,8 @@ Every check, because they are also good internal feedback data ("its really good
 - **Known weak types (DINOv2):** pcb4 Burnt 50%, Extra 51%, Damage 61%; candle Chunk of Wax Missing and Wax Melded 68%: the per-type rule keeps these from being pre-selected while they stay below 70%.
 - **Accepted unchanged:** logged like layer 2's (anchoring guard, quality checks above); a wrongly accepted type also spoils that type's average, so the review sample matters here too.
 - **Track record shown (decided 2026-11-26, "do 1 and 2"):** next to the closest type, "right 7 of last 10" (how often the person kept that type when it was suggested), or "no track record yet": showing how often the AI was right helps people judge when to rely on it (research in `report_notes.md`).
-- **"Maybe a new type?" flag (decided 2026-11-26, threshold pending `experiments/layer3-variants/`):** a defect far from every type average gets a note and is never pre-selected. Without it, the first defect of an unsaved type gets the closest saved type, always wrong (pcb4 replay: 6 of 7 such defects).
+- **"Maybe a new type?" flag (on, decided 2026-11-26, `experiments/layer3-variants/`):** a defect whose closeness to the nearest type average is below 0.659 gets a note and is never pre-selected. On held-out products it caught 58% of first-of-type defects while flagging 4% of known types; the other 42% still get a wrong suggestion without a note (a limitation). Without it, the first defect of an unsaved type gets the closest saved type, always wrong (pcb4 replay: 6 of 7 such defects).
+- **Kept: each type's plain average** (centring and nearest single example tested, neither clearly better per type).
 - **Checked inside the app (pcb4 replay, `app/backend/check_layer3.py`):** reproduces the experiment (89.0% vs 89.3% shown suggestions right); pre-selected types were right 95.5% of the time.
 
 ## Layer 1 (outline from clicks)

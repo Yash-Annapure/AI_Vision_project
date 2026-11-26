@@ -40,12 +40,13 @@ with TestClient(main.app) as c:
             c.post(f"{base}/annotations", json=dict(type=name, polygons=polys, suggested=top, preselected=s["preselect"],
                                                     mode="replay"))
             rows.append(dict(photo=path.stem, region=int(r), pos=pos, defect=name, top=top, pre=s["preselect"],
-                             ms=s["ms"], first=not any(x["defect"] == name for x in rows)))
+                             ms=s["ms"], first=not any(x["defect"] == name for x in rows), flag=s.get("new_type", False)))
 R = pd.DataFrame(rows)
 assert not R.duplicated(["photo", "region"]).any()
 new = R[R["first"] & R.top.notna()]  # first of its type: the app still suggests (always wrong); the experiment skipped these
 print(f"first of their type: {int(R['first'].sum())} defects; got a (wrong) suggestion: {len(new)}, "
-      f"of which pre-selected: {int(new.pre.notna().sum())}")
+      f"of which pre-selected: {int(new.pre.notna().sum())}, flagged 'maybe a new type?': {int(new.flag.sum())}")
+print(f"  saved types flagged 'maybe a new type?' (false): {R[~R['first'] & R.top.notna()].flag.mean():.1%}")
 R = R[~R["first"]]  # like-for-like with the experiment from here on
 shown = R[R.top.notna()]
 right = shown.top == shown.defect

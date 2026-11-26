@@ -26,7 +26,9 @@ import zoom  # noqa: E402
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 LOCK = threading.RLock()  # ponytail: one model call at a time (single-user app); a worker queue if many people share one server
 PRESELECT_BAR, PRESELECT_LAST, PRESELECT_MIN = 0.70, 10, 5
-NEW_TYPE_SIM = None  # "maybe a new type?" below this closeness to the nearest type average; set by experiments/layer3-variants
+# "maybe a new type?" below this closeness to the nearest type average: flags at most 5 in 100 suggestions of saved
+# types (experiments/layer3-variants, flag.csv, all 10 products; on held-out products it caught 58% of new types)
+NEW_TYPE_SIM = 0.659164
 _models = {}
 
 
