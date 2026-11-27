@@ -55,7 +55,6 @@ pre = R[R.pre.notna()]
 exp = pd.read_csv(run.ROOT / "experiments/layer3-choice/queue_scores.csv")
 e = exp[(exp.scope == product) & (exp.outline == "visa") & (exp.measure == "shown")].iloc[0]
 print(f"{product}: {len(R)} defects, {R.defect.nunique()} types, one random photo order, median suggestion {R.ms.median():.0f} ms")
-print(f"  no suggestion possible (first of its type): {R.top.isna().mean():.1%}")
 print(f"  shown suggestions right: {right.mean():.1%} (experiment, 50 orders: {e.dino_acc:.1%})")
 print(f"  per type (balanced): {per_type.mean():.1%} (experiment: {e.dino_bal:.1%})")
 print(f"  pre-selected: {len(pre)} of {len(shown)} shown suggestions ({len(pre) / len(shown):.0%}); "

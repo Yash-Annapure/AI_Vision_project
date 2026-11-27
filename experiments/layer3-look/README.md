@@ -4,7 +4,7 @@ Status: **run on the laptop (CPU), 2026-11-16; result below.** A hands-on look b
 
 ## Question
 
-Layer 3's approach is decided (2026-11-16, `docs/layer2_limitations.md`): once layer 1 has outlined a defect, suggest its type by comparing the features inside the outline with each type's average of the saved examples (nearest prototype), updated on every save. Before building the experiment: do the types separate at all, which feature source (WideResNet, free from layer 2, or DINOv2), and does reading a zoomed crop beat reading the whole photo?
+Layer 3's approach is decided (2026-11-16, `docs/layer2_limitations.md`): once layer 1 has outlined a defect, suggest its type by comparing the features inside the outline with each type's average of the saved examples (nearest prototype), updated on every save. Before building the experiment: do the types separate at all, which feature source (WideResNet, already loaded by layer 2, or DINOv2), and does reading a zoomed crop beat reading the whole photo?
 
 ## Setup
 

@@ -1,5 +1,7 @@
 # Layer 1: where it is weak, and what layer 2 is for
 
+*Scope note (2026-11-27):* written while the app was an industrial-defect tool. Since the pivot to a general-purpose platform (`docs/app_notes.md`), layer 1 also offers Bigger / Smaller for whole objects; the findings below stay valid for the industrial test case (VisA), and layer 1 hasn't been measured on everyday images yet.
+
 Layer 1 = SAM 2.1 tiny, always zoomed (grow_smallest_v2 with the growth cap). Every number below traces to a results file. mIoU@5 = average outline quality after 5 clicks (1.0 = perfect); tolerant IoU forgives mistakes within 1 px of the hand-drawn edge (`experiments/layer1-extras/README.md`).
 
 ## Where it is strong

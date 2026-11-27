@@ -51,7 +51,7 @@ pointers, status, glows = {}, {}, {}  # layer 2 per project, its build status, c
 
 def pdir(pid):
     d = DATA / pid
-    if not (d / "project.json").is_file():
+    if not pid.isalnum() or not (d / "project.json").is_file():  # ids are hex: nothing like "../" reaches the disk
         raise HTTPException(404, "no such project")
     return d
 
@@ -191,7 +191,7 @@ def rename_type(pid: str, body: dict):
     return proj
 
 
-@app.delete("/api/projects/{pid}/types/{name}")
+@app.delete("/api/projects/{pid}/types/{name:path}")  # a label may contain "/"
 def delete_type(pid: str, name: str):
     """Delete a label nobody has used yet; a used label must be renamed or merged first, so no annotation is lost."""
     d = pdir(pid)
@@ -500,7 +500,8 @@ def export(pid: str):
         for i in imgs:
             z.write(d / "images" / i["file"], f"images/{i['file']}")
         z.writestr("README.txt", "COCO instance segmentation (polygons). Annotated with the AI-assisted annotation app.\n"
-                   "If the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
+                   "Polygons are outer outlines: holes inside an object are filled; area is the object's own pixel "
+                   "count.\nIf the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
                    "original authors; the annotations here were added or changed with this app.\n")
     log(pid, event="export", annotations=len(coco["annotations"]))
     return Response(buf.getvalue(), media_type="application/zip",

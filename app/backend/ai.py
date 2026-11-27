@@ -43,9 +43,15 @@ def model(name):
 
 
 def polygons(mask):
-    """Outer outlines of a mask as [[x, y], ...] lists (display and COCO export)."""
+    """Outer outlines of a mask as [[x, y], ...] lists (display and COCO export). Holes are not kept (COCO polygons
+    can't express them; the exact mask is saved as a PNG). A sliver too thin for an outline gets its pixel rectangle,
+    so no saved object exports without a shape."""
     cs, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    return [c[:, 0, :].tolist() for c in cs if len(c) >= 3]
+    out = []
+    for c in cs:
+        x, y, w, h = cv2.boundingRect(c)
+        out.append(c[:, 0, :].tolist() if len(c) >= 3 else [[x, y], [x + w, y], [x + w, y + h], [x, y + h]])
+    return out
 
 
 def fill(polys, H, W):
@@ -102,6 +108,8 @@ class Outline:
                 self.mask, self.prev = self.cands[0][0], self.cands[1][0:1]
                 return
             self.cands = None
+            if not positive and not self.view.inside(xy):
+                return  # a negative click outside the window touches nothing the model sees; kept for later windows
             if self.view.inside(xy):
                 (masks, _, lo), k = self.view.predict(self.pts, self.lbl, self.prev, box=self.box), 0
             else:  # part of the object lies outside the window: a new window around mask + positive clicks
@@ -218,6 +226,9 @@ def selftest():
     m = np.zeros((50, 60), bool)
     m[10:20, 5:25] = True
     assert fill(polygons(m), 50, 60).sum() >= 0.9 * m.sum()
+    m[:] = False
+    m[30, 30:32] = True  # a 2 px sliver
+    assert polygons(m) and len(polygons(m)[0]) == 4  # still exported with a shape
     e = lambda v: np.array(v, float) / np.linalg.norm(v)
     saved = [("a", e([1, 0])), ("b", e([0, 1]))]
     ranked, pre, rec, new = suggest(e([1, 0.1]), ["c", "b", "a"], saved, [])

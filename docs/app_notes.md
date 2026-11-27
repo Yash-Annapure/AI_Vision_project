@@ -1,68 +1,64 @@
-# App notes: what the experiments decided the app must do
+# App notes: what the app does, and where each choice was decided
 
-Collected while the experiments run, so nothing is lost before the app is built. Each line says where it was decided.
+Every line says where it was decided and whether it is **built**, **not built** (and why) or **open**. Code: `app/backend/` (FastAPI: `ai.py` wraps the three layers around the experiments' own modules, `main.py` the API) and `app/frontend/` (React). Checked end to end by `app/backend/test_app.py`; layer 3 inside the app by `app/backend/check_layer3.py`.
 
-## Scope: a general-purpose platform (professor's clarification, decided 2026-11-27)
+## Scope: a general-purpose platform (pivot of 2026-11-27)
 
-Any images, labels defined per project, AI that still helps on new image types and new classes (`report_notes.md`). Industrial defects remain the in-depth test case (the hardest: tiny, faint objects); the app itself assumes no dataset.
+The professor clarified the brief on 2026-11-27: a general-purpose annotation platform, not built around one dataset or hard-coded labels; any image domain; label sets defined by the user per project; AI assistance that still helps on new image types and new classes (Roboflow as the example). Deadline moved to Monday 30 November 2026, 23:59.
 
-- **Wording:** neutral throughout ("image", "object", "label"); inspection words only inside the optional inspection module.
-- **Labels per project:** set at creation, added while annotating, renamed (annotations and layer 3's track record follow; renaming onto another label merges them), deleted only when unused (no annotation is lost).
-- **Layer 1, Bigger / Smaller (Tab / Shift+Tab):** right after the first click the person steps through SAM's 3 candidate masks (a wheel, or the whole car?); bigger than the zoomed window's biggest, or a candidate cut off by the window, means a look at the whole image (one more model pass). The default stays the smallest (tuned on defects).
-- **Layer 2 = optional inspection module:** off unless normal images are uploaded; its panel is hidden otherwise.
-- **Layer 3:** learns any label from the person's saves (DINOv2 is a general-purpose model); cross-domain check planned.
+**How we pivot:** the app was designed and tested around industrial defects (VisA). It now presents itself as a general platform, and industrial defects stay as the in-depth test case: the hardest one (tiny, faint objects), where every layer was measured. No code assumed VisA; the changes were wording, label management, layer 1 for whole objects, and layer 2 made optional. Evidence on other image types is the remaining gap (a cross-domain check is proposed).
 
-## Quality checks inside the app, decided 2026-11-13 (`report_notes.md`)
+| Change (decided 2026-11-27: "yes") | Status |
+|---|---|
+| **Neutral wording:** "image", "object", "label"; inspection words only inside the optional inspection panel | Built |
+| **Labels per project:** set at creation, added while annotating, renamed (annotations and layer 3's track record follow; renaming onto another label merges them), deleted only when unused (no annotation is lost); nothing hard-coded | Built, tested |
+| **Layer 1 Bigger / Smaller** (Tab / Shift+Tab): right after the first click, step through SAM's 3 candidate masks (a wheel, or the whole car?); a candidate bigger than the zoomed window's biggest, or cut off by the window, is looked for on the whole image (one more model pass); the default stays the smallest (tuned on defects) | Built, tested; not yet measured on everyday images |
+| **Layer 2 = optional inspection module:** off unless normal images are uploaded; its panel is hidden otherwise | Built |
+| **Layer 3:** learns any label from the person's saves (DINOv2 is a general-purpose model) | Built; measured on VisA only |
+| **Open:** an open-vocabulary detector that proposes objects from the label names (Grounding DINO or YOLOE-26; YOLOv8 ruled out: 80 fixed classes, AGPL), research of 2026-11-27 | Waiting for my decision |
+| **Open:** a cross-domain check of layers 1 and 3 on everyday images (COCO proposed) | Waiting for my decision |
 
-Every check, because they are also good internal feedback data ("its really good internal feedback data"):
+## Layer 1: outline from clicks
 
-- **Gold items:** images with a known answer (VisA ground truth) mixed invisibly into the queue; measures each person's accuracy with the tool.
-- **Accepted without change:** log every AI suggestion accepted unchanged, and send a sample of them to review (the standard guard against automation bias).
-- **Dismissals and overrides logged:** a rising rate is the early sign that people stop trusting the highlights.
-- **Double labeling of a share of images:** agreement between people per defect type; low agreement points to unclear guidelines.
-- **Routing:** highlight only when unsure, offered outline when sure (layer 2 below).
-- **Outside the app:** the customer's own checks (for example sampling on the line, ISO 2859-1); the report says how the tool fits into them.
+- **Model:** SAM 2.1 tiny (`experiments/layer1-head-to-head/README.md`). Built.
+- **Zoom, always on:** the window grows 256 → 512 px around the first click until the mask leaves about 14% room, otherwise the whole image; the smallest of the 3 first-click masks is kept. A positive click outside the window cuts a new box window (1.4 × the box around the mask and the positive clicks) and asks SAM for one mask from all clicks; a negative click outside the window changes nothing the model sees (`experiments/layer1-zoom/README.md`). Built.
+- **Box tool:** a dragged box sets the window (1.4 × its longer side, at least 256 px, the whole image above 512 px) and stays as a prompt for later clicks, a fence against spill (`experiments/layer1-extras/README.md`). Built.
+- **Undo** of the last click, box or step. Built.
+- **No automatic cleanup** of the mask (same README). Built (nothing removed).
+- **View controls:** contrast, brightness and sharpness, display only; the model's input is unchanged (decided 2026-11-13 for contrast and sharpness; brightness added in the build). Built.
+- **Manual drawing:** a polygon tool (click points, click the first point to close), always available, the only tool with AI assistance off. Built.
+- **Not built: reading the whole image in the background when it opens** (decided with the growth cap, zoom README). SAM holds one image at a time in the app, so this needs a second copy of the model; without it, the jump to the whole image costs one model pass (about 1.6 s on a laptop CPU) when it happens.
 
-**Realistic failure test:** the classmate study measures **person alone vs person + AI**: share of defects found (per defect type), outline quality against the ground truth, time, and how often a bad suggestion was accepted. The reference point from the literature: a person alone catches about 80% of defects.
+## Layer 3: label suggestions (decided 2026-11-16, `experiments/layer3-choice/README.md`)
 
-## Layer 2 (proposals), decided 2026-11-13 (`docs/layer1_limitations.md`)
+- **When:** after an object is outlined (clicks, box or polygon), layer 3 suggests its label. Built.
+- **Model: DINOv2 ViT-S/14** at 448 px on a zoomed crop around the outline (1.4 × its longer side, at least 256 px; the whole image was clearly worse, `experiments/layer3-look/`), features averaged inside the outline. Replayed work queue, VisA, 10 products: shown suggestions right 87% per label (89% overall) against 80% for WideResNet. About 0.4 s per suggestion on a laptop CPU in the app. Built.
+- **Learns from every save, no training:** each project keeps one average per label; saving updates it at once; the closest average is suggested. Centring and nearest-single-example were tested and not adopted (`experiments/layer3-variants/`). Built.
+- **What the person sees:** the project's labels sorted by closeness; next to the closest one its track record ("right 7 of last 10" or "no track record yet", decided 2026-11-26). Built.
+- **Pre-selected per label, only when reliable** ("pre-select per type", decided 2026-11-16): a label is pre-selected only while its own suggestions were kept at least 70% of the time. Built with Claude's default: over its last 10 suggestions, at least 5 needed. **Open: that default (10 / 5) was never confirmed by me.**
+- **"Maybe a new label?"** (decided 2026-11-26): an object whose closeness to the nearest label average is below 0.659 gets a note and is never pre-selected. On held-out products it caught 58% of first-of-label objects while flagging 4% of known ones; the other 42% still get a wrong suggestion without a note (limitation). Built.
+- **Checked inside the app** (pcb4 replay, all 472 defects): reproduces the experiment (89.0% vs 89.3% shown suggestions right; 74.0% vs 76.2% per label, one order); pre-selected labels right 95.5%, 96.0% with the new-label note on (4 of 6 first-of-label defects flagged, 2.2% known ones flagged).
+- **A label nobody has saved yet can't be suggested:** the person picks or adds it (1–6% of a product's defects in the replayed queue, almost all in the first 20 images).
 
-- **Model: PatchCore tiled** (decided 2026-11-15, `experiments/layer2-choice/README.md`): WideResNet-50 features on 2×2 overlapping tiles, 1% coreset memory per tile, built per product from good photos; handles 82% of photos correctly (balanced) on all 10 products, catches 76% of defects; lighter and about 4× faster than AnomalyDINO tiled, which caught 1.6 points more (within the 5-point margin). Open: the false-alarm budget needs more threshold photos (10% instead of 5% with 50).
+## Layer 2: optional inspection module (decided 2026-11-13 to 2026-11-15)
 
-- **Highlight, not a message:** areas that differ from good parts get a visual glow; no defect name at that moment.
-- **No automatically offered outlines (decided 2026-11-15):** tested twice (`experiments/layer2-handover/`, `experiments/layer2-handover2/`): no offer rule reached the 70% bar (best 48%); about three quarters of layer 2's hottest spots sit on no defect. Layer 2 points (flag, glow, golden sample); the person outlines with layer 1 (clicks or the box tool). Offered outlines are future work.
-- **When nothing is found:** "No anomalies found. Small or faint defects can still be missed."
-- **"Not a defect" button** on highlights; a dismissal adds that area to layer 2's memory of normal (training-free memory-bank correction), so the same false alarm doesn't come back.
-- **Quality-of-life features (chosen 2026-11-13, options 1, 2, 3, 5, 6, 7 of the research in `report_notes.md`):**
-  1. **Golden-sample view:** a matching good photo next to the flagged one (side by side, 1 s toggle, or see-through overlay), picked from several good photos.
-  2. **"Why flagged":** the few good patches that look closest to the flagged area.
-  3. **Sensitivity as a false-alarm budget:** "at most N false highlights per 100 good photos"; the threshold is set from good photos to keep that promise.
-  5. **Most suspicious photos first** in the work queue, with a random share kept (ranking alone under-samples small, faint defects).
-  6. **Drift check:** watch the scores of good photos over time and warn when they shift, so the threshold gets reset.
-  7. **Speed:** a small memory of good patches (about 1%), layer 2 runs when the photo opens, CPU export.
-  Not chosen: option 4 (extra highlight tidying beyond each method's own default smoothing).
-- **Success rules (from established methods, `report_notes.md`):** alarm threshold set from good photos only (MVTec AD 2 rule: mean + 3 standard deviations of the anomaly scores on defect-free photos); worth having if it handles at least 7 of 10 photos correctly (below about 70% an aid is worse than none, Wickens & Dixon 2007); catch rate reported per defect type, especially layer 1's weak types.
+For inspection projects only: the person uploads 10 or more images of normal items, and the app highlights areas that differ.
 
-## Layer 3 (defect type), decided 2026-11-16 (`experiments/layer3-choice/README.md`)
+- **Model: PatchCore tiled** (`experiments/layer2-choice/README.md`): WideResNet-50 features on 2×2 overlapping tiles, 1% coreset memory per tile. On VisA (memory 200 good photos, thresholds 50): 82% of photos handled correctly (balanced), 76% of defects caught. Built.
+- **In the app:** 4 of every 5 normal images go into the memory, every 5th sets the thresholds (pixel: mean + 3 SD, MVTec AD 2 rule; image: at most 5 false flags per 100 normal images). With few normal images the image threshold rests on very few scores; even 50 kept 10% instead of 5% in the experiment (open, as before). Built.
+- **What the person sees:** a glow only on flagged images; otherwise "No anomalies found. Small or faint defects can still be missed."; the most similar normal image (hold S to flip). Built.
+- **Queue:** most suspicious images first, every 5th at random (option 5). Built (only reorders once the module is on).
+- **No automatically offered outlines** (decided 2026-11-15: no offer rule reached 70%, `experiments/layer2-handover2/`). As decided.
+- **Not built (cut for time, future work):** the "not a defect" button that adds a dismissed area to the memory; "why flagged" (closest normal patches; the code exists in `look2.Detector.why`); a user-set false-alarm budget (fixed at 5 per 100); the drift check (option 6).
 
-- **When:** after the person saves an outline (layer 1), layer 3 suggests its type; it names the type only (not filtering layer 2's highlights).
-- **Model: DINOv2 ViT-S/14** at 448 px on a **zoomed crop** around the outline (layer 1's box rule: 1.4 × the outline's longer side, at least 256 px; the whole photo was clearly worse, `experiments/layer3-look/`); features averaged inside the outline. On the replayed work queue, all 10 products: shown suggestions right 87% per type (89% overall), against 80% for WideResNet; about 0.35 s per saved outline on a laptop CPU. A second model next to layer 2's WideResNet.
-- **Learns from every saved label, no training:** each product keeps one average per type of the saved examples; saving a label updates that average at once. The suggestion is the closest average.
-- **What the person sees:** the product's type list sorted by closeness, always. **Pre-selected only per type, when reliable** ("pre-select per type", decided 2026-11-16): a type is pre-selected only while its own suggestions have been right at least 70% of the time. Claude's default for that, to confirm when building: counted over that type's last 10 suggestions; fewer than 5 suggestions so far, the sorted list only.
-- **A type nobody has saved yet can't be suggested:** the person picks it from the list or adds it (1–6% of a product's defects in the queue, almost all in the first 20 photos).
-- **Known weak types (DINOv2):** pcb4 Burnt 50%, Extra 51%, Damage 61%; candle Chunk of Wax Missing and Wax Melded 68%: the per-type rule keeps these from being pre-selected while they stay below 70%.
-- **Accepted unchanged:** logged like layer 2's (anchoring guard, quality checks above); a wrongly accepted type also spoils that type's average, so the review sample matters here too.
-- **Track record shown (decided 2026-11-26, "do 1 and 2"):** next to the closest type, "right 7 of last 10" (how often the person kept that type when it was suggested), or "no track record yet": showing how often the AI was right helps people judge when to rely on it (research in `report_notes.md`).
-- **"Maybe a new type?" flag (on, decided 2026-11-26, `experiments/layer3-variants/`):** a defect whose closeness to the nearest type average is below 0.659 gets a note and is never pre-selected. On held-out products it caught 58% of first-of-type defects while flagging 4% of known types; the other 42% still get a wrong suggestion without a note (a limitation). Without it, the first defect of an unsaved type gets the closest saved type, always wrong (pcb4 replay: 6 of 7 such defects).
-- **Kept: each type's plain average** (centring and nearest single example tested, neither clearly better per type).
-- **Checked inside the app (pcb4 replay, `app/backend/check_layer3.py`):** reproduces the experiment (89.0% vs 89.3% shown suggestions right); pre-selected types were right 95.5% of the time.
+## Quality checks (decided 2026-11-13, `report_notes.md`)
 
-## Layer 1 (outline from clicks)
+- **Logged:** every action in `log.jsonl` (clicks, boxes, steps, undos, suggestions with the pre-selected label and the new-label note, saves with mode, clicks and seconds, time per image). Built.
+- **Accepted without change:** marked on every saved annotation (`accepted_unchanged`). Built. **Not built:** sending a sample of them to review.
+- **Not built (cut for time, future work):** gold items, double labelling, logged dismissals of highlights (there is no dismiss button).
+- **Routing "offered outline when sure":** superseded by "no offered outlines" (2026-11-15).
 
-- **Model:** SAM 2.1 tiny (`experiments/layer1-head-to-head/README.md`).
-- **Zoom, always on:** grow window starting at 256 px around the first click, doubling to 512 px until the mask leaves about 14% room, otherwise the whole photo. Keep the smallest of the 3 first-click masks. When a positive click lands outside the window, cut a new box window (1.4 × the box around the mask and the positive clicks) and ask SAM for one mask from all clicks (`experiments/layer1-zoom/README.md`).
-- **Read the whole photo in the background when a photo opens,** so the growth cap's jump to the whole photo adds no wait (zoom README, growth cap).
-- **Box tool (optional, next to the click):** the person can drag a box instead of clicking, for when the first click grabs the wrong thing (eye-catching neighbour, whole object). The box sets the zoom window directly (1.4 × its longer side, at least 256 px, the whole photo above 512 px), so it never waits for the window to grow. The box stays as a prompt for the later clicks: it works as a fence that stops the mask spilling onto the surroundings (look E). Clicking stays the default: the box fills small blob-like defects and ends up behind after 5 interactions overall (decided 2026-11-13, `experiments/layer1-extras/README.md`).
-- **No automatic cleanup of the mask:** removing pieces that don't touch a click gave no gain and sometimes dropped a real part of a defect (same README).
-- **Undo the last click:** reverses the rare late collapses and any misclick (zoom README, v2).
-- **View controls for the person: contrast and sharpness.** Brighter, higher-contrast, sharper display so faint defects are easier to see and click. Display only: the model's input is unchanged, because neither filter on the model's view passed the bar set before the look (decided 2026-11-13, `experiments/layer1-extras/README.md`, `report_notes.md`).
+## Export and evaluation
+
+- **Export:** a zip with COCO instance segmentation (`annotations/instances.json`, polygons = outer outlines, holes filled; area = the object's own pixel count; bounding boxes) and the images. Built, tested.
+- **Manual vs assisted:** the same app with AI assistance off (polygon tool only), so only one thing changes; time and clicks are logged per object and per image. Built. **Open:** who takes the timed test, and on which dataset (Fryum proposed); the planned classmate study with 4+ people was cut to a small timed test (plan of 2026-11-25).
