@@ -10,7 +10,8 @@ Before deciding whether the app should propose objects from the project's label 
 
 - **Everyday photos:** 6 COCO val2017 photos with 2–4 labels each, no crowd regions, chosen at random (seed 0); asked for the labels in their own ground truth.
 - **Defect photos:** the first defect photo of pcb4, macaroni1, capsules, candle, cashew and chewing gum; asked for that product's VisA defect names.
-- **Grounding DINO tiny,** its usual thresholds (box 0.35, text 0.25). **Found:** a ground-truth object with a proposal of the same label at IoU ≥ 0.5. **Proposals right:** proposals matching one.
+- **Grounding DINO tiny,** its usual thresholds (box 0.35, text 0.25). **Found:** a ground-truth object with a proposal of the same label at IoU ≥ 0.5. **Proposals right:** proposals matching one, one-to-one as detection is usually scored (by confidence; a second box on the same object counts as wrong).
+- **Kinder than real use on the everyday photos:** each COCO photo is asked only for the labels actually in it; in the app the model gets the project's whole label list, so expect more wrong boxes there. The defect photos get the product's whole list (as in the app).
 - **Timing:** Grounding DINO per photo on the GPU, and on 8 CPU threads (about a laptop; the data lab's CPU is faster, so a laptop will be slower).
 
 This is a look on 12 photos, not a measurement; the cross-domain check measures properly if the proposer is adopted.

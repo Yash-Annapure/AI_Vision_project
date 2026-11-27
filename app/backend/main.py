@@ -188,6 +188,10 @@ def rename_type(pid: str, body: dict):
                     a[k] = new
         wjson(d / "annotations.json", anns)
         wjson(d / "project.json", proj)
+        meta = loop_meta(pid)
+        if meta:  # the trained detector proposes the new name (accepting the old one would re-create it)
+            meta["names"] = [new if t == old else t for t in meta["names"]]
+            wjson(d / "loop" / "meta.json", meta)
     log(pid, event="rename_label", old=old, new=new)
     return proj
 
@@ -518,11 +522,13 @@ def learned(pid):
 
 
 def labelled(pid):
-    """Images that teach the detector: those with saved objects, plus those marked done without any (negatives)."""
+    """Images that teach the detector: only those the person marked done, since every object on them is saved (an
+    unsaved object on a half-finished image would be learned as background). Returns (images, annotations, done
+    images with at least one object)."""
     anns = rjson(DATA / pid / "annotations.json", [])
-    has = {a["image"] for a in anns}
-    imgs = [i for i in rjson(DATA / pid / "images.json", []) if i["id"] in has or i.get("done")]
-    return sorted(imgs, key=lambda i: i["id"]), anns, has
+    imgs = sorted((i for i in rjson(DATA / pid / "images.json", []) if i.get("done")), key=lambda i: i["id"])
+    has = {a["image"] for a in anns} & {i["id"] for i in imgs}
+    return imgs, anns, has
 
 
 def train_loop(pid):
@@ -531,7 +537,7 @@ def train_loop(pid):
     root, ds = d / "loop", d / "loop" / "data"
     try:
         use, anns, _ = labelled(pid)
-        labels = yolo(pid, "yolo-seg")
+        labels = yolo(pid, "yolo-seg", use)
         shutil.rmtree(ds, ignore_errors=True)
         for k, i in enumerate(use):
             split = "val" if k % 5 == 4 else "train"
@@ -553,8 +559,9 @@ def train_loop(pid):
                                         lambda e, n: loop_status.__setitem__(pid, f"training: epoch {e} of {n}"))
         shutil.copy(best, root / "model.pt")
         used = {i["id"] for i in use}
-        meta = dict(names=names, images=len(use), objects=sum(a["image"] in used for a in anns), map50=map50,
-                    seconds=round(time.time() - t0), trained=time.time())
+        meta = dict(names=names, images=len(use), held_out=sum(k % 5 == 4 for k in range(len(use))),
+                    objects=sum(a["image"] in used for a in anns), map50=map50, seconds=round(time.time() - t0),
+                    trained=time.time())
         wjson(root / "meta.json", meta)
         loops.pop(pid, None)
         loop_status.pop(pid, None)
@@ -579,7 +586,7 @@ def loop_train(pid: str):
         return loop(pid)
     n = len(labelled(pid)[2])
     if n < LOOP_MIN:
-        raise HTTPException(400, f"needs objects saved on at least {LOOP_MIN} images ({n} so far)")
+        raise HTTPException(400, f"needs at least {LOOP_MIN} images marked done with objects saved ({n} so far)")
     loop_status[pid] = "preparing"
     threading.Thread(target=train_loop, args=(pid,), daemon=True).start()
     log(pid, event="loop_train", images=n)
@@ -594,13 +601,17 @@ def proposals(pid: str, iid: str):
     if det is None:
         return dict(ready=False, proposals=[])
     d, names = DATA / pid, loop_meta(pid)["names"]
+    current_labels = set(rjson(d / "project.json", {})["types"])
     saved = [np.array(Image.open(d / "masks" / f"{a['id']}.png")) > 0 for a in annotations(pid, iid)
              if (d / "masks" / f"{a['id']}.png").exists()]
     out = []
     for c, poly, s in det(path):
+        label = names[c] if c < len(names) else None
+        if label not in current_labels:  # a label deleted since training: not proposed (accepting would re-create it)
+            continue
         m = ai.fill([poly], i["height"], i["width"])
         if m.any() and not any(ai.run.iou(m, sm) > 0.5 for sm in saved):
-            out.append(dict(label=names[c] if c < len(names) else str(c), polygons=[poly], score=round(s, 3)))
+            out.append(dict(label=label, polygons=[poly], score=round(s, 3)))
     log(pid, event="proposals", image=iid, shown=len(out))
     return dict(ready=True, proposals=out)
 
@@ -615,12 +626,19 @@ def reject_proposal(pid: str, iid: str, body: dict):
 FORMATS = ("coco", "yolo-seg", "yolo-det")
 
 
-def yolo(pid, fmt):
-    """YOLO labels: one text file per image (also empty ones), one object per line, class = the label's position in
-    the project, coordinates normalised to 0-1. yolo-seg: the outline's points (an object in several parts gives one
-    line per part); yolo-det: the box (centre x, centre y, width, height)."""
+def exported(imgs, anns):
+    """Images that go into an export: those annotated or marked done. An image nobody has looked at yet would read as
+    'no objects here' to a training tool, so it stays out."""
+    has = {a["image"] for a in anns}
+    return [i for i in imgs if i.get("done") or i["id"] in has]
+
+
+def yolo(pid, fmt, imgs):
+    """YOLO labels for the given images: one text file per image (an empty one = no objects), one object per line,
+    class = the label's position in the project, coordinates normalised to 0-1. yolo-seg: the outline's points (an
+    object in several parts gives one line per part); yolo-det: the box (centre x, centre y, width, height)."""
     d = pdir(pid)
-    proj, imgs, anns = rjson(d / "project.json", {}), rjson(d / "images.json", []), rjson(d / "annotations.json", [])
+    proj, anns = rjson(d / "project.json", {}), rjson(d / "annotations.json", [])
     cls = {t: k for k, t in enumerate(proj["types"])}
     files = {}
     for i in imgs:
@@ -645,7 +663,8 @@ def export(pid: str, format: str = "coco"):
     if format not in FORMATS:
         raise HTTPException(400, f"format must be one of {', '.join(FORMATS)}")
     d = pdir(pid)
-    proj, imgs, anns = rjson(d / "project.json", {}), rjson(d / "images.json", []), rjson(d / "annotations.json", [])
+    proj, anns = rjson(d / "project.json", {}), rjson(d / "annotations.json", [])
+    imgs = exported(rjson(d / "images.json", []), anns)
     cat = {t: k + 1 for k, t in enumerate(proj["types"])}
     num = {i["id"]: k + 1 for k, i in enumerate(imgs)}
     coco = dict(info=dict(description=f"{proj['name']}: annotated with the AI-assisted annotation app",
@@ -664,11 +683,13 @@ def export(pid: str, format: str = "coco"):
         if format == "coco":
             z.writestr("annotations/instances.json", json.dumps(coco))
         else:
-            for name, text in yolo(pid, format).items():
+            for name, text in yolo(pid, format, imgs).items():
                 z.writestr(name, text)
         for i in imgs:
             z.write(d / "images" / i["file"], f"images/{i['file']}")
         z.writestr("README.txt", f"{what[format]}. Annotated with the AI-assisted annotation app.\n"
+                   "Only images that were annotated or marked done are included; an image without objects means the "
+                   "person checked it and found none.\n"
                    "Outlines are outer outlines: holes inside an object are filled; COCO area is the object's own pixel "
                    "count.\nIf the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
                    "original authors; the annotations here were added or changed with this app.\n")

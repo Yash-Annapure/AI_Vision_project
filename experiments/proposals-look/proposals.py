@@ -107,10 +107,15 @@ def same(label, said):
 
 
 def match(pred, gt):
-    """Ground-truth objects found (a proposal of the same label with IoU >= HIT) and proposals that hit something:
-    (found per ground-truth object, hit per proposal)."""
-    found = [any(same(n, p[0]) and iou(b, p[1]) >= HIT for p in pred) for n, b in gt]
-    hit = [any(same(n, p[0]) and iou(b, p[1]) >= HIT for n, b in gt) for p in pred]
+    """One-to-one, as detection is usually scored: proposals in order of confidence, each claims the best still
+    unclaimed ground-truth object of the same label with IoU >= HIT (a second box on the same object counts as
+    wrong). Returns (found per ground-truth object, right per proposal)."""
+    found, hit = [False] * len(gt), [False] * len(pred)
+    for j in sorted(range(len(pred)), key=lambda j: -pred[j][2]):
+        best = max((k for k, (n, b) in enumerate(gt) if not found[k] and same(n, pred[j][0])
+                    and iou(b, pred[j][1]) >= HIT), key=lambda k: iou(gt[k][1], pred[j][1]), default=None)
+        if best is not None:
+            found[best] = hit[j] = True
     return found, hit
 
 
@@ -120,6 +125,8 @@ def selftest():
     gt = [("cat", (0, 0, 10, 10)), ("remote", (50, 50, 60, 60))]
     found, hit = match([("cat", (1, 1, 10, 10), 0.9), ("couch", (0, 0, 100, 100), 0.5)], gt)
     assert found == [True, False] and hit == [True, False]
+    dup = [("cat", (0, 0, 10, 10), 0.9), ("cat", (1, 0, 10, 10), 0.8)]  # two boxes on the same cat
+    assert match(dup, gt) == ([True, False], [True, False])  # the second one doesn't count
     assert same("Foreign Particals on Candle", "foreign") and not same("cat", "")
     print("selftest ok")
 

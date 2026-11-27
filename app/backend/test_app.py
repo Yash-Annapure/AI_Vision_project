@@ -87,13 +87,14 @@ with TestClient(main.app) as c:
     # export
     z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{pid}/export").content))
     coco = json.loads(z.read("annotations/instances.json"))
-    assert len(coco["images"]) == 3 and len(coco["annotations"]) == 2 and len(z.namelist()) == 5
+    # image 2 was only outlined, never saved or marked done: it stays out of the export
+    assert len(coco["images"]) == 2 and len(coco["annotations"]) == 2 and len(z.namelist()) == 4
     assert {k["name"] for k in coco["categories"]} >= {name, "Missing"} and "Dirt" not in {k["name"] for k in coco["categories"]}
     for fmt in ("yolo-seg", "yolo-det"):  # one label file per image, values 0-1, classes from data.yaml
         z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{pid}/export?format={fmt}").content))
         labels = [n for n in z.namelist() if n.startswith("labels/")]
         rows = [r.split() for n in labels for r in z.read(n).decode().splitlines()]
-        assert len(labels) == 3 and len(rows) >= 2 and "data.yaml" in z.namelist()
+        assert len(labels) == 2 and len(rows) >= 2 and "data.yaml" in z.namelist()
         assert all(0 <= float(v) <= 1 for r in rows for v in r[1:]) and all(r[0].isdigit() for r in rows)
         assert fmt == "yolo-seg" or all(len(r) == 5 for r in rows)
     assert c.get(f"/api/projects/{pid}/export?format=xml").status_code == 400
@@ -120,6 +121,9 @@ with TestClient(main.app) as c:
         for n, g in regs:
             c.post(f"/api/projects/{q}/images/{ids[p.name]}/annotations",
                    json=dict(type=n, polygons=ai.polygons(g), mode="manual"))
+    assert c.get(f"/api/projects/{q}/loop").json()["ready_images"] == 0  # not marked done: may be half-finished
+    for _, p, _ in cases[:10]:
+        c.post(f"/api/projects/{q}/images/{ids[p.name]}/done", json=dict(seconds=1, mode="manual"))
     assert c.get(f"/api/projects/{q}/loop").json()["ready_images"] == 10
     t0 = time.time()
     c.post(f"/api/projects/{q}/loop/train")
@@ -127,10 +131,12 @@ with TestClient(main.app) as c:
         time.sleep(3)
     st = c.get(f"/api/projects/{q}/loop").json()
     print(f"learning loop trained in {time.time() - t0:.0f} s (2 epochs): {st['status']}, {st['meta']}")
-    assert st["status"] == "ready" and st["meta"]["images"] == 10
-    iid4 = ids[cases[11][1].name] if cases[11][1].name in ids else up[0]["id"]
-    pr = c.get(f"/api/projects/{q}/images/{iid4}/proposals").json()
+    assert st["status"] == "ready" and st["meta"]["images"] == 10 and st["meta"]["held_out"] == 2
+    pr = c.get(f"/api/projects/{q}/images/{up[0]['id']}/proposals").json()
     assert pr["ready"] and isinstance(pr["proposals"], list)
     print(f"proposals on a labelled photo after 2 epochs: {len(pr['proposals'])} (already-saved objects left out)")
-    assert c.post(f"/api/projects/{q}/images/{iid4}/proposals/reject", json=dict(label="x", score=0.3)).json()["ok"]
+    assert c.post(f"/api/projects/{q}/images/{up[0]['id']}/proposals/reject", json=dict(label="x", score=0.3)).json()["ok"]
+    first = st["meta"]["names"][0]  # renaming after training: the detector proposes the new name
+    c.post(f"/api/projects/{q}/types/rename", json=dict(old=first, new=first + " (renamed)"))
+    assert c.get(f"/api/projects/{q}/loop").json()["meta"]["names"][0] == first + " (renamed)"
 print("app test ok")

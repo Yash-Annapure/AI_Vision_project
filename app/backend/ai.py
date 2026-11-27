@@ -74,17 +74,24 @@ class CachedView(zoom.View):
         self.cache = {}
 
     def look(self, win):
-        if win == self.win:
+        """Make SAM's (shared) predictor hold this window's reading: kept from before, or read now (one pass). The
+        predictor is checked, not assumed: another image's read-ahead may have used it in between."""
+        p, mine = self.pred, self.cache.get(win)
+        if win == self.win and mine is not None and p._features is mine[0]:
             return
-        p = self.pred
-        if win in self.cache:
-            p._features, p._orig_hw = self.cache[win]
+        if mine is not None:
+            p._features, p._orig_hw = mine[0], list(mine[1])
             p._is_image_set, p._is_batch, self.win = True, False, win
             return
+        self.win = None  # zoom.View.look skips an unchanged window: force a fresh reading
         super().look(win)
         if len(self.cache) >= self.CACHE:
             self.cache.pop(next(iter(self.cache)))
         self.cache[win] = (p._features, list(p._orig_hw))
+
+    def predict(self, *args, **kwargs):
+        self.look(self.win)  # same check before every prediction
+        return super().predict(*args, **kwargs)
 
     def read_whole(self):
         """Read the whole image ahead (when it opens): the growth cap's jump to the whole image then adds no wait."""
@@ -270,8 +277,8 @@ def train_detector(data_yaml, out_dir, on_epoch=None):
     m.train(data=str(data_yaml), epochs=LOOP_EPOCHS, imgsz=LOOP_IMGSZ, batch=8, workers=0, seed=0,
             device=0 if DEVICE == "cuda" else "cpu", project=str(out_dir), name="run", exist_ok=True, plots=False,
             verbose=False)
-    metrics = m.trainer.metrics or {}
-    return Path(m.trainer.best), float(metrics.get("metrics/mAP50(M)", float("nan")))
+    v = (m.trainer.metrics or {}).get("metrics/mAP50(M)")
+    return Path(m.trainer.best), (None if v is None or v != v else float(v))  # None, not NaN: NaN isn't valid JSON
 
 
 class Learned:
@@ -303,6 +310,10 @@ def selftest():
     assert v.passes == 3 and v.win == a and v.pred._features["shape"][:2] == (256, 256)  # whole read, then back
     v.look((0, 0, 800, 600))
     assert v.passes == 3  # the whole image was read ahead
+    other = CachedView(v.pred, np.zeros((300, 400, 3), np.uint8))  # another image's read-ahead uses the predictor
+    other.look((0, 0, 400, 300))
+    v.look(v.win)
+    assert v.pred._features["shape"][:2] == (600, 800) and v.passes == 3  # restored from the cache, no new pass
 
     m = np.zeros((50, 60), bool)
     m[10:20, 5:25] = True

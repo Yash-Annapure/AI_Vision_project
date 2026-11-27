@@ -10,7 +10,7 @@ SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact
 |---|---|---|---|
 | **Outline** | Clicks on an object, or drags a box | Turns the click into an exact outline; zooms in on small objects; **Bigger / Smaller** (Tab) steps between a part and the whole object; later clicks refine | SAM 2.1 tiny (Meta) |
 | **Label** | Picks a label, or confirms the pre-selected one | Suggests the label from the person's own saved examples (no training; learns with every save); shows how often each suggestion was right; pre-selects a label only while it has been reliable; notes "maybe a new label?" for objects unlike any saved label | DINOv2 ViT-S/14 (Meta) |
-| **Learning loop** | Clicks "Train on my labels" once some images are labelled; accepts or rejects proposals | Trains a detector on the project's saved labels in the background; proposes outlines with labels on the other images | YOLO26n-seg (Ultralytics) |
+| **Learning loop** | Clicks "Train on my labels" once at least 8 images are marked done with objects; accepts or rejects proposals | Trains a detector on the project's saved labels in the background; proposes outlines with labels on the other images | YOLO26n-seg (Ultralytics) |
 | **Inspection (optional)** | Uploads images of normal items | Highlights areas that look different, shows the most similar normal image | PatchCore (WideResNet-50 features) |
 
 With AI assistance switched off, the same app offers manual polygon drawing only, so manual and assisted labelling can be compared with nothing else changed. Every action is logged for that comparison.

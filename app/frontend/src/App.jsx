@@ -86,16 +86,19 @@ function Loop({ pid }) {
     <div className="panel">
       <h2>Learning loop</h2>
       <p className="muted">
-        Trains a detector (YOLO26) on the objects you have saved; it then proposes outlines on the other images, which you accept or reject. Retrain as your labels grow.
+        Trains a detector (YOLO26) on the images you have marked done; it then proposes outlines on the other images, which you accept or reject. Retrain as your labels grow.
       </p>
       {s && (
         <p>
           <b>{s.status}</b>
-          {s.meta && ` · last trained on ${s.meta.images} images (${s.meta.objects} objects) in ${s.meta.seconds} s; mask mAP50 on held-out images ${Number.isNaN(s.meta.map50) ? "n/a" : s.meta.map50.toFixed(2)}`}
+          {s.meta &&
+            ` · last trained on ${s.meta.images} done images (${s.meta.objects} objects) in ${s.meta.seconds} s; mask mAP50 on ${s.meta.held_out} held-out images: ${
+              s.meta.map50 == null ? "n/a" : s.meta.map50.toFixed(2)
+            }${s.meta.held_out < 10 ? " (few images: a rough number)" : ""}`}
         </p>
       )}
       <button onClick={train} disabled={!s || busy || s.ready_images < s.min}>
-        {s?.meta ? "Retrain" : "Train"} on my labels ({s?.ready_images ?? 0} images with objects{s && s.ready_images < s.min ? `, ${s.min} needed` : ""})
+        {s?.meta ? "Retrain" : "Train"} on my labels ({s?.ready_images ?? 0} images marked done with objects{s && s.ready_images < s.min ? `, ${s.min} needed` : ""})
       </button>
       {error && <p className="error">{error}</p>}
     </div>
