@@ -67,6 +67,41 @@ function Projects() {
 
 export const aiMode = (pid) => localStorage.getItem(`ai:${pid}`) !== "off";
 
+// Learning loop: a detector (YOLO26) trained on the project's saved labels proposes outlines on the other images.
+function Loop({ pid }) {
+  const [s, setS] = useState(null);
+  const [error, setError] = useState("");
+  const load = () => api.get(`/projects/${pid}/loop`).then(setS).catch((e) => setError(e.message));
+  const busy = /^(preparing|training)/.test(s?.status || "");
+  useEffect(() => {
+    load();
+  }, [pid]);
+  useEffect(() => {
+    if (!busy) return;
+    const t = setTimeout(load, 3000);
+    return () => clearTimeout(t);
+  }, [s]);
+  const train = () => api.post(`/projects/${pid}/loop/train`).then(setS).catch((e) => setError(e.message));
+  return (
+    <div className="panel">
+      <h2>Learning loop</h2>
+      <p className="muted">
+        Trains a detector (YOLO26) on the objects you have saved; it then proposes outlines on the other images, which you accept or reject. Retrain as your labels grow.
+      </p>
+      {s && (
+        <p>
+          <b>{s.status}</b>
+          {s.meta && ` · last trained on ${s.meta.images} images (${s.meta.objects} objects) in ${s.meta.seconds} s; mask mAP50 on held-out images ${Number.isNaN(s.meta.map50) ? "n/a" : s.meta.map50.toFixed(2)}`}
+        </p>
+      )}
+      <button onClick={train} disabled={!s || busy || s.ready_images < s.min}>
+        {s?.meta ? "Retrain" : "Train"} on my labels ({s?.ready_images ?? 0} images with objects{s && s.ready_images < s.min ? `, ${s.min} needed` : ""})
+      </button>
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
 // The project's label set: add, rename (renaming onto another label merges them), delete if unused.
 function Labels({ pid, p, setP, setError }) {
   const [name, setName] = useState("");
@@ -202,6 +237,7 @@ function Project({ pid }) {
         </div>
         <Labels pid={pid} p={p} setP={setP} setError={setError} />
       </div>
+      <Loop pid={pid} />
       <details className="panel">
         <summary>
           Optional: inspection mode (highlight unusual areas) · <b>{p.layer2}</b>

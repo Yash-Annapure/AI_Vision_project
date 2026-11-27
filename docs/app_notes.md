@@ -62,6 +62,12 @@ All experiments ran on VisA (industrial defects). Their *methods* and most *desi
 - **Checked inside the app** (pcb4 replay, all 472 defects): reproduces the experiment (89.0% vs 89.3% shown suggestions right; 74.0% vs 76.2% per label, one order); pre-selected labels right 95.5%, 96.0% with the new-label note on (4 of 6 first-of-label defects flagged, 2.2% known ones flagged).
 - **A label nobody has saved yet can't be suggested:** the person picks or adds it (1–6% of a product's defects in the replayed queue, almost all in the first 20 images).
 
+## Learning loop (decided 2026-11-27: "lets do learning loop", "go with YOLO26")
+
+- **What:** a detector trained on the project's own saved labels proposes outlines on the other images; the person accepts (one click, the label counts as pre-selected, so a later change is logged) or rejects (logged). Proposals overlapping a saved object (IoU > 0.5) are left out. Built, tested end to end (`test_app.py`: 10 labelled pcb4 photos, a short run).
+- **Model: YOLO26n-seg** (Ultralytics, 3.1M parameters, starts from its COCO weights), 30 epochs at 640 px, every 5th labelled image held out to report mask mAP50; images marked done without objects train as negatives; at least 8 images with objects before the first run; retrain any time. About 8 s per epoch for 10 images on the laptop CPU (a 30-epoch run on 10 images: about 4 minutes, in the background). **Licence: AGPL-3.0** (fine for the exam's open repo; selling the app later needs a paid licence or the swap to RF-DETR, Apache 2.0).
+- **Not measured yet:** whether its proposals save time, and from how many labels on (a learning-loop check is proposed).
+
 ## Layer 2: optional inspection module (decided 2026-11-13 to 2026-11-15)
 
 For inspection projects only: the person uploads 10 or more images of normal items, and the app highlights areas that differ.

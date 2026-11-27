@@ -109,4 +109,28 @@ with TestClient(main.app) as c:
     assert c.get(f"/api/projects/{pid}/good/{l2['golden']}").status_code == 200
     log = [json.loads(x)["event"] for x in (Path(os.environ["DATA_DIR"]) / "projects" / pid / "log.jsonl").open()]
     assert {"click", "box", "undo", "step", "suggest", "save", "done", "export", "rename_label"} <= set(log)
+    # learning loop: 10 photos labelled with VisA's outlines, a short training run (2 epochs), proposals
+    ai.LOOP_EPOCHS = 2
+    q = c.post("/api/projects", json=dict(name="loop test")).json()["id"]
+    up = c.post(f"/api/projects/{q}/images", files=[("files", (p.name, p.read_bytes(), "image/jpeg"))
+                                                     for _, p, _ in cases[:10]]).json()["images"]
+    ids = {i["name"]: i["id"] for i in up}
+    assert c.post(f"/api/projects/{q}/loop/train").status_code == 400  # nothing labelled yet
+    for _, p, regs in cases[:10]:
+        for n, g in regs:
+            c.post(f"/api/projects/{q}/images/{ids[p.name]}/annotations",
+                   json=dict(type=n, polygons=ai.polygons(g), mode="manual"))
+    assert c.get(f"/api/projects/{q}/loop").json()["ready_images"] == 10
+    t0 = time.time()
+    c.post(f"/api/projects/{q}/loop/train")
+    while c.get(f"/api/projects/{q}/loop").json()["status"].startswith(("preparing", "training")):
+        time.sleep(3)
+    st = c.get(f"/api/projects/{q}/loop").json()
+    print(f"learning loop trained in {time.time() - t0:.0f} s (2 epochs): {st['status']}, {st['meta']}")
+    assert st["status"] == "ready" and st["meta"]["images"] == 10
+    iid4 = ids[cases[11][1].name] if cases[11][1].name in ids else up[0]["id"]
+    pr = c.get(f"/api/projects/{q}/images/{iid4}/proposals").json()
+    assert pr["ready"] and isinstance(pr["proposals"], list)
+    print(f"proposals on a labelled photo after 2 epochs: {len(pr['proposals'])} (already-saved objects left out)")
+    assert c.post(f"/api/projects/{q}/images/{iid4}/proposals/reject", json=dict(label="x", score=0.3)).json()["ok"]
 print("app test ok")

@@ -254,6 +254,42 @@ def suggest(emb, types, saved, history, new_type_sim=None):
     return [dict(type=t, score=score.get(t)) for t in ranked], pre, dict(right=int(sum(recent)), of=len(recent)), new_type
 
 
+# ---------- learning loop ----------
+
+LOOP_MODEL, LOOP_EPOCHS, LOOP_IMGSZ, LOOP_CONF = "yolo26n-seg.pt", 30, 640, 0.25
+
+
+def train_detector(data_yaml, out_dir, on_epoch=None):
+    """YOLO26n-seg (Ultralytics, AGPL-3.0; RF-DETR, Apache 2.0, would be the commercial swap) fine-tuned on the
+    project's saved labels, starting from its COCO weights. Returns (best weights, mask mAP50 on the held-out images)."""
+    from ultralytics import YOLO
+    run.WEIGHTS.mkdir(exist_ok=True)
+    m = YOLO(str(run.WEIGHTS / LOOP_MODEL))  # downloads the 6.4 MB starting weights once
+    if on_epoch:
+        m.add_callback("on_fit_epoch_end", lambda tr: on_epoch(tr.epoch + 1, tr.epochs))
+    m.train(data=str(data_yaml), epochs=LOOP_EPOCHS, imgsz=LOOP_IMGSZ, batch=8, workers=0, seed=0,
+            device=0 if DEVICE == "cuda" else "cpu", project=str(out_dir), name="run", exist_ok=True, plots=False,
+            verbose=False)
+    metrics = m.trainer.metrics or {}
+    return Path(m.trainer.best), float(metrics.get("metrics/mAP50(M)", float("nan")))
+
+
+class Learned:
+    """The project's trained detector: proposed outlines (label index, polygon points, confidence) for an image."""
+
+    def __init__(self, weights):
+        from ultralytics import YOLO
+        self.model = YOLO(str(weights))
+
+    def __call__(self, path):
+        r = self.model.predict(str(path), conf=LOOP_CONF, imgsz=LOOP_IMGSZ, verbose=False,
+                               device=0 if DEVICE == "cuda" else "cpu")[0]
+        if r.masks is None:
+            return []
+        return [(int(c), p.round().astype(int).tolist(), float(s))
+                for c, p, s in zip(r.boxes.cls.tolist(), r.masks.xy, r.boxes.conf.tolist()) if len(p) >= 3]
+
+
 def selftest():
     class Fake:  # stands in for SAM's predictor: set_image = one model pass
         def set_image(self, img):

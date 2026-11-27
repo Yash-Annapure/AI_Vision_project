@@ -25,6 +25,7 @@ export default function Annotator({ pid, iid }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [newType, setNewType] = useState("");
+  const [proposed, setProposed] = useState([]); // the learning loop's outlines on this image, to accept or reject
   const stage = useRef(null);
   const svg = useRef(null);
   const space = useRef(false);
@@ -40,6 +41,7 @@ export default function Annotator({ pid, iid }) {
     if (ai) {
       api.post(`${base}/open`).catch(() => {}); // SAM reads the whole image ahead, so later clicks don't wait for it
       api.get(`${base}/layer2`).then(setL2).catch(() => setL2(null));
+      api.get(`${base}/proposals`).then((r) => setProposed(r.proposals || [])).catch(() => {});
     }
     return () => {
       api.post(`${base}/outline/reset`).catch(() => {});
@@ -189,6 +191,35 @@ export default function Annotator({ pid, iid }) {
       const n = neighbour(1);
       go(pid, n?.id);
     });
+
+  // a proposal accepted as it is (one click); its label counts as pre-selected, so changing it later is logged
+  const saveProposal = async (p) => {
+    const now = Date.now();
+    t.current.total++;
+    const a = await api.post(`${base}/annotations`, {
+      type: p.label,
+      polygons: p.polygons,
+      suggested: p.label,
+      preselected: p.label,
+      mode: "proposal",
+      clicks: 1,
+      seconds: (now - t.current.last) / 1000,
+    });
+    t.current.last = now;
+    setAnns((x) => [...x, a]);
+    setProposed((x) => x.filter((q) => q !== p));
+    setProject((x) => (x.types.includes(a.type) ? x : { ...x, types: [...x.types, a.type] }));
+  };
+  const accept = (p) => call("Saving…", () => saveProposal(p));
+  const acceptAll = () =>
+    call("Saving…", async () => {
+      for (const p of proposed) await saveProposal(p);
+    });
+  const reject = (p) => {
+    t.current.total++;
+    api.post(`${base}/proposals/reject`, { label: p.label, score: p.score }).catch(() => {});
+    setProposed((x) => x.filter((q) => q !== p));
+  };
 
   const remove = (id) => api.del(`/projects/${pid}/annotations/${id}`).then(() => setAnns((x) => x.filter((a) => a.id !== id)));
 
@@ -368,6 +399,20 @@ export default function Annotator({ pid, iid }) {
                   {a.type}
                 </text>
               ))}
+              {proposed.map((p, j) =>
+                p.polygons.map((pl, k) => (
+                  <polygon
+                    key={`p${j}-${k}`}
+                    points={pts(pl)}
+                    fill={color(p.label)}
+                    fillOpacity={0.08}
+                    stroke={color(p.label)}
+                    strokeDasharray="6 4"
+                    strokeWidth={2}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))
+              )}
               {outline.polygons.map((pl, j) => (
                 <polygon key={j} points={pts(pl)} fill="#00e5ff" fillOpacity={0.3} stroke="#00e5ff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
               ))}
@@ -419,6 +464,25 @@ export default function Annotator({ pid, iid }) {
                   <span className="muted">Most similar normal image · hold S to flip</span>
                 </div>
               )}
+            </section>
+          )}
+          {proposed.length > 0 && (
+            <section>
+              <h3>Proposed by the learning loop ({proposed.length})</h3>
+              {proposed.map((p, j) => (
+                <div key={j} className="saved">
+                  <span style={{ color: color(p.label) }}>▭</span> {p.label} <span className="muted">{Math.round(p.score * 100)}%</span>
+                  <button onClick={() => accept(p)} title="Accept this outline and label">
+                    ✓
+                  </button>
+                  <button onClick={() => reject(p)} title="Reject">
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button onClick={acceptAll} disabled={!!busy}>
+                Accept all
+              </button>
             </section>
           )}
           <section>

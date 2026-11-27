@@ -12,6 +12,7 @@ import io
 import json
 import os
 import random
+import shutil
 import threading
 import time
 import uuid
@@ -474,7 +475,8 @@ def save(pid: str, iid: str, s: Save):
         if name not in proj["types"]:
             proj["types"].append(name)
             wjson(d / "project.json", proj)
-    end_outline(pid, iid)
+    if s.mode != "proposal":  # accepting a proposal leaves an outline the person is drawing untouched
+        end_outline(pid, iid)
     log(pid, event="save", image=iid, annotation=aid, type=name, suggested=s.suggested, preselected=s.preselected,
         mode=s.mode, clicks=s.clicks, seconds=s.seconds)
     return ann
@@ -498,6 +500,117 @@ def delete(pid: str, aid: str):
 
 
 # ---------- export ----------
+
+# ---------- learning loop ----------
+
+LOOP_MIN = 8  # images with saved objects before a detector can be trained (every 5th is held out to score it)
+loops, loop_status = {}, {}  # trained detector per project; training status
+
+
+def loop_meta(pid):
+    return rjson(DATA / pid / "loop" / "meta.json", None)
+
+
+def learned(pid):
+    if pid not in loops and loop_meta(pid) and (DATA / pid / "loop" / "model.pt").exists():
+        loops[pid] = ai.Learned(DATA / pid / "loop" / "model.pt")
+    return loops.get(pid)
+
+
+def labelled(pid):
+    """Images that teach the detector: those with saved objects, plus those marked done without any (negatives)."""
+    anns = rjson(DATA / pid / "annotations.json", [])
+    has = {a["image"] for a in anns}
+    imgs = [i for i in rjson(DATA / pid / "images.json", []) if i["id"] in has or i.get("done")]
+    return sorted(imgs, key=lambda i: i["id"]), anns, has
+
+
+def train_loop(pid):
+    """YOLO-seg dataset from the project (every 5th image held out to score the model), then training."""
+    d = DATA / pid
+    root, ds = d / "loop", d / "loop" / "data"
+    try:
+        use, anns, _ = labelled(pid)
+        labels = yolo(pid, "yolo-seg")
+        shutil.rmtree(ds, ignore_errors=True)
+        for k, i in enumerate(use):
+            split = "val" if k % 5 == 4 else "train"
+            for sub in ("images", "labels"):
+                (ds / sub / split).mkdir(parents=True, exist_ok=True)
+            src, dst = d / "images" / i["file"], ds / "images" / split / i["file"]
+            try:
+                os.link(src, dst)  # no copy where the disk allows it
+            except OSError:
+                shutil.copy(src, dst)
+            stem = Path(i["file"]).stem
+            (ds / "labels" / split / f"{stem}.txt").write_text(labels[f"labels/{stem}.txt"], encoding="utf-8")
+        names = rjson(d / "project.json", {})["types"]
+        (ds / "data.yaml").write_text(f"path: {json.dumps(str(ds))}\ntrain: images/train\nval: images/val\nnames:\n"
+                                      + "".join(f"  {k}: {json.dumps(t)}\n" for k, t in enumerate(names)),
+                                      encoding="utf-8")
+        t0 = time.time()
+        best, map50 = ai.train_detector(ds / "data.yaml", root,
+                                        lambda e, n: loop_status.__setitem__(pid, f"training: epoch {e} of {n}"))
+        shutil.copy(best, root / "model.pt")
+        used = {i["id"] for i in use}
+        meta = dict(names=names, images=len(use), objects=sum(a["image"] in used for a in anns), map50=map50,
+                    seconds=round(time.time() - t0), trained=time.time())
+        wjson(root / "meta.json", meta)
+        loops.pop(pid, None)
+        loop_status.pop(pid, None)
+        log(pid, event="loop_trained", **meta)
+    except Exception as e:  # shown in the app; labelling keeps working
+        loop_status[pid] = f"failed: {e}"
+
+
+@app.get("/api/projects/{pid}/loop")
+def loop(pid: str):
+    pdir(pid)
+    meta = loop_meta(pid)
+    return dict(status=loop_status.get(pid) or ("ready" if meta else "off"), meta=meta,
+                ready_images=len(labelled(pid)[2]), min=LOOP_MIN)
+
+
+@app.post("/api/projects/{pid}/loop/train")
+def loop_train(pid: str):
+    """Train (or retrain) the project's detector in the background."""
+    pdir(pid)
+    if str(loop_status.get(pid, "")).startswith(("training", "preparing")):
+        return loop(pid)
+    n = len(labelled(pid)[2])
+    if n < LOOP_MIN:
+        raise HTTPException(400, f"needs objects saved on at least {LOOP_MIN} images ({n} so far)")
+    loop_status[pid] = "preparing"
+    threading.Thread(target=train_loop, args=(pid,), daemon=True).start()
+    log(pid, event="loop_train", images=n)
+    return loop(pid)
+
+
+@app.get("/api/projects/{pid}/images/{iid}/proposals")
+def proposals(pid: str, iid: str):
+    """The trained detector's outlines on this image, minus objects already saved (IoU > 0.5 with a saved mask)."""
+    i, path = image(pid, iid)
+    det = learned(pid)
+    if det is None:
+        return dict(ready=False, proposals=[])
+    d, names = DATA / pid, loop_meta(pid)["names"]
+    saved = [np.array(Image.open(d / "masks" / f"{a['id']}.png")) > 0 for a in annotations(pid, iid)
+             if (d / "masks" / f"{a['id']}.png").exists()]
+    out = []
+    for c, poly, s in det(path):
+        m = ai.fill([poly], i["height"], i["width"])
+        if m.any() and not any(ai.run.iou(m, sm) > 0.5 for sm in saved):
+            out.append(dict(label=names[c] if c < len(names) else str(c), polygons=[poly], score=round(s, 3)))
+    log(pid, event="proposals", image=iid, shown=len(out))
+    return dict(ready=True, proposals=out)
+
+
+@app.post("/api/projects/{pid}/images/{iid}/proposals/reject")
+def reject_proposal(pid: str, iid: str, body: dict):
+    image(pid, iid)
+    log(pid, event="reject_proposal", image=iid, label=body.get("label"), score=body.get("score"))
+    return dict(ok=True)
+
 
 FORMATS = ("coco", "yolo-seg", "yolo-det")
 
