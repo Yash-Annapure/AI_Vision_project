@@ -1,6 +1,6 @@
 # Look: objects proposed from label names (Grounding DINO + SAM)
 
-Status: **built and self-tested on the laptop; to run on the data lab** (my decision 2026-11-27: "data lab").
+Status: **run on the data lab 2026-11-27; decision on adding it to the app pending.**
 
 ## Question
 
@@ -20,6 +20,16 @@ This is a look on 12 photos, not a measurement; the cross-domain check measures 
 
 `git pull`, open `proposals_look.ipynb` with the *Python (ai-vision)* kernel, run all (installs `transformers` if missing; the COCO annotation file, about 240 MB, downloads once into `data/coco/`). Push `results.md`, `results.csv` and `docs/figures/proposals_look_*.png`.
 
-## Result
+## Result (data lab, 2026-11-27)
 
-To fill in after the run.
+Table in `results.md`, per photo in `results.csv`; figures `docs/figures/proposals_look_everyday.png` and `proposals_look_defects.png`.
+
+| | Objects | Found | Proposals | Proposals right | Seconds per photo, GPU / 8 CPU threads |
+|---|---|---|---|---|---|
+| Everyday photos (COCO, 6) | 21 | 18 (86%) | 21 | 18 (86%) | 0.13 / 3.6 |
+| Defect photos (VisA, 6) | 13 | 1 (8%) | 6 | 1 (17%) | 0.13 / 3.4 |
+
+- **Everyday photos: it finds most objects from the label names alone,** before anything is labelled. Missed: a dining table filling the whole photo, and two small people in the background. Wrong: one extra chair box and a person box at a photo's edge. On the kinder setup (each photo asked only for its own labels), so expect more wrong boxes with a project's whole label list.
+- **Defect photos: no use.** It boxes the whole item and names it with a defect word: the whole board "wrong place", the whole tray "misshape", the whole cashew "burnt", two candles "candle". The only hit is the chewing gum "chunk", the one large defect. Matching was lenient here (a returned word that is part of a label name counts), so the result is not a matching artefact.
+- **It returns words from the prompt, not label names:** "candle" when several defect names contain "candle". In the app each word would have to be mapped back to one label, and long, similar names make that ambiguous.
+- **Speed:** about 0.13 s per photo on the GPU and 3.4–3.6 s on 8 CPU threads of the data lab (a laptop is slower), run once per photo when asked.
