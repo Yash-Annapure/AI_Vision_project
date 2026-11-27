@@ -1,0 +1,7 @@
+model,variant,inputs,seconds,speedup,check,match
+sam,PyTorch,8,1.4742982000007032,1.0,,
+sam,ONNX,8,1.5654630500002895,0.9417649301913773,outline IoU mean 1.000 (worst 1.000),True
+sam,INT8,8,1.6724743499999022,0.8815072111574025,outline IoU mean 0.941 (worst 0.910),False
+dino,PyTorch,21,0.262791199998901,1.0,,
+dino,ONNX,21,0.26451710000037565,0.9934752800424917,feature cosine mean 1.0000 (worst 1.0000); replay 100.00% same suggestions,True
+dino,INT8,21,0.2184283000005962,1.203100513981859,feature cosine mean 0.9831 (worst 0.9663); replay 98.28% same suggestions,False
