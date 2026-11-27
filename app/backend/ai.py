@@ -8,6 +8,8 @@ evaluated (experiments/*/README.md, decisions in docs/app_notes.md):
                    flag + glow + golden sample
   layer 3 type     DINOv2 on a zoomed crop, averaged inside the outline; the closest average of the saved labels;
                    a type is pre-selected only while its own suggestions have been right >= 70% (last 10, at least 5)
+  found from names on request: Grounding DINO boxes for the project's label names, outlined by SAM
+  learning loop    YOLO26n-seg trained on the project's done images proposes outlines with labels
 """
 import sys
 import threading
@@ -18,10 +20,11 @@ import numpy as np
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
-for d in ("layer1-head-to-head", "layer1-zoom", "layer2-look", "layer3-look"):
+for d in ("layer1-head-to-head", "layer1-zoom", "layer2-look", "layer3-look", "proposals-look"):
     sys.path.insert(0, str(ROOT / "experiments" / d))
 import look2  # noqa: E402
 import look3  # noqa: E402
+import proposals  # noqa: E402
 import run  # noqa: E402
 import zoom  # noqa: E402
 
@@ -261,6 +264,39 @@ def suggest(emb, types, saved, history, new_type_sim=None):
     return [dict(type=t, score=score.get(t)) for t in ranked], pre, dict(right=int(sum(recent)), of=len(recent)), new_type
 
 
+# ---------- found from label names ----------
+
+FIND_CHUNK = 20  # ponytail: label names per Grounding DINO pass (its prompt holds 256 tokens); one pass per 20 labels
+
+
+def to_label(word, labels):
+    """Grounding DINO returns words from the prompt, not label names: the label it names exactly, otherwise the only
+    label containing those words; None when several do ("candle" in several candle defect names)."""
+    w = word.lower().strip()
+    hits = [t for t in labels if t.lower() == w] or [t for t in labels if w and w in t.lower()]
+    return hits[0] if len(hits) == 1 else None
+
+
+def find(view, labels):
+    """Objects found from the project's label names (experiments/proposals-look): Grounding DINO boxes, each turned
+    into an outline by SAM as a box prompt on the whole-image reading (already read ahead when the image opened, so
+    each outline is one quick mask, no new reading). Grounding DINO loads on first use only. [(label, mask, score)]"""
+    with LOCK:
+        if "names" not in _models:
+            _models["names"] = proposals.Proposer(DEVICE)  # about 0.7 GB, downloaded on first use
+        boxes = [b for i in range(0, len(labels), FIND_CHUNK) for b in _models["names"](view.rgb, labels[i:i + FIND_CHUNK])]
+        win, out = view.win, []
+        view.look((0, 0, view.W, view.H))
+        for word, box, score in boxes:
+            label = to_label(word, labels)
+            if label is not None:
+                masks, _, _ = view.predict([], [], multi=False, box=tuple(int(round(v)) for v in box))
+                out.append((label, masks[0], score))
+        if win is not None:
+            view.look(win)  # back to the window of an outline in progress (cached: no pass)
+    return out
+
+
 # ---------- learning loop ----------
 
 LOOP_MODEL, LOOP_EPOCHS, LOOP_IMGSZ, LOOP_CONF = "yolo26n-seg.pt", 30, 640, 0.25
@@ -331,6 +367,9 @@ def selftest():
     assert suggest(e([1, 0.1]), ["a", "b"], saved, [("a", "a")] * 4)[1] is None  # only 4 suggestions so far
     _, pre, _, new = suggest(e([1, 1]), ["a", "b"], saved, hist, new_type_sim=0.9)  # 0.71 from both averages
     assert new and pre is None  # far from every type: flagged, never pre-selected
+    labels = ["Person", "Person on horse", "Wax melted out of the candle", "Chunk of wax missing in the candle"]
+    assert to_label("person", labels) == "Person"  # exact name wins over names containing it
+    assert to_label("melted", labels) == labels[2] and to_label("candle", labels) is None  # one / several contain it
     print("selftest ok")
 
 

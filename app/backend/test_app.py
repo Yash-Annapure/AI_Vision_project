@@ -139,4 +139,24 @@ with TestClient(main.app) as c:
     first = st["meta"]["names"][0]  # renaming after training: the detector proposes the new name
     c.post(f"/api/projects/{q}/types/rename", json=dict(old=first, new=first + " (renamed)"))
     assert c.get(f"/api/projects/{q}/loop").json()["meta"]["names"][0] == first + " (renamed)"
+    # found from label names: the label "candle" on a candle photo (whole objects; defects aren't found by name)
+    assert c.post(f"/api/projects/{c.post('/api/projects', json=dict(name='none')).json()['id']}/images/x/find").status_code == 400
+    f = c.post("/api/projects", json=dict(name="find test", types=["candle"])).json()["id"]
+    cp = next(k for k in run.cases(run.DATA, {"skipped": 0}, products={"candle"}) if k[2])[1]
+    fi = c.post(f"/api/projects/{f}/images", files=[("files", (cp.name, cp.read_bytes(), "image/jpeg"))]).json()["images"][0]["id"]
+    c.post(f"/api/projects/{f}/images/{fi}/open")
+    c.post(f"/api/projects/{f}/images/{fi}/outline/click", json=dict(x=200, y=200, positive=True))  # an outline in progress
+    win = main.current["view"].win
+    t0 = time.time()
+    found = c.post(f"/api/projects/{f}/images/{fi}/find").json()["proposals"]
+    print(f"find (includes loading Grounding DINO): {time.time() - t0:.1f} s, {len(found)} found:",
+          [(p["label"], p["score"]) for p in found])
+    assert found and all(p["label"] == "candle" and p["polygons"] and p["mode"] == "found" for p in found)
+    assert main.current["view"].win == win  # the outline in progress keeps its window
+    c.post(f"/api/projects/{f}/images/{fi}/annotations", json=dict(type="candle", polygons=found[0]["polygons"], mode="found"))
+    assert main.current["outline"] is not None  # accepting a found object leaves the outline in progress alone
+    t0 = time.time()
+    again = c.post(f"/api/projects/{f}/images/{fi}/find").json()["proposals"]
+    print(f"find again: {time.time() - t0:.1f} s, {len(again)} found")
+    assert len(again) == len(found) - 1  # the saved one isn't proposed again
 print("app test ok")

@@ -1,6 +1,6 @@
 # Look: objects proposed from label names (Grounding DINO + SAM)
 
-Status: **run on the data lab 2026-11-27; decision on adding it to the app pending.**
+Status: **run on the data lab 2026-11-27; added to the app as "Find my labels".**
 
 ## Question
 
@@ -33,3 +33,7 @@ Table in `results.md`, per photo in `results.csv`; figures `docs/figures/proposa
 - **Defect photos: no use.** It boxes the whole item and names it with a defect word: the whole board "wrong place", the whole tray "misshape", the whole cashew "burnt", two candles "candle". The only hit is the chewing gum "chunk", the one large defect. Matching was lenient here (a returned word that is part of a label name counts), so the result is not a matching artefact.
 - **It returns words from the prompt, not label names:** "candle" when several defect names contain "candle". In the app each word would have to be mapped back to one label, and long, similar names make that ambiguous.
 - **Speed:** about 0.13 s per photo on the GPU and 3.4–3.6 s on 8 CPU threads of the data lab (a laptop is slower), run once per photo when asked.
+
+## Decision (mine, 2026-11-27)
+
+"yeah sure add it but i don't want too much overhead with it make sure of that, also its expected now that the scope is shifted it needs to be a solid general annotation tool not a product or usecase specific like we were building so its not surprising". Built as the app's "Find my labels" button (`docs/app_notes.md`): loaded only on the first press, outlines from SAM's whole-image reading made when the image opened; on the laptop CPU 33 s for the first press (download and loading, once), then about 7 s per press.

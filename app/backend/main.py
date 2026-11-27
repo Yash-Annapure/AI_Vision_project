@@ -479,7 +479,7 @@ def save(pid: str, iid: str, s: Save):
         if name not in proj["types"]:
             proj["types"].append(name)
             wjson(d / "project.json", proj)
-    if s.mode != "proposal":  # accepting a proposal leaves an outline the person is drawing untouched
+    if s.mode not in ("proposal", "found"):  # accepting a proposal leaves an outline the person is drawing untouched
         end_outline(pid, iid)
     log(pid, event="save", image=iid, annotation=aid, type=name, suggested=s.suggested, preselected=s.preselected,
         mode=s.mode, clicks=s.clicks, seconds=s.seconds)
@@ -593,6 +593,26 @@ def loop_train(pid: str):
     return loop(pid)
 
 
+def saved_masks(pid, iid):
+    d = DATA / pid
+    return [np.array(Image.open(d / "masks" / f"{a['id']}.png")) > 0 for a in annotations(pid, iid)
+            if (d / "masks" / f"{a['id']}.png").exists()]
+
+
+@app.post("/api/projects/{pid}/images/{iid}/find")
+def find(pid: str, iid: str):
+    """On request: objects found from the project's label names (Grounding DINO + SAM), minus objects already saved;
+    shown like the learning loop's proposals. Works on everyday objects, not on small defects (proposals-look)."""
+    t0, labels = time.time(), rjson(pdir(pid) / "project.json", {})["types"]
+    if not labels:
+        raise HTTPException(400, "add labels first: the AI looks for their names")
+    saved = saved_masks(pid, iid)
+    out = [dict(label=t, polygons=ai.polygons(m), score=round(s, 3), mode="found") for t, m, s in ai.find(view(pid, iid), labels)
+           if m.any() and not any(ai.run.iou(m, sm) > 0.5 for sm in saved)]
+    log(pid, event="find", image=iid, shown=len(out), seconds=round(time.time() - t0, 1))
+    return dict(proposals=out)
+
+
 @app.get("/api/projects/{pid}/images/{iid}/proposals")
 def proposals(pid: str, iid: str):
     """The trained detector's outlines on this image, minus objects already saved (IoU > 0.5 with a saved mask)."""
@@ -602,8 +622,7 @@ def proposals(pid: str, iid: str):
         return dict(ready=False, proposals=[])
     d, names = DATA / pid, loop_meta(pid)["names"]
     current_labels = set(rjson(d / "project.json", {})["types"])
-    saved = [np.array(Image.open(d / "masks" / f"{a['id']}.png")) > 0 for a in annotations(pid, iid)
-             if (d / "masks" / f"{a['id']}.png").exists()]
+    saved = saved_masks(pid, iid)
     out = []
     for c, poly, s in det(path):
         label = names[c] if c < len(names) else None
@@ -619,7 +638,8 @@ def proposals(pid: str, iid: str):
 @app.post("/api/projects/{pid}/images/{iid}/proposals/reject")
 def reject_proposal(pid: str, iid: str, body: dict):
     image(pid, iid)
-    log(pid, event="reject_proposal", image=iid, label=body.get("label"), score=body.get("score"))
+    log(pid, event="reject_proposal", image=iid, label=body.get("label"), score=body.get("score"),
+        mode=body.get("mode", "proposal"))
     return dict(ok=True)
 
 

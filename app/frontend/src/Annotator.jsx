@@ -25,7 +25,7 @@ export default function Annotator({ pid, iid }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [newType, setNewType] = useState("");
-  const [proposed, setProposed] = useState([]); // the learning loop's outlines on this image, to accept or reject
+  const [proposed, setProposed] = useState([]); // outlines from the learning loop or found from label names, to accept or reject
   const stage = useRef(null);
   const svg = useRef(null);
   const space = useRef(false);
@@ -201,7 +201,7 @@ export default function Annotator({ pid, iid }) {
       polygons: p.polygons,
       suggested: p.label,
       preselected: p.label,
-      mode: "proposal",
+      mode: p.mode || "proposal",
       clicks: 1,
       seconds: (now - t.current.last) / 1000,
     });
@@ -217,9 +217,16 @@ export default function Annotator({ pid, iid }) {
     });
   const reject = (p) => {
     t.current.total++;
-    api.post(`${base}/proposals/reject`, { label: p.label, score: p.score }).catch(() => {});
+    api.post(`${base}/proposals/reject`, { label: p.label, score: p.score, mode: p.mode }).catch(() => {});
     setProposed((x) => x.filter((q) => q !== p));
   };
+  // on request: objects found from the project's label names (the model loads the first time, then a few seconds)
+  const findLabels = () =>
+    call("Finding your labels…", async () => {
+      const r = await api.post(`${base}/find`);
+      setProposed((x) => [...x.filter((q) => q.mode !== "found"), ...r.proposals]);
+      if (!r.proposals.length) setError("Nothing found from the label names. Works best on everyday objects.");
+    });
 
   const remove = (id) => api.del(`/projects/${pid}/annotations/${id}`).then(() => setAnns((x) => x.filter((a) => a.id !== id)));
 
@@ -466,12 +473,20 @@ export default function Annotator({ pid, iid }) {
               )}
             </section>
           )}
+          {ai && project?.types.length > 0 && (
+            <button onClick={findLabels} disabled={!!busy} title="Look for objects matching your label names (best on everyday objects)">
+              Find my labels
+            </button>
+          )}
           {proposed.length > 0 && (
             <section>
-              <h3>Proposed by the learning loop ({proposed.length})</h3>
+              <h3>Proposed ({proposed.length})</h3>
               {proposed.map((p, j) => (
                 <div key={j} className="saved">
-                  <span style={{ color: color(p.label) }}>▭</span> {p.label} <span className="muted">{Math.round(p.score * 100)}%</span>
+                  <span style={{ color: color(p.label) }}>▭</span> {p.label}{" "}
+                  <span className="muted">
+                    {Math.round(p.score * 100)}% · {p.mode === "found" ? "from name" : "learning loop"}
+                  </span>
                   <button onClick={() => accept(p)} title="Accept this outline and label">
                     ✓
                   </button>

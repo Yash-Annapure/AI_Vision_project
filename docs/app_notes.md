@@ -15,7 +15,7 @@ The professor clarified the brief on 2026-11-27: a general-purpose annotation pl
 | **Layer 1 Bigger / Smaller** (Tab / Shift+Tab): right after the first click, step through SAM's 3 candidate masks (a wheel, or the whole car?); a candidate bigger than the zoomed window's biggest, or cut off by the window, is looked for on the whole image (one more model pass); the default stays the smallest (tuned on defects) | Built, tested; not yet measured on everyday images |
 | **Layer 2 = optional inspection module:** off unless normal images are uploaded; its panel is hidden otherwise | Built |
 | **Layer 3:** learns any label from the person's saves (DINOv2 is a general-purpose model) | Built; measured on VisA only |
-| **Open:** an open-vocabulary detector that proposes objects from the label names (Grounding DINO or YOLOE-26; YOLOv8 ruled out: 80 fixed classes, AGPL), research of 2026-11-27 | Waiting for my decision |
+| **Find my labels** (decided 2026-11-27 after the look in `experiments/proposals-look`: "yeah sure add it but i don't want too much overhead with it"): a button that looks for objects matching the project's label names (Grounding DINO tiny, Apache 2.0; YOLOE-26 and YOLOv8 not chosen: AGPL, and YOLOv8 has 80 fixed classes); each box becomes an outline through SAM's box prompt on the whole-image reading the app already made when the image opened; shown dashed with ✓ / ✕ next to the learning loop's proposals, already-saved objects left out. **Overhead kept low:** nothing at startup and nothing for projects that never press it; the model (658 MB) downloads and loads on the first press (33 s on the laptop, once); after that about 7 s per press on the laptop CPU (0.13 s on a GPU); about 0.7 GB of memory once loaded. In the look it found 18 of 21 everyday objects but 1 of 13 defects, so it serves everyday images and the learning loop serves specialised ones. A word Grounding DINO returns that fits several labels (e.g. "candle" in several defect names) is dropped, not guessed | Built, tested (`test_app.py`: 4 of 4 candles found from the label "candle") |
 | **Open:** a cross-domain check of layers 1 and 3 on everyday images (COCO proposed) | Waiting for my decision |
 
 ### What our experiments still tell us, and how we adjust them to the new scope
@@ -37,7 +37,7 @@ All experiments ran on VisA (industrial defects). Their *methods* and most *desi
 1. **Cross-domain check on everyday images** (COCO: a few hundred objects across many labels; the click scripts in `experiments/layer1-*` and the queue in `experiments/layer3-*` take any image, mask and label, so only a small loader is new): layer 1 clicks to an outline, and layer 3 suggestions on the replayed queue.
 2. **Layer 1 default** from that check: smallest or most confident first mask, possibly a per-project setting.
 3. **New-label threshold:** keep 0.659 if it transfers, otherwise calibrate it per project.
-4. **Open-vocabulary detector** as the general counterpart of layer 2 (decision pending).
+4. **Open-vocabulary detector** as the general counterpart of layer 2: built as "Find my labels" (above).
 5. **Report framing:** a general platform with two test cases: industrial defects in depth, everyday images as the generalization check, with failure cases per label in both.
 
 ## Layer 1: outline from clicks

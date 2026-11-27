@@ -10,6 +10,7 @@ SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact
 |---|---|---|---|
 | **Outline** | Clicks on an object, or drags a box | Turns the click into an exact outline; zooms in on small objects; **Bigger / Smaller** (Tab) steps between a part and the whole object; later clicks refine | SAM 2.1 tiny (Meta) |
 | **Label** | Picks a label, or confirms the pre-selected one | Suggests the label from the person's own saved examples (no training; learns with every save); shows how often each suggestion was right; pre-selects a label only while it has been reliable; notes "maybe a new label?" for objects unlike any saved label | DINOv2 ViT-S/14 (Meta) |
+| **Find my labels** | Presses the button on an image; accepts or rejects what it finds | Looks for objects matching the project's label names from the first image on, before anything is labelled; each one outlined by SAM. Works on everyday objects, not on small defects (`experiments/proposals-look`) | Grounding DINO tiny (IDEA-Research) |
 | **Learning loop** | Clicks "Train on my labels" once at least 8 images are marked done with objects; accepts or rejects proposals | Trains a detector on the project's saved labels in the background; proposes outlines with labels on the other images | YOLO26n-seg (Ultralytics) |
 | **Inspection (optional)** | Uploads images of normal items | Highlights areas that look different, shows the most similar normal image | PatchCore (WideResNet-50 features) |
 
@@ -26,12 +27,12 @@ Python 3.11+ and Node 22:
 ```
 python -m venv .venv
 .venv/Scripts/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu   # Linux/Mac: .venv/bin/pip
-.venv/Scripts/pip install sam2==1.1.0 timm opencv-python pillow numpy scipy pandas fastapi "uvicorn[standard]" python-multipart ultralytics
+.venv/Scripts/pip install sam2==1.1.0 timm opencv-python pillow numpy scipy pandas fastapi "uvicorn[standard]" python-multipart ultralytics transformers
 cd app/frontend && npm install && npm run build && cd ../..
 cd app/backend && ../../.venv/Scripts/python -m uvicorn main:app --port 8000
 ```
 
-Open http://localhost:8000. Model weights download on first use (SAM 2.1 tiny to `weights/`, DINOv2 and WideResNet-50 through timm from Hugging Face). A GPU is used when present; everything runs on a CPU. Data is stored under `app_data/`.
+Open http://localhost:8000. Model weights download on first use (SAM 2.1 tiny to `weights/`, DINOv2 and WideResNet-50 through timm from Hugging Face; Grounding DINO, 658 MB, only the first time someone presses "Find my labels"). A GPU is used when present; everything runs on a CPU. Data is stored under `app_data/`.
 
 ## Repository
 
@@ -53,7 +54,9 @@ Every experiment has a notebook and a `README.md` with its rule, prediction, res
 | `layer2-look`, `layer2-handover`, `layer2-handover2`, `layer2-choice` | Anomaly highlights; can they hand over outlines? | PatchCore tiled: 82% of images handled correctly (balanced between normal and defect images), 76% of defects caught; no automatic outlines |
 | `layer3-look`, `layer3-choice` | Can a label be suggested from the outline? | DINOv2 on a zoomed crop: 87% of shown suggestions right per label (replayed work queue) |
 | `layer3-variants` | Better averages? A "new label" note? | Plain average kept; the note catches 58% of new labels at 4% false notes |
+| `proposals-look` | Can objects be found from the label names alone? | Grounding DINO: 18 of 21 everyday objects found, 1 of 13 defects (a look on 12 photos) |
+| `onnx-bench` | Faster on a CPU with ONNX / INT8? | No: ONNX no faster, INT8 slower for SAM and changes answers; PyTorch kept |
 
 ## Credits and licences
 
-SAM 2 (Meta, Apache 2.0); DINOv2 (Meta, Apache 2.0); YOLO26 via Ultralytics (AGPL-3.0: this repository is open source; a closed or commercial deployment needs Ultralytics' Enterprise licence or a swap to RF-DETR, Apache 2.0); timm (Apache 2.0) with torchvision's WideResNet-50 weights (BSD); PatchCore (Roth et al., CVPR 2022, method re-implemented); VisA dataset (Zou et al., ECCV 2022, CC BY 4.0); FastAPI (MIT); React and Vite (MIT); OpenCV (Apache 2.0); NumPy, SciPy, pandas (BSD). No existing annotation tool is forked or wrapped.
+SAM 2 (Meta, Apache 2.0); DINOv2 (Meta, Apache 2.0); Grounding DINO (IDEA-Research, Apache 2.0) via Hugging Face transformers (Apache 2.0); YOLO26 via Ultralytics (AGPL-3.0: this repository is open source; a closed or commercial deployment needs Ultralytics' Enterprise licence or a swap to RF-DETR, Apache 2.0); timm (Apache 2.0) with torchvision's WideResNet-50 weights (BSD); PatchCore (Roth et al., CVPR 2022, method re-implemented); VisA dataset (Zou et al., ECCV 2022, CC BY 4.0); FastAPI (MIT); React and Vite (MIT); OpenCV (Apache 2.0); NumPy, SciPy, pandas (BSD). No existing annotation tool is forked or wrapped.
