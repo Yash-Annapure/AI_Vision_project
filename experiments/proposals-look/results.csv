@@ -1,0 +1,13 @@
+kind,image,labels_asked,objects,found,proposals,proposals_right,gpu_s,cpu_s
+everyday (COCO),000000522889.jpg,3,6,5,7,5,1.06,4.3
+everyday (COCO),000000512985.jpg,2,2,2,2,2,0.12,3.5
+everyday (COCO),000000351331.jpg,3,3,2,2,2,0.13,3.4
+everyday (COCO),000000079229.jpg,3,3,3,3,3,0.14,3.7
+everyday (COCO),000000347265.jpg,2,2,2,2,2,0.14,3.6
+everyday (COCO),000000357748.jpg,2,5,4,5,4,0.13,3.3
+defects (VisA),000.JPG,7,3,0,1,0,0.13,3.4
+defects (VisA),000.JPG,6,1,0,0,0,0.15,4.1
+defects (VisA),000.JPG,5,1,0,1,0,0.15,4.1
+defects (VisA),000.JPG,7,1,0,2,0,0.12,3.1
+defects (VisA),000.JPG,8,2,0,1,0,0.12,3.0
+defects (VisA),000.JPG,5,5,1,1,1,0.13,3.3
