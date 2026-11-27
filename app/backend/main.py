@@ -42,7 +42,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="AI-assisted annotation", lifespan=lifespan)
-current = {}  # the one outline being drawn: key, Outline, layer 3 features of its mask (SAM holds one image at a time)
+current = {}  # the image being worked on: key, view (SAM's cached readings), outline, layer 3 features of its mask
 last_poly = {}  # (project, image) -> (polygons as json, layer 3 features): a drawn polygon isn't embedded twice
 pointers, status, glows = {}, {}, {}  # layer 2 per project, its build status, cached glows per (project, image)
 
@@ -322,12 +322,34 @@ class Box(BaseModel):
     y1: float
 
 
-def outline(pid, iid, new=False):
-    if new or current.get("key") != (pid, iid):
+def view(pid, iid):
+    """SAM's view of the image being worked on; one image at a time, because SAM holds one image's reading."""
+    if current.get("key") != (pid, iid):
         current.clear()
-        current.update(key=(pid, iid), outline=ai.Outline(rgb(image(pid, iid)[1])))
+        current.update(key=(pid, iid), view=ai.CachedView(ai.model("sam"), rgb(image(pid, iid)[1])), outline=None)
+    return current["view"]
+
+
+def outline(pid, iid, new=False):
+    v = view(pid, iid)
+    if new or current.get("outline") is None:
+        current["outline"] = ai.Outline(v)
     current.pop("emb", None)  # the mask is about to change
     return current["outline"]
+
+
+def end_outline(pid, iid):
+    """The object is saved or dropped; the image's cached readings stay for the next object."""
+    if current.get("key") == (pid, iid):
+        current["outline"] = None
+        current.pop("emb", None)
+
+
+@app.post("/api/projects/{pid}/images/{iid}/open")
+def open_image(pid: str, iid: str):
+    """The person opened an image: read it whole in the background, so clicks don't wait for it later."""
+    threading.Thread(target=view(pid, iid).read_whole, daemon=True).start()
+    return dict(ok=True)
 
 
 def shown(o, t0):
@@ -374,8 +396,7 @@ def undo(pid: str, iid: str):
 
 @app.post("/api/projects/{pid}/images/{iid}/outline/reset")
 def reset(pid: str, iid: str):
-    if current.get("key") == (pid, iid):
-        current.clear()
+    end_outline(pid, iid)
     return dict(ok=True)
 
 
@@ -386,7 +407,7 @@ def the_mask(pid, iid, polys):
     i, _ = image(pid, iid)
     if polys:
         return ai.fill(polys, i["height"], i["width"])
-    if current.get("key") != (pid, iid) or current["outline"].mask is None:
+    if current.get("key") != (pid, iid) or current.get("outline") is None or current["outline"].mask is None:
         raise HTTPException(400, "nothing outlined on this image")
     return current["outline"].mask
 
@@ -453,8 +474,7 @@ def save(pid: str, iid: str, s: Save):
         if name not in proj["types"]:
             proj["types"].append(name)
             wjson(d / "project.json", proj)
-    if current.get("key") == (pid, iid):
-        current.clear()
+    end_outline(pid, iid)
     log(pid, event="save", image=iid, annotation=aid, type=name, suggested=s.suggested, preselected=s.preselected,
         mode=s.mode, clicks=s.clicks, seconds=s.seconds)
     return ann
@@ -479,9 +499,38 @@ def delete(pid: str, aid: str):
 
 # ---------- export ----------
 
+FORMATS = ("coco", "yolo-seg", "yolo-det")
+
+
+def yolo(pid, fmt):
+    """YOLO labels: one text file per image (also empty ones), one object per line, class = the label's position in
+    the project, coordinates normalised to 0-1. yolo-seg: the outline's points (an object in several parts gives one
+    line per part); yolo-det: the box (centre x, centre y, width, height)."""
+    d = pdir(pid)
+    proj, imgs, anns = rjson(d / "project.json", {}), rjson(d / "images.json", []), rjson(d / "annotations.json", [])
+    cls = {t: k for k, t in enumerate(proj["types"])}
+    files = {}
+    for i in imgs:
+        W, H, lines = i["width"], i["height"], []
+        for a in (a for a in anns if a["image"] == i["id"]):
+            if fmt == "yolo-det":
+                x, y, w, h = a["bbox"]
+                lines.append(f"{cls[a['type']]} {(x + w / 2) / W:.6f} {(y + h / 2) / H:.6f} {w / W:.6f} {h / H:.6f}")
+            else:
+                lines += [f"{cls[a['type']]} " + " ".join(f"{px / W:.6f} {py / H:.6f}" for px, py in p)
+                          for p in a["polygons"]]
+        files[f"labels/{Path(i['file']).stem}.txt"] = "\n".join(lines) + ("\n" if lines else "")
+    names = "\n".join(f"  {k}: {json.dumps(t)}" for t, k in cls.items())
+    files["data.yaml"] = f"path: .\ntrain: images\nval: images\nnames:\n{names}\n"
+    return files
+
+
 @app.get("/api/projects/{pid}/export")
-def export(pid: str):
-    """COCO instance segmentation (polygons) with the images, as one zip."""
+def export(pid: str, format: str = "coco"):
+    """The images plus their annotations as one zip: COCO instance segmentation (polygons), or YOLO labels
+    (segmentation outlines or boxes)."""
+    if format not in FORMATS:
+        raise HTTPException(400, f"format must be one of {', '.join(FORMATS)}")
     d = pdir(pid)
     proj, imgs, anns = rjson(d / "project.json", {}), rjson(d / "images.json", []), rjson(d / "annotations.json", [])
     cat = {t: k + 1 for k, t in enumerate(proj["types"])}
@@ -494,18 +543,25 @@ def export(pid: str):
                                   segmentation=[sum(p, []) for p in a["polygons"]], area=a["area"], bbox=a["bbox"],
                                   iscrowd=0) for k, a in enumerate(anns) if a["image"] in num],
                 categories=[dict(id=k, name=t, supercategory="object") for t, k in cat.items()])
+    what = {"coco": "COCO instance segmentation (annotations/instances.json, polygons)",
+            "yolo-seg": "YOLO segmentation labels (labels/*.txt: class, then the outline's points, 0-1; data.yaml)",
+            "yolo-det": "YOLO detection labels (labels/*.txt: class, box centre x y, width, height, 0-1; data.yaml)"}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("annotations/instances.json", json.dumps(coco))
+        if format == "coco":
+            z.writestr("annotations/instances.json", json.dumps(coco))
+        else:
+            for name, text in yolo(pid, format).items():
+                z.writestr(name, text)
         for i in imgs:
             z.write(d / "images" / i["file"], f"images/{i['file']}")
-        z.writestr("README.txt", "COCO instance segmentation (polygons). Annotated with the AI-assisted annotation app.\n"
-                   "Polygons are outer outlines: holes inside an object are filled; area is the object's own pixel "
+        z.writestr("README.txt", f"{what[format]}. Annotated with the AI-assisted annotation app.\n"
+                   "Outlines are outer outlines: holes inside an object are filled; COCO area is the object's own pixel "
                    "count.\nIf the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
                    "original authors; the annotations here were added or changed with this app.\n")
-    log(pid, event="export", annotations=len(coco["annotations"]))
+    log(pid, event="export", format=format, annotations=len(coco["annotations"]))
     return Response(buf.getvalue(), media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{proj["name"]}_coco.zip"'})
+                    headers={"Content-Disposition": f'attachment; filename="{proj["name"]}_{format}.zip"'})
 
 
 if DIST.is_dir():

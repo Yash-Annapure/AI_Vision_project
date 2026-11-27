@@ -183,9 +183,18 @@ function Project({ pid }) {
               {done ? "Continue annotating" : "Start annotating"}
             </button>
           )}
-          <a className="button" href={`/api/projects/${pid}/export`}>
-            Export (COCO + images)
-          </a>
+          <div className="exports">
+            Export with images:
+            <a className="button" href={`/api/projects/${pid}/export?format=coco`} title="COCO instance segmentation (polygons)">
+              COCO
+            </a>
+            <a className="button" href={`/api/projects/${pid}/export?format=yolo-seg`} title="YOLO segmentation labels (outlines)">
+              YOLO outlines
+            </a>
+            <a className="button" href={`/api/projects/${pid}/export?format=yolo-det`} title="YOLO detection labels (boxes)">
+              YOLO boxes
+            </a>
+          </div>
           <h2 className="gap">AI assistance</h2>
           <label className="switch">
             <input type="checkbox" checked={ai} onChange={toggleAi} /> {ai ? "On: outline by clicking, label suggestions" : "Off: manual drawing only (for comparison)"}

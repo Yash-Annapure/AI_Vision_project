@@ -49,7 +49,7 @@ All experiments ran on VisA (industrial defects). Their *methods* and most *desi
 - **No automatic cleanup** of the mask (same README). Built (nothing removed).
 - **View controls:** contrast, brightness and sharpness, display only; the model's input is unchanged (decided 2026-11-13 for contrast and sharpness; brightness added in the build). Built.
 - **Manual drawing:** a polygon tool (click points, click the first point to close), always available, the only tool with AI assistance off. Built.
-- **Not built: reading the whole image in the background when it opens** (decided with the growth cap, zoom README). SAM holds one image at a time in the app, so this needs a second copy of the model; without it, the jump to the whole image costs one model pass (about 1.6 s on a laptop CPU) when it happens.
+- **Reading ahead and keeping readings** (decided with the growth cap, zoom README; built 2026-11-27, "yes do all 3"): when an image opens, SAM reads the whole image in the background; every window SAM has read on the image is kept (up to 8, about 16 MB each), so the jump to the whole image, Bigger, undo and the next object on the same image cost no new model pass. A new zoom window still costs one pass (about 1.6 s on a laptop CPU). Self-tested (`ai.selftest`); the latency gain is not measured yet.
 
 ## Layer 3: label suggestions (decided 2026-11-16, `experiments/layer3-choice/README.md`)
 
@@ -82,5 +82,5 @@ For inspection projects only: the person uploads 10 or more images of normal ite
 
 ## Export and evaluation
 
-- **Export:** a zip with COCO instance segmentation (`annotations/instances.json`, polygons = outer outlines, holes filled; area = the object's own pixel count; bounding boxes) and the images. Built, tested.
+- **Export:** a zip with the images and either COCO instance segmentation (`annotations/instances.json`, polygons = outer outlines, holes filled; area = the object's own pixel count; bounding boxes), YOLO segmentation labels (outline points, 0–1) or YOLO detection labels (boxes, 0–1), with `data.yaml` (YOLO added 2026-11-27). Built, tested.
 - **Manual vs assisted:** the same app with AI assistance off (polygon tool only), so only one thing changes; time and clicks are logged per object and per image. Built. **Open:** who takes the timed test, and on which dataset (Fryum proposed); the planned classmate study with 4+ people was cut to a small timed test (plan of 2026-11-25).

@@ -29,6 +29,7 @@ with TestClient(main.app) as c:
     proj = c.post(f"/api/projects/{pid}/images", files=files).json()
     assert len(proj["images"]) == 3
     iid = proj["images"][0]["id"]
+    assert c.post(f"/api/projects/{pid}/images/{iid}/open").json()["ok"]  # whole image read ahead in the background
     name, gt = cases[0][2][0]
     xy, _ = run.deepest(gt)
     t0 = time.time()
@@ -88,6 +89,14 @@ with TestClient(main.app) as c:
     coco = json.loads(z.read("annotations/instances.json"))
     assert len(coco["images"]) == 3 and len(coco["annotations"]) == 2 and len(z.namelist()) == 5
     assert {k["name"] for k in coco["categories"]} >= {name, "Missing"} and "Dirt" not in {k["name"] for k in coco["categories"]}
+    for fmt in ("yolo-seg", "yolo-det"):  # one label file per image, values 0-1, classes from data.yaml
+        z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{pid}/export?format={fmt}").content))
+        labels = [n for n in z.namelist() if n.startswith("labels/")]
+        rows = [r.split() for n in labels for r in z.read(n).decode().splitlines()]
+        assert len(labels) == 3 and len(rows) >= 2 and "data.yaml" in z.namelist()
+        assert all(0 <= float(v) <= 1 for r in rows for v in r[1:]) and all(r[0].isdigit() for r in rows)
+        assert fmt == "yolo-seg" or all(len(r) == 5 for r in rows)
+    assert c.get(f"/api/projects/{pid}/export?format=xml").status_code == 400
     # layer 2: build from 10 photos standing in for good ones, then point on a photo
     good = [("files", (path.name, path.read_bytes(), "image/jpeg")) for _, path, _ in cases[2:12]]
     c.post(f"/api/projects/{pid}/good", files=good)

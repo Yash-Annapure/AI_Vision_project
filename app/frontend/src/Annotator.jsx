@@ -37,7 +37,10 @@ export default function Annotator({ pid, iid }) {
   useEffect(() => {
     api.get(`/projects/${pid}`).then(setProject).catch((e) => setError(e.message));
     api.get(`${base}/annotations`).then(setAnns);
-    if (ai) api.get(`${base}/layer2`).then(setL2).catch(() => setL2(null));
+    if (ai) {
+      api.post(`${base}/open`).catch(() => {}); // SAM reads the whole image ahead, so later clicks don't wait for it
+      api.get(`${base}/layer2`).then(setL2).catch(() => setL2(null));
+    }
     return () => {
       api.post(`${base}/outline/reset`).catch(() => {});
     };

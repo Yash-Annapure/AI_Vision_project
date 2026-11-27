@@ -44,6 +44,8 @@ label input:not([type]), label input[type="text"] { display: block; width: 100%;
 .thumb.done { border-color: #2e7d32; }
 .switch { display: flex; gap: 8px; align-items: center; }
 .gap { margin-top: 16px; }
+.exports { margin-top: 8px; color: var(--muted); }
+.exports .button { margin-left: 6px; }
 details.panel summary { cursor: pointer; }
 .label-row { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
 .label-row .label-name { flex: 1; }

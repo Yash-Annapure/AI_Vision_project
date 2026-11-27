@@ -63,13 +63,45 @@ def fill(polys, H, W):
 
 # ---------- layer 1 ----------
 
+class CachedView(zoom.View):
+    """zoom.View that keeps SAM's reading (image encoding) of every window it has seen on this image, so going back to
+    a window (undo, Bigger, the next object, the whole image read ahead when the image opened) costs no model pass.
+    About 16 MB per window; at most CACHE windows are kept."""
+    CACHE = 8
+
+    def __init__(self, pred, rgb):
+        super().__init__(pred, rgb)
+        self.cache = {}
+
+    def look(self, win):
+        if win == self.win:
+            return
+        p = self.pred
+        if win in self.cache:
+            p._features, p._orig_hw = self.cache[win]
+            p._is_image_set, p._is_batch, self.win = True, False, win
+            return
+        super().look(win)
+        if len(self.cache) >= self.CACHE:
+            self.cache.pop(next(iter(self.cache)))
+        self.cache[win] = (p._features, list(p._orig_hw))
+
+    def read_whole(self):
+        """Read the whole image ahead (when it opens): the growth cap's jump to the whole image then adds no wait."""
+        with LOCK:
+            win = self.win
+            self.look((0, 0, self.W, self.H))
+            if win is not None:
+                self.look(win)  # back to the window the person was working in (cached: no pass)
+
+
 class Outline:
     """One object being outlined on one image: clicks and an optional box, with undo. Right after the first click the
     person can step through SAM's 3 candidate masks (smaller / bigger): one click is ambiguous (a wheel, or the whole
-    car?), and the default (the smallest) was tuned on small defects."""
+    car?), and the default (the smallest) was tuned on small defects. Objects on the same image share one view."""
 
-    def __init__(self, rgb):
-        self.view = zoom.View(model("sam"), rgb)
+    def __init__(self, view):
+        self.view = view
         self.pts, self.lbl, self.box, self.mask, self.prev, self.history = [], [], None, None, None, []
         self.cands = None  # (masks, logits) of the first click, smallest first; None once refined
 
@@ -223,6 +255,19 @@ def suggest(emb, types, saved, history, new_type_sim=None):
 
 
 def selftest():
+    class Fake:  # stands in for SAM's predictor: set_image = one model pass
+        def set_image(self, img):
+            self._features, self._orig_hw, self._is_image_set = dict(shape=img.shape), [img.shape[:2]], True
+
+    v = CachedView(Fake(), np.zeros((600, 800, 3), np.uint8))
+    a, b = (0, 0, 256, 256), (100, 100, 612, 612)
+    v.look(a), v.look(b), v.look(a)
+    assert v.passes == 2 and v.pred._features["shape"][:2] == (256, 256)  # back to a: its reading, no new pass
+    v.read_whole()
+    assert v.passes == 3 and v.win == a and v.pred._features["shape"][:2] == (256, 256)  # whole read, then back
+    v.look((0, 0, 800, 600))
+    assert v.passes == 3  # the whole image was read ahead
+
     m = np.zeros((50, 60), bool)
     m[10:20, 5:25] = True
     assert fill(polygons(m), 50, 60).sum() >= 0.9 * m.sum()
