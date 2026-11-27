@@ -18,6 +18,28 @@ The professor clarified the brief on 2026-11-27: a general-purpose annotation pl
 | **Open:** an open-vocabulary detector that proposes objects from the label names (Grounding DINO or YOLOE-26; YOLOv8 ruled out: 80 fixed classes, AGPL), research of 2026-11-27 | Waiting for my decision |
 | **Open:** a cross-domain check of layers 1 and 3 on everyday images (COCO proposed) | Waiting for my decision |
 
+### What our experiments still tell us, and how we adjust them to the new scope
+
+All experiments ran on VisA (industrial defects). Their *methods* and most *design choices* hold for any images; some *numbers and defaults* were tuned on defects and need a check on other image types.
+
+| Experiment | Holds for any images | Specific to defects | How we adjust |
+|---|---|---|---|
+| **Layer 1 model** (`layer1-head-to-head`: 4 SAM variants) | The method (simulated clicks, mIoU after 5 clicks, clicks to 90%, same CPU timing) works on any image with a ground-truth mask; SAM 2.1 tiny's speed depends on image size, not content; SAM 2 was trained on 11 million images of every kind (Apache 2.0) | The quality ranking was measured on tiny, faint defects; everyday objects are larger and have clearer edges, so every model does better there | Re-run the same click protocol on everyday images for SAM 2.1 tiny (cross-domain check, proposed) |
+| **Zoom and growth cap** (`layer1-zoom`) | Zooming helps whenever an object is small in the image (small objects in street scenes, lesions, text); for a large object the same rule grows to the whole image | "Keep the smallest of the 3 first masks" was best on defects; for whole objects SAM's most confident mask is the usual default | Bigger / Smaller is built; measure "smallest" against "most confident" on everyday images and pick the default from that, or offer a per-project "small details / whole objects" setting (proposed) |
+| **Box, view filters, cleanup, tolerant IoU, coverage map** (`layer1-extras`) | The box as a fence (objects of 37 px or more: 0.836 after the box plus 4 clicks), display-only filters, no automatic cleanup, tolerant IoU for hand-drawn edges, the per-label coverage map as the way to report where the tool fails | The weak labels themselves (missing components, thin cracks) | Report a per-label coverage map for the everyday images too |
+| **Layer 2** (`layer2-look`, `-handover`, `-handover2`, `-choice`) | Valid for any inspection project that has normal reference images; the handover result is general: a coarse heatmap can't hand reliable outlines to SAM (no rule reached 70%, best 48%) | Only meaningful where "normal" exists, not for street scenes or animals | Kept as the optional inspection module (built); the handover lesson points a general-purpose proposer at precise boxes (a detector's box → SAM's box prompt), not heatmaps |
+| **Layer 3** (`layer3-look`, `-choice`, `-variants`) | The method is label- and domain-agnostic: it learns any label from the person's own saves (DINOv2 was trained on 142 million curated images of every kind); the replayed-queue evaluation works on any labelled dataset; per-label pre-selection and the track record are general | 87% of suggestions right per label, and the new-label threshold (closeness 0.659), were measured and set on VisA; how far apart labels are differs by domain | Re-run the queue on everyday images and check the 0.659 threshold there (new labels caught, known ones flagged); if it doesn't transfer, set it per project from the project's own saved labels (proposed) |
+| **Evaluation design and decision rules** | Manual vs assisted in the same app with logging; prediction and rule before every run; the 70% bar; the 5-point tie-break; keys checked for uniqueness | — | Unchanged |
+| **Timed test and exported dataset** | — | Fryum (proposed) is industrial | Choose Fryum (a product held out all along, with ground truth) or a set of everyday images that shows the platform is general (open) |
+
+**Adjustment plan (proposed; each step gets its rule and prediction before it runs):**
+
+1. **Cross-domain check on everyday images** (COCO: a few hundred objects across many labels; the click scripts in `experiments/layer1-*` and the queue in `experiments/layer3-*` take any image, mask and label, so only a small loader is new): layer 1 clicks to an outline, and layer 3 suggestions on the replayed queue.
+2. **Layer 1 default** from that check: smallest or most confident first mask, possibly a per-project setting.
+3. **New-label threshold:** keep 0.659 if it transfers, otherwise calibrate it per project.
+4. **Open-vocabulary detector** as the general counterpart of layer 2 (decision pending).
+5. **Report framing:** a general platform with two test cases: industrial defects in depth, everyday images as the generalization check, with failure cases per label in both.
+
 ## Layer 1: outline from clicks
 
 - **Model:** SAM 2.1 tiny (`experiments/layer1-head-to-head/README.md`). Built.

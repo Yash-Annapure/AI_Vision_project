@@ -16,7 +16,7 @@ With AI assistance switched off, the same app offers manual polygon drawing only
 
 ## Scope
 
-The professor clarified on 2026-11-27 that the tool must be general-purpose (any image domain, user-defined labels, AI that helps on new image types and classes). The app was designed and measured on industrial defects (VisA: tiny, faint objects, the hardest case for click-to-outline), and it assumes no dataset: labels come from the person, and both main models are general-purpose. What changed with the pivot, and what is still open, is in `docs/app_notes.md`.
+The professor clarified on 2026-11-27 that the tool must be general-purpose (any image domain, user-defined labels, AI that helps on new image types and classes). The app was designed and measured on industrial defects (VisA: tiny, faint objects, the hardest case for click-to-outline), and it assumes no dataset: labels come from the person, and both main models are general-purpose. What changed with the pivot, and what is still open, is in `docs/app_notes.md`, together with what each experiment still tells us for any images: the methods (simulated clicks, the replayed work queue, decision rules) and most design choices (zoom for small objects, the box as a fence, learning labels from the person's saves) hold; the numbers and two defaults (the first-mask rule, the new-label threshold) were set on defects and get a cross-domain check.
 
 ## Run it (local, until the Docker setup is in)
 
