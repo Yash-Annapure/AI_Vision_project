@@ -1,6 +1,6 @@
 # Experiment: ONNX / INT8 on the laptop CPU
 
-Status: **run on the laptop CPU, 2026-11-27; rule outcome: keep PyTorch (to be confirmed by me).**
+Status: **decided 2026-11-27: keep PyTorch for both models.**
 
 ## Question
 
@@ -42,4 +42,4 @@ Full tables in `results.md`; figure `docs/figures/onnx_bench.png`. Recomputed Py
 - **Rule outcome: keep PyTorch for both models.** ONNX gives exactly the same answers but no speed (0.94× and 0.99×); INT8 is slower for SAM (0.88×), only 1.20× faster for DINOv2, and changes answers (SAM outlines 0.94 IoU, 1.7% of suggestions different), so it fails both conditions.
 - **Why, likely:** PyTorch on a CPU already runs optimised kernels (oneDNN), so ONNX Runtime has little to add in float32; INT8 pays off mainly on CPUs with dot-product instructions for 8-bit numbers (VNNI), which this Zen 3 laptop lacks; a measurement study found INT8 helped on CPUs with such instructions and hurt on those without (`report_notes.md`, research 2026-11-27).
 - **Against my prediction** ("mid-high in terms of processing speed"): no speed-up at all in float32, and INT8's gain was small and not worth its changed answers.
-- The exported models (243 MB in `data/onnx/`, gitignored) can be deleted.
+- **Decision (mine, 2026-11-27):** "confirm keep pytorch, delete the onnx files". The exported models (243 MB in `data/onnx/`) are deleted; `bench.py` re-exports them if the benchmark is run again.
