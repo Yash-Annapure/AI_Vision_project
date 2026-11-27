@@ -2,6 +2,16 @@
 
 Collected while the experiments run, so nothing is lost before the app is built. Each line says where it was decided.
 
+## Scope: a general-purpose platform (professor's clarification, decided 2026-11-27)
+
+Any images, labels defined per project, AI that still helps on new image types and new classes (`report_notes.md`). Industrial defects remain the in-depth test case (the hardest: tiny, faint objects); the app itself assumes no dataset.
+
+- **Wording:** neutral throughout ("image", "object", "label"); inspection words only inside the optional inspection module.
+- **Labels per project:** set at creation, added while annotating, renamed (annotations and layer 3's track record follow; renaming onto another label merges them), deleted only when unused (no annotation is lost).
+- **Layer 1, Bigger / Smaller (Tab / Shift+Tab):** right after the first click the person steps through SAM's 3 candidate masks (a wheel, or the whole car?); bigger than the zoomed window's biggest, or a candidate cut off by the window, means a look at the whole image (one more model pass). The default stays the smallest (tuned on defects).
+- **Layer 2 = optional inspection module:** off unless normal images are uploaded; its panel is hidden otherwise.
+- **Layer 3:** learns any label from the person's saves (DINOv2 is a general-purpose model); cross-domain check planned.
+
 ## Quality checks inside the app, decided 2026-11-13 (`report_notes.md`)
 
 Every check, because they are also good internal feedback data ("its really good internal feedback data"):

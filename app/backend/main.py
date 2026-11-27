@@ -1,9 +1,11 @@
-"""Defect annotation app: the API and the built React app in one process (docker compose up; README.md).
+"""AI-assisted annotation platform: the API and the built React app in one process (docker compose up; README.md).
 
-One project = one product (layer 2's memory of good photos and layer 3's type averages are per product). Everything
-is stored as files under DATA_DIR/projects/<id>/: project.json, images.json, annotations.json, images/, good/,
-masks/ (one PNG per annotation), emb/ (layer 3 features per annotation), layer2.pt, log.jsonl (every action, for the
-quality checks and the manual-vs-assisted comparison).
+Any images, labels defined by the person per project. One project = one label set (layer 3's label averages are per
+project; the optional inspection module, layer 2, keeps a memory of normal images per project). Everything is stored
+as files under DATA_DIR/projects/<id>/: project.json (name, labels), images.json, annotations.json, images/, good/
+(normal images for inspection), masks/ (one PNG per annotation), emb/ (layer 3 features per annotation), layer2.pt,
+log.jsonl (every action, for the quality checks and the manual-vs-assisted comparison). Inside the code a label is
+called a "type".
 """
 import base64
 import io
@@ -39,7 +41,7 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="Defect annotation", lifespan=lifespan)
+app = FastAPI(title="AI-assisted annotation", lifespan=lifespan)
 current = {}  # the one outline being drawn: key, Outline, layer 3 features of its mask (SAM holds one image at a time)
 last_poly = {}  # (project, image) -> (polygons as json, layer 3 features): a drawn polygon isn't embedded twice
 pointers, status, glows = {}, {}, {}  # layer 2 per project, its build status, cached glows per (project, image)
@@ -148,8 +150,11 @@ def project(pid: str):
         per[a["image"]] = per.get(a["image"], 0) + 1
     imgs = [dict(i, annotations=per.get(i["id"], 0)) for i in queue(rjson(d / "images.json", []))]
     l2 = status.get(pid) or ("ready" if (d / "layer2.pt").exists() else "off")
+    counts = {}
+    for a in anns:
+        counts[a["type"]] = counts.get(a["type"], 0) + 1
     return dict(rjson(d / "project.json", {}), images=imgs, good=len(list((d / "good").iterdir())), layer2=l2,
-                annotations=len(anns))
+                annotations=len(anns), label_counts=counts)
 
 
 @app.post("/api/projects/{pid}/types")
@@ -160,6 +165,44 @@ def add_type(pid: str, body: dict):
         if name and name not in proj["types"]:
             proj["types"].append(name)
             wjson(DATA / pid / "project.json", proj)
+    return proj
+
+
+@app.post("/api/projects/{pid}/types/rename")
+def rename_type(pid: str, body: dict):
+    """Rename a label everywhere (its annotations and layer 3's track record follow). Renaming to an existing label
+    merges the two."""
+    old, new = str(body.get("old", "")).strip(), str(body.get("new", "")).strip()
+    d = pdir(pid)
+    with FILES:
+        proj = rjson(d / "project.json", {})
+        if old not in proj["types"] or not new:
+            raise HTTPException(400, "unknown label or empty new name")
+        proj["types"] = [t for t in proj["types"] if t != old] if new in proj["types"] else \
+            [new if t == old else t for t in proj["types"]]
+        anns = rjson(d / "annotations.json", [])
+        for a in anns:
+            for k in ("type", "suggested", "preselected"):
+                if a.get(k) == old:
+                    a[k] = new
+        wjson(d / "annotations.json", anns)
+        wjson(d / "project.json", proj)
+    log(pid, event="rename_label", old=old, new=new)
+    return proj
+
+
+@app.delete("/api/projects/{pid}/types/{name}")
+def delete_type(pid: str, name: str):
+    """Delete a label nobody has used yet; a used label must be renamed or merged first, so no annotation is lost."""
+    d = pdir(pid)
+    with FILES:
+        used = sum(a["type"] == name for a in rjson(d / "annotations.json", []))
+        if used:
+            raise HTTPException(400, f"{used} annotations use '{name}': rename it or merge it into another label")
+        proj = rjson(d / "project.json", {})
+        proj["types"] = [t for t in proj["types"] if t != name]
+        wjson(d / "project.json", proj)
+    log(pid, event="delete_label", name=name)
     return proj
 
 
@@ -185,7 +228,7 @@ def image_file(pid: str, iid: str):
 
 @app.post("/api/projects/{pid}/images/{iid}/done")
 def done(pid: str, iid: str, body: dict):
-    """The person finished a photo (with or without defects): time on it and the mode, for the comparison."""
+    """The person finished an image (with or without objects): time on it and the mode, for the comparison."""
     image(pid, iid)
     set_image(pid, iid, done=True)
     log(pid, event="done", image=iid, seconds=body.get("seconds"), mode=body.get("mode"), clicks=body.get("clicks"))
@@ -203,9 +246,9 @@ def pointer(pid):
 def build(pid):
     good = sorted((DATA / pid / "good").iterdir())
     if len(good) < MIN_GOOD:
-        status[pid] = f"needs at least {MIN_GOOD} good photos ({len(good)} so far)"
+        status[pid] = f"needs at least {MIN_GOOD} normal images ({len(good)} so far)"
         return
-    status[pid] = f"building from {len(good)} good photos"
+    status[pid] = f"building from {len(good)} normal images"
     try:
         det = ai.build_pointer(good)
         ai.save_pointer(det, DATA / pid / "layer2.pt")
@@ -252,7 +295,7 @@ def upload_good(pid: str, files: list[UploadFile] = File(...)):
 def good_file(pid: str, name: str):
     path = pdir(pid) / "good" / Path(name).name
     if not path.is_file():
-        raise HTTPException(404, "no such photo")
+        raise HTTPException(404, "no such image")
     return FileResponse(path)
 
 
@@ -260,7 +303,7 @@ def good_file(pid: str, name: str):
 def layer2(pid: str, iid: str):
     image(pid, iid)
     if not pointer(pid):
-        return dict(ready=False, status=status.get(pid) or "off: upload good photos of this product to switch it on")
+        return dict(ready=False, status=status.get(pid) or "off")
     return dict(ready=True, **point(pid, iid))
 
 
@@ -288,8 +331,9 @@ def outline(pid, iid, new=False):
 
 
 def shown(o, t0):
+    smaller, bigger = o.can()
     return dict(polygons=ai.polygons(o.mask) if o.mask is not None else [], clicks=len(o.pts), box=o.box,
-                ms=int(1000 * (time.time() - t0)))
+                smaller=smaller, bigger=bigger, ms=int(1000 * (time.time() - t0)))
 
 
 @app.post("/api/projects/{pid}/images/{iid}/outline/click")
@@ -308,6 +352,15 @@ def box(pid: str, iid: str, b: Box):
     t0, o = time.time(), outline(pid, iid, new=True)
     o.drag_box([int(min(b.x0, b.x1)), int(min(b.y0, b.y1)), int(max(b.x0, b.x1)), int(max(b.y0, b.y1))])
     log(pid, event="box", image=iid)
+    return shown(o, t0)
+
+
+@app.post("/api/projects/{pid}/images/{iid}/outline/step")
+def step(pid: str, iid: str, body: dict):
+    """Right after the first click: the next bigger or smaller of SAM's candidate masks."""
+    t0, o = time.time(), outline(pid, iid)
+    o.step(bool(body.get("bigger", True)))
+    log(pid, event="step", image=iid, bigger=bool(body.get("bigger", True)))
     return shown(o, t0)
 
 
@@ -334,7 +387,7 @@ def the_mask(pid, iid, polys):
     if polys:
         return ai.fill(polys, i["height"], i["width"])
     if current.get("key") != (pid, iid) or current["outline"].mask is None:
-        raise HTTPException(400, "nothing outlined on this photo")
+        raise HTTPException(400, "nothing outlined on this image")
     return current["outline"].mask
 
 
@@ -374,7 +427,7 @@ class Save(BaseModel):
 def save(pid: str, iid: str, s: Save):
     d, name = pdir(pid), s.type.strip()
     if not name:
-        raise HTTPException(400, "choose a defect type")
+        raise HTTPException(400, "choose a label")
     mask = the_mask(pid, iid, s.polygons)
     if not mask.any():
         raise HTTPException(400, "the outline is empty")
@@ -433,20 +486,20 @@ def export(pid: str):
     proj, imgs, anns = rjson(d / "project.json", {}), rjson(d / "images.json", []), rjson(d / "annotations.json", [])
     cat = {t: k + 1 for k, t in enumerate(proj["types"])}
     num = {i["id"]: k + 1 for k, i in enumerate(imgs)}
-    coco = dict(info=dict(description=f"{proj['name']}: defects annotated with the defect annotation app",
+    coco = dict(info=dict(description=f"{proj['name']}: annotated with the AI-assisted annotation app",
                           date_created=time.strftime("%Y-%m-%d")),
                 images=[dict(id=num[i["id"]], file_name=i["file"], width=i["width"], height=i["height"],
                              original_name=i["name"]) for i in imgs],
                 annotations=[dict(id=k + 1, image_id=num[a["image"]], category_id=cat[a["type"]],
                                   segmentation=[sum(p, []) for p in a["polygons"]], area=a["area"], bbox=a["bbox"],
                                   iscrowd=0) for k, a in enumerate(anns) if a["image"] in num],
-                categories=[dict(id=k, name=t, supercategory="defect") for t, k in cat.items()])
+                categories=[dict(id=k, name=t, supercategory="object") for t, k in cat.items()])
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("annotations/instances.json", json.dumps(coco))
         for i in imgs:
             z.write(d / "images" / i["file"], f"images/{i['file']}")
-        z.writestr("README.txt", "COCO instance segmentation (polygons). Annotated with the defect annotation app.\n"
+        z.writestr("README.txt", "COCO instance segmentation (polygons). Annotated with the AI-assisted annotation app.\n"
                    "If the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
                    "original authors; the annotations here were added or changed with this app.\n")
     log(pid, event="export", annotations=len(coco["annotations"]))

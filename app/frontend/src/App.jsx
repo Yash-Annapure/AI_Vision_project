@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, imageUrl } from "./api.js";
+import { api, imageUrl, typeColor } from "./api.js";
 import Annotator from "./Annotator.jsx";
 
 // Routes in the URL hash, so refresh and back work: #/ (projects), #/p/<project>, #/p/<project>/<image>
@@ -36,15 +36,15 @@ function Projects() {
   };
   return (
     <div className="page">
-      <h1>Defect annotation</h1>
-      <p className="muted">One project per product: the AI learns that product's good parts and defect types.</p>
+      <h1>AI-assisted annotation</h1>
+      <p className="muted">Any images, your own labels. Outline an object with a click; the AI learns your labels from what you save.</p>
       {error && <p className="error">{error}</p>}
       <div className="cards">
         {list.map((p) => (
           <a key={p.id} className="card" href={`#/p/${p.id}`}>
             <b>{p.name}</b>
             <span className="muted">
-              {p.images} photos · {p.types.length} defect types
+              {p.images} images · {p.types.length} labels
             </span>
           </a>
         ))}
@@ -52,12 +52,12 @@ function Projects() {
       <form className="panel" onSubmit={create}>
         <h2>New project</h2>
         <label>
-          Product name
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. pcb4" required />
+          Project name
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. street scenes, cell images, pcb4" required />
         </label>
         <label>
-          Defect types (comma separated, more can be added while labelling)
-          <input value={types} onChange={(e) => setTypes(e.target.value)} placeholder="e.g. Missing, Scratch, Dirt" />
+          Labels (comma separated; you can add, rename and delete them later)
+          <input value={types} onChange={(e) => setTypes(e.target.value)} placeholder="e.g. car, person, bicycle" />
         </label>
         <button>Create</button>
       </form>
@@ -66,6 +66,71 @@ function Projects() {
 }
 
 export const aiMode = (pid) => localStorage.getItem(`ai:${pid}`) !== "off";
+
+// The project's label set: add, rename (renaming onto another label merges them), delete if unused.
+function Labels({ pid, p, setP, setError }) {
+  const [name, setName] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [newName, setNewName] = useState("");
+  const apply = (req) =>
+    req
+      .then((proj) => setP((x) => ({ ...x, types: proj.types })))
+      .then(() => api.get(`/projects/${pid}`).then(setP))
+      .catch((e) => setError(e.message));
+  const add = (e) => {
+    e.preventDefault();
+    if (name.trim()) apply(api.post(`/projects/${pid}/types`, { name }));
+    setName("");
+  };
+  const rename = (e) => {
+    e.preventDefault();
+    if (newName.trim() && newName.trim() !== editing) {
+      const merge = p.types.includes(newName.trim());
+      if (!merge || window.confirm(`Merge "${editing}" into "${newName.trim()}"?`)) apply(api.post(`/projects/${pid}/types/rename`, { old: editing, new: newName }));
+    }
+    setEditing(null);
+  };
+  return (
+    <div className="panel">
+      <h2>Labels</h2>
+      {!p.types.length && <p className="muted">No labels yet: add some here, or while annotating.</p>}
+      {p.types.map((t) => (
+        <div key={t} className="label-row">
+          <span className="swatch" style={{ background: typeColor(p.types, t) }} />
+          {editing === t ? (
+            <form onSubmit={rename}>
+              <input
+                autoFocus
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
+                title="Enter to rename, Esc to cancel"
+              />
+            </form>
+          ) : (
+            <span className="label-name">{t}</span>
+          )}
+          <span className="muted">{p.label_counts?.[t] || 0}</span>
+          <button
+            title="Rename (renaming onto another label merges them)"
+            onClick={() => {
+              setEditing(t);
+              setNewName(t);
+            }}
+          >
+            ✎
+          </button>
+          <button title="Delete (only if unused)" onClick={() => apply(api.del(`/projects/${pid}/types/${encodeURIComponent(t)}`))}>
+            ✕
+          </button>
+        </div>
+      ))}
+      <form onSubmit={add}>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New label…" />
+      </form>
+    </div>
+  );
+}
 
 function Project({ pid }) {
   const [p, setP] = useState(null);
@@ -105,38 +170,42 @@ function Project({ pid }) {
       {error && <p className="error">{error}</p>}
       <div className="row">
         <div className="panel">
-          <h2>Photos to label</h2>
+          <h2>Images</h2>
           <p className="muted">
-            {p.images.length} photos · {done} done · {p.annotations} defects outlined
+            {p.images.length} images · {done} done · {p.annotations} objects annotated
           </p>
           <label className="button">
-            Upload photos
-            <input type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/images`, e.target.files, "photos")} />
+            Upload images
+            <input type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/images`, e.target.files, "images")} />
           </label>
           {next && (
             <button onClick={() => go(pid, next.id)} className="primary">
-              {done ? "Continue labelling" : "Start labelling"}
+              {done ? "Continue annotating" : "Start annotating"}
             </button>
           )}
           <a className="button" href={`/api/projects/${pid}/export`}>
             Export (COCO + images)
           </a>
-        </div>
-        <div className="panel">
-          <h2>AI assistance</h2>
+          <h2 className="gap">AI assistance</h2>
           <label className="switch">
-            <input type="checkbox" checked={ai} onChange={toggleAi} /> {ai ? "On: outline by clicking, type suggestions, highlights" : "Off: manual drawing only (for comparison)"}
+            <input type="checkbox" checked={ai} onChange={toggleAi} /> {ai ? "On: outline by clicking, label suggestions" : "Off: manual drawing only (for comparison)"}
           </label>
-          <p className="muted">
-            Highlights of unusual areas: <b>{p.layer2}</b> ({p.good} good photos)
-          </p>
-          <label className="button">
-            Upload good photos (defect-free, 10 or more)
-            <input type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/good`, e.target.files, "good photos")} />
-          </label>
-          <p className="muted">Defect types: {p.types.join(", ") || "none yet"}</p>
         </div>
+        <Labels pid={pid} p={p} setP={setP} setError={setError} />
       </div>
+      <details className="panel">
+        <summary>
+          Optional: inspection mode (highlight unusual areas) · <b>{p.layer2}</b>
+        </summary>
+        <p className="muted">
+          For inspection projects (products, parts, surfaces): upload 10 or more images of normal, defect-free items, and the app highlights areas of each image that look different from them, with the most
+          similar normal image for comparison. {p.good} normal images so far.
+        </p>
+        <label className="button">
+          Upload normal images
+          <input type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/good`, e.target.files, "normal images")} />
+        </label>
+      </details>
       {busy && <p>{busy}</p>}
       <div className="grid">
         {p.images.map((i) => (
@@ -144,7 +213,7 @@ function Project({ pid }) {
             <img src={imageUrl(pid, i.id)} loading="lazy" alt={i.name} />
             <span>
               {i.flagged ? "● " : ""}
-              {i.annotations ? `${i.annotations} defect${i.annotations > 1 ? "s" : ""}` : i.done ? "no defect" : ""}
+              {i.annotations ? `${i.annotations} object${i.annotations > 1 ? "s" : ""}` : i.done ? "nothing to annotate" : ""}
             </span>
           </a>
         ))}

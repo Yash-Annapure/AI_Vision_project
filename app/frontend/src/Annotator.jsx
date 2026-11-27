@@ -4,13 +4,13 @@ import { aiMode, go } from "./App.jsx";
 
 const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
-const EMPTY = { polygons: [], clicks: [], box: null };
+const EMPTY = { polygons: [], clicks: [], box: null, smaller: false, bigger: false };
 
 export default function Annotator({ pid, iid }) {
   const ai = aiMode(pid);
   const [project, setProject] = useState(null);
   const [anns, setAnns] = useState([]);
-  const [outline, setOutline] = useState(EMPTY); // layer 1's outline of the defect being labelled
+  const [outline, setOutline] = useState(EMPTY); // layer 1's outline of the object being annotated
   const [poly, setPoly] = useState([]); // manual polygon (AI off, or the polygon tool)
   const [closed, setClosed] = useState(false);
   const [tool, setTool] = useState(ai ? "click" : "polygon");
@@ -18,7 +18,7 @@ export default function Annotator({ pid, iid }) {
   const [type, setType] = useState("");
   const [l2, setL2] = useState(null); // layer 2: { ready, flagged, glow, golden } or { ready: false, status }
   const [showGlow, setShowGlow] = useState(true);
-  const [flip, setFlip] = useState(false); // hold S: the matching good photo instead of this one
+  const [flip, setFlip] = useState(false); // hold S: the most similar normal image instead of this one (inspection)
   const [view, setView] = useState({ s: 1, x: 0, y: 0 });
   const [filters, setFilters] = useState({ contrast: 1, brightness: 1, sharpness: 0 });
   const [drag, setDrag] = useState(null);
@@ -95,7 +95,7 @@ export default function Annotator({ pid, iid }) {
     call(positive ? "Outlining…" : "Removing…", async () => {
       const r = await api.post(`${base}/outline/click`, { x: xy[0], y: xy[1], positive });
       countClick();
-      setOutline((o) => ({ polygons: r.polygons, box: r.box, clicks: [...o.clicks, { x: xy[0], y: xy[1], positive }] }));
+      setOutline((o) => ({ ...r, clicks: [...o.clicks, { x: xy[0], y: xy[1], positive }] }));
       suggest();
     });
 
@@ -103,9 +103,20 @@ export default function Annotator({ pid, iid }) {
     call("Outlining…", async () => {
       const r = await api.post(`${base}/outline/box`, { x0: a[0], y0: a[1], x1: b[0], y1: b[1] });
       countClick();
-      setOutline({ polygons: r.polygons, box: r.box, clicks: [] });
+      setOutline({ ...r, clicks: [] });
       suggest();
     });
+
+  // right after the first click: SAM's next bigger or smaller candidate (a wheel, or the whole car?)
+  const stepMask = (bigger) => {
+    if (!(bigger ? outline.bigger : outline.smaller)) return;
+    call(bigger ? "Bigger…" : "Smaller…", async () => {
+      const r = await api.post(`${base}/outline/step`, { bigger });
+      countClick();
+      setOutline((o) => ({ ...r, clicks: o.clicks }));
+      suggest();
+    });
+  };
 
   const reset = () => {
     setOutline(EMPTY);
@@ -131,7 +142,7 @@ export default function Annotator({ pid, iid }) {
     if (!outline.polygons.length) return;
     call("Undoing…", async () => {
       const r = await api.post(`${base}/outline/undo`);
-      setOutline((o) => ({ polygons: r.polygons, box: r.box, clicks: o.clicks.slice(0, r.clicks) }));
+      setOutline((o) => ({ ...r, clicks: o.clicks.slice(0, r.clicks) }));
       r.polygons.length ? suggest() : setSugg(null);
     });
   };
@@ -144,8 +155,8 @@ export default function Annotator({ pid, iid }) {
 
   const shape = closed ? poly.length >= 3 : outline.polygons.length > 0;
   const save = () => {
-    if (!shape) return setError(closed || tool !== "polygon" ? "Outline a defect first" : "Close the shape first (click its first point)");
-    if (!type) return setError("Choose a defect type");
+    if (!shape) return setError(closed || tool !== "polygon" ? "Outline an object first" : "Close the shape first (click its first point)");
+    if (!type) return setError("Choose a label");
     call("Saving…", async () => {
       const now = Date.now();
       const top = sugg?.ranked?.[0];
@@ -200,6 +211,10 @@ export default function Annotator({ pid, iid }) {
       const k = e.key.toLowerCase();
       if (e.key === "Enter") save();
       else if (e.key === "Escape") cancel();
+      else if (e.key === "Tab") {
+        e.preventDefault();
+        stepMask(!e.shiftKey);
+      }
       else if ((e.ctrlKey || e.metaKey) && k === "z") {
         e.preventDefault();
         undo();
@@ -266,7 +281,7 @@ export default function Annotator({ pid, iid }) {
   };
 
   if (!project) return <div className="page">{error || "Loading…"}</div>;
-  if (!img) return <div className="page">No such photo. <a href={`#/p/${pid}`}>Back</a></div>;
+  if (!img) return <div className="page">No such image. <a href={`#/p/${pid}`}>Back</a></div>;
   const k = filters.sharpness;
   const color = (name) => typeColor(project.types, name);
   const position = project.images.findIndex((i) => i.id === iid) + 1;
@@ -280,7 +295,7 @@ export default function Annotator({ pid, iid }) {
       <header>
         <a href={`#/p/${pid}`}>← {project.name}</a>
         <span className="muted">
-          Photo {position} of {project.images.length} · {img.name}
+          Image {position} of {project.images.length} · {img.name}
         </span>
         <div className="tools">
           {ai && (
@@ -288,7 +303,7 @@ export default function Annotator({ pid, iid }) {
               <button className={tool === "click" ? "on" : ""} onClick={() => setTool("click")} title="Left click: add · right click: remove (C)">
                 Click
               </button>
-              <button className={tool === "box" ? "on" : ""} onClick={() => setTool("box")} title="Drag a box around the defect (B)">
+              <button className={tool === "box" ? "on" : ""} onClick={() => setTool("box")} title="Drag a box around the object (B)">
                 Box
               </button>
             </>
@@ -297,14 +312,24 @@ export default function Annotator({ pid, iid }) {
             Polygon
           </button>
           <button onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
-          <button onClick={cancel} title="Start this defect again (Esc)">Clear</button>
-          <button onClick={fit} title="Fit the photo (F)">Fit</button>
+          {(outline.smaller || outline.bigger) && (
+            <>
+              <button onClick={() => stepMask(false)} disabled={!outline.smaller} title="SAM's next smaller outline (Shift+Tab)">
+                Smaller
+              </button>
+              <button onClick={() => stepMask(true)} disabled={!outline.bigger} title="SAM's next bigger outline, e.g. the whole object instead of a part (Tab)">
+                Bigger
+              </button>
+            </>
+          )}
+          <button onClick={cancel} title="Start this object again (Esc)">Clear</button>
+          <button onClick={fit} title="Fit the image (F)">Fit</button>
         </div>
         <span className={error ? "error" : "muted"}>{error || busy || (ai ? "AI assistance on" : "AI assistance off: manual drawing")}</span>
         <div className="tools">
           {neighbour(-1) && <button onClick={() => go(pid, neighbour(-1).id)}>Previous</button>}
-          <button className="primary" onClick={done} title="Done with this photo (N)">
-            Done, next photo
+          <button className="primary" onClick={done} title="Done with this image (N)">
+            Done, next image
           </button>
         </div>
       </header>
@@ -373,33 +398,31 @@ export default function Annotator({ pid, iid }) {
           </div>
         </div>
         <aside>
-          {ai && (
+          {ai && l2 && l2.status !== "off" && (
             <section>
-              <h3>Unusual areas</h3>
-              {!l2 ? (
-                <p className="muted">Checking…</p>
-              ) : !l2.ready ? (
+              <h3>Inspection: unusual areas</h3>
+              {!l2.ready ? (
                 <p className="muted">Highlights {l2.status}</p>
               ) : l2.flagged ? (
                 <p>
-                  <span className="dot" /> Highlighted where this photo differs from good ones. <label><input type="checkbox" checked={showGlow} onChange={() => setShowGlow(!showGlow)} /> show (G)</label>
+                  <span className="dot" /> Highlighted where this image differs from the normal ones. <label><input type="checkbox" checked={showGlow} onChange={() => setShowGlow(!showGlow)} /> show (G)</label>
                 </p>
               ) : (
                 <p>{NO_ANOMALY}</p>
               )}
-              {l2?.golden && (
+              {l2.golden && (
                 <div className="golden">
-                  <img src={goodUrl(pid, l2.golden)} alt="most similar good photo" />
-                  <span className="muted">Most similar good photo · hold S to flip</span>
+                  <img src={goodUrl(pid, l2.golden)} alt="most similar normal image" />
+                  <span className="muted">Most similar normal image · hold S to flip</span>
                 </div>
               )}
             </section>
           )}
           <section>
-            <h3>Defect type</h3>
+            <h3>Label</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
-            {ai && !shape && <p className="muted">Outline a defect: click it, or drag a box with the Box tool.</p>}
-            {ai && sugg?.new_type && <p className="note">Maybe a new type: far from every saved type. Pick one from the list or add a new type.</p>}
+            {ai && !shape && <p className="muted">Outline an object: click it, or drag a box with the Box tool. Not the right part? Bigger / Smaller (Tab).</p>}
+            {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
             <div className="types">
               {types.map((name, j) => {
                 const r = sugg?.ranked?.find((x) => x.type === name);
@@ -420,10 +443,10 @@ export default function Annotator({ pid, iid }) {
               })}
             </div>
             <form onSubmit={addType} className="newtype">
-              <input value={newType} onChange={(e) => setNewType(e.target.value)} placeholder="New type…" />
+              <input value={newType} onChange={(e) => setNewType(e.target.value)} placeholder="New label…" />
             </form>
             <button className="primary wide" onClick={save} disabled={!!busy}>
-              Save defect (Enter)
+              Save (Enter)
             </button>
           </section>
           <section>
@@ -440,7 +463,7 @@ export default function Annotator({ pid, iid }) {
             ))}
           </section>
           <section>
-            <h3>Saved on this photo ({anns.length})</h3>
+            <h3>Saved on this image ({anns.length})</h3>
             {anns.map((a) => (
               <div key={a.id} className="saved">
                 <span style={{ color: color(a.type) }}>■</span> {a.type}
@@ -449,7 +472,7 @@ export default function Annotator({ pid, iid }) {
             ))}
           </section>
           <p className="muted small">
-            Scroll to zoom · drag with the middle button or Space to pan · 1–9 pick a type · Esc clear · N next photo
+            Scroll to zoom · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · 1–9 pick a label · Esc clear · N next image
           </p>
         </aside>
       </div>

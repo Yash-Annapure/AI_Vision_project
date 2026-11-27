@@ -2,8 +2,10 @@
 evaluated (experiments/*/README.md, decisions in docs/app_notes.md):
   layer 1 outline  SAM 2.1 tiny, always zoomed: the window grows 256 -> 512 px -> whole photo around the first click,
                    the smallest of the 3 first-click masks is kept; a positive click outside the window cuts a new
-                   window around mask + positive clicks (one mask); a dragged box sets the window and stays as a fence
-  layer 2 pointer  PatchCore tiled: a memory of good-photo patches per product; flag + glow + golden sample
+                   window around mask + positive clicks (one mask); a dragged box sets the window and stays as a fence;
+                   right after the first click the person can step to SAM's bigger / smaller candidates
+  layer 2 pointer  optional, for inspection projects: PatchCore tiled, a memory of normal-image patches per project;
+                   flag + glow + golden sample
   layer 3 type     DINOv2 on a zoomed crop, averaged inside the outline; the closest average of the saved labels;
                    a type is pre-selected only while its own suggestions have been right >= 70% (last 10, at least 5)
 """
@@ -56,18 +58,34 @@ def fill(polys, H, W):
 # ---------- layer 1 ----------
 
 class Outline:
-    """One defect being outlined on one photo: clicks and an optional box, with undo."""
+    """One object being outlined on one image: clicks and an optional box, with undo. Right after the first click the
+    person can step through SAM's 3 candidate masks (smaller / bigger): one click is ambiguous (a wheel, or the whole
+    car?), and the default (the smallest) was tuned on small defects."""
 
     def __init__(self, rgb):
         self.view = zoom.View(model("sam"), rgb)
         self.pts, self.lbl, self.box, self.mask, self.prev, self.history = [], [], None, None, None, []
+        self.cands = None  # (masks, logits) of the first click, smallest first; None once refined
 
     def _save(self):
-        self.history.append((list(self.pts), list(self.lbl), self.box, self.mask, self.prev, self.view.win))
+        self.history.append((list(self.pts), list(self.lbl), self.box, self.mask, self.prev, self.view.win, self.cands))
+
+    def _first(self, masks, lo):
+        """Keep the 3 first-click candidates, smallest first."""
+        order = np.argsort([m.sum() if m.any() else np.inf for m in masks])
+        self.cands = (masks[order], lo[order])
+
+    def can(self):
+        """Which steps are possible: (smaller, bigger)."""
+        if self.cands is None:
+            return False, False
+        k = next(i for i, m in enumerate(self.cands[0]) if m is self.mask or np.array_equal(m, self.mask))
+        whole = self.view.win == (0, 0, self.view.W, self.view.H)
+        return k > 0, k < len(self.cands[0]) - 1 or not whole
 
     def click(self, xy, positive):
         if self.mask is None and not positive:
-            raise ValueError("start with a positive click (left click on the defect)")
+            raise ValueError("start with a positive click (left click on the object)")
         W, H = self.view.W, self.view.H
         with LOCK:
             self._save()
@@ -80,11 +98,36 @@ class Outline:
                     k = run.pick(masks, scores, "smallest")
                     if self.view.win == (0, 0, W, H) or zoom.has_margin(masks[k], self.view.win, W, H):
                         break
-            elif self.view.inside(xy):
+                self._first(masks, lo)
+                self.mask, self.prev = self.cands[0][0], self.cands[1][0:1]
+                return
+            self.cands = None
+            if self.view.inside(xy):
                 (masks, _, lo), k = self.view.predict(self.pts, self.lbl, self.prev, box=self.box), 0
-            else:  # part of the defect lies outside the window: a new window around mask + positive clicks
+            else:  # part of the object lies outside the window: a new window around mask + positive clicks
                 self.view.look(zoom.box_window(self.mask, [p for p, ok in zip(self.pts, self.lbl) if ok], W, H))
                 (masks, _, lo), k = self.view.predict(self.pts, self.lbl, multi=False, box=self.box), 0
+            self.mask, self.prev = masks[k], lo[k:k + 1]
+
+    def step(self, bigger):
+        """The next bigger or smaller of SAM's first-click candidates. Bigger than the biggest in a zoomed window, or a
+        candidate cut off by the window edge, means looking at the whole image (one more model pass)."""
+        smaller_ok, bigger_ok = self.can()
+        if not (bigger_ok if bigger else smaller_ok):
+            return
+        W, H = self.view.W, self.view.H
+        with LOCK:
+            self._save()
+            masks, lo = self.cands
+            k = next(i for i, m in enumerate(masks) if np.array_equal(m, self.mask)) + (1 if bigger else -1)
+            whole = self.view.win == (0, 0, W, H)
+            if bigger and not whole and (k == len(masks) or not zoom.has_margin(masks[k], self.view.win, W, H)):
+                area = self.mask.sum()
+                self.view.look((0, 0, W, H))
+                m2, _, lo2 = self.view.predict(self.pts, self.lbl)
+                self._first(m2, lo2)
+                masks, lo = self.cands
+                k = next((i for i, m in enumerate(masks) if m.sum() > 1.05 * area), len(masks) - 1)
             self.mask, self.prev = masks[k], lo[k:k + 1]
 
     def drag_box(self, box):
@@ -94,7 +137,7 @@ class Outline:
         side = max(int(zoom.RATIO * max(box[2] - box[0], box[3] - box[1])), zoom.SIDE_MIN)
         with LOCK:
             self._save()
-            self.pts, self.lbl, self.box = [], [], tuple(box)
+            self.pts, self.lbl, self.box, self.cands = [], [], tuple(box), None
             self.view.look(zoom.square((box[0] + box[2]) // 2, (box[1] + box[3]) // 2, side, W, H)
                            if side <= 2 * zoom.SIDE_MIN else (0, 0, W, H))
             masks, _, lo = self.view.predict([], [], multi=False, box=self.box)
@@ -102,7 +145,7 @@ class Outline:
 
     def undo(self):
         if self.history:
-            self.pts, self.lbl, self.box, self.mask, self.prev, win = self.history.pop()
+            self.pts, self.lbl, self.box, self.mask, self.prev, win, self.cands = self.history.pop()
             if win is not None:
                 with LOCK:
                     self.view.look(win)

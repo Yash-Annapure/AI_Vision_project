@@ -42,6 +42,15 @@ with TestClient(main.app) as c:
     print(f"second click {r2['ms']} ms, IoU {run.iou(ai.fill(r2['polygons'], *gt.shape), gt):.3f}")
     r3 = c.post(f"/api/projects/{pid}/images/{iid}/outline/undo").json()
     assert r3["polygons"] == r["polygons"] and r3["clicks"] == 1  # undo restores the first-click mask
+    assert r3["bigger"] and not r3["smaller"]  # right after the first click: the smallest candidate, bigger ones next
+    area = lambda polys: ai.fill(polys, *gt.shape).sum()
+    rb = c.post(f"/api/projects/{pid}/images/{iid}/outline/step", json=dict(bigger=True)).json()
+    print(f"bigger candidate: {rb['ms']} ms, area {area(r3['polygons'])} -> {area(rb['polygons'])} px")
+    assert area(rb["polygons"]) > area(r3["polygons"]) and rb["smaller"]
+    rs = c.post(f"/api/projects/{pid}/images/{iid}/outline/step", json=dict(bigger=False)).json()
+    assert area(rs["polygons"]) < area(rb["polygons"])
+    c.post(f"/api/projects/{pid}/images/{iid}/outline/undo")
+    assert c.post(f"/api/projects/{pid}/images/{iid}/outline/undo").json()["polygons"] == r["polygons"]
     assert c.post(f"/api/projects/{pid}/images/{iid}/outline/click", json=dict(x=5, y=5, positive=False)).status_code == 200
     c.post(f"/api/projects/{pid}/images/{iid}/outline/undo")
     s = c.post(f"/api/projects/{pid}/images/{iid}/suggest", json={}).json()
@@ -65,11 +74,20 @@ with TestClient(main.app) as c:
                 json=dict(type="Dirt", polygons=[poly], mode="manual", clicks=4, seconds=9)).json()
     assert a3["area"] >= 1200 and a3["mode"] == "manual"
     assert c.post(f"/api/projects/{pid}/images/{iid3}/done", json=dict(seconds=12, mode="manual")).json()["ok"]
+    # labels: a used label can't be deleted; rename follows into the annotations; renaming onto another label merges
+    assert c.delete(f"/api/projects/{pid}/types/Dirt").status_code == 400
+    c.post(f"/api/projects/{pid}/types", json=dict(name="Unused"))
+    assert "Unused" not in c.delete(f"/api/projects/{pid}/types/Unused").json()["types"]
+    c.post(f"/api/projects/{pid}/types/rename", json=dict(old="Dirt", new="Dust"))
+    assert c.get(f"/api/projects/{pid}/images/{iid3}/annotations").json()[0]["type"] == "Dust"
+    c.post(f"/api/projects/{pid}/types/rename", json=dict(old="Dust", new=name))  # merge into the first label
+    pj = c.get(f"/api/projects/{pid}").json()
+    assert "Dust" not in pj["types"] and pj["label_counts"] == {name: 2}
     # export
     z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{pid}/export").content))
     coco = json.loads(z.read("annotations/instances.json"))
     assert len(coco["images"]) == 3 and len(coco["annotations"]) == 2 and len(z.namelist()) == 5
-    assert {k["name"] for k in coco["categories"]} >= {name, "Dirt", "Missing"}
+    assert {k["name"] for k in coco["categories"]} >= {name, "Missing"} and "Dirt" not in {k["name"] for k in coco["categories"]}
     # layer 2: build from 10 photos standing in for good ones, then point on a photo
     good = [("files", (path.name, path.read_bytes(), "image/jpeg")) for _, path, _ in cases[2:12]]
     c.post(f"/api/projects/{pid}/good", files=good)
@@ -81,5 +99,5 @@ with TestClient(main.app) as c:
     assert l2["ready"] and "glow" in l2 and l2["golden"]
     assert c.get(f"/api/projects/{pid}/good/{l2['golden']}").status_code == 200
     log = [json.loads(x)["event"] for x in (Path(os.environ["DATA_DIR"]) / "projects" / pid / "log.jsonl").open()]
-    assert {"click", "box", "undo", "suggest", "save", "done", "export"} <= set(log)
+    assert {"click", "box", "undo", "step", "suggest", "save", "done", "export", "rename_label"} <= set(log)
 print("app test ok")
