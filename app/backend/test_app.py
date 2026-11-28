@@ -175,10 +175,10 @@ with TestClient(main.app) as c:
     print("first click on a candle, outline area in px:", areas)
     assert areas["whole"] >= 0.99 * areas["small"] > 0  # whole objects also drop specks, a few px
     assert c.post(f"/api/projects/{f}/detail", json=dict(detail="big")).status_code == 400
-    # eraser: a stroke across the bottom of the candle cuts off a strip; Undo restores. Auto-clean drops the strip as a
-    # speck for whole objects; small details keep it (on defects auto-clean removed real pieces, layer1-extras)
-    px = lambda r: int(ai.fill(r["polygons"], 2000, 2000).sum())
-    for detail, extra in (("small", 1), ("whole", 0)):
+    # eraser: a stroke across the bottom of the candle cuts off a strip, which stays (like paint: only painted pixels
+    # go); Undo restores. Auto-clean drops SAM's own specks for whole objects only (on defects it removed real pieces)
+    px, pieces = lambda r: int(ai.fill(r["polygons"], 2000, 2000).sum()), {}
+    for detail in ("small", "whole"):
         c.post(f"/api/projects/{f}/detail", json=dict(detail=detail))
         c.post(f"/api/projects/{f}/images/{fi}/outline/reset")
         start = c.post(f"/api/projects/{f}/images/{fi}/outline/click", json=at).json()
@@ -187,7 +187,25 @@ with TestClient(main.app) as c:
         cut = c.post(f"/api/projects/{f}/images/{fi}/outline/erase", json=dict(points=stroke, radius=3)).json()
         back = c.post(f"/api/projects/{f}/images/{fi}/outline/undo").json()
         print(f"eraser ({detail}): outline area in px {px(start)} -> {px(cut)}, pieces {len(start['polygons'])} -> {len(cut['polygons'])}")
-        assert 0 < px(cut) < px(start) == px(back) and len(cut["polygons"]) == len(start["polygons"]) + extra
+        pieces[detail] = len(start["polygons"])
+        assert 0 < px(cut) < px(start) == px(back) and len(cut["polygons"]) == len(start["polygons"]) + 1
+    assert pieces["whole"] < pieces["small"]  # SAM's speck on this candle: dropped for whole objects, kept for small details
+    # eraser on saved objects (nothing being outlined): exactly the painted pixels go, hidden objects are left alone,
+    # an object erased completely is removed; Undo brings each back as it was
+    c.post(f"/api/projects/{f}/images/{fi}/outline/reset")
+    saved_url, erase_url = f"/api/projects/{f}/images/{fi}/annotations", f"/api/projects/{f}/images/{fi}/erase"
+    a0 = c.get(saved_url).json()[0]
+    x0, y0, w0, h0 = a0["bbox"]
+    across = dict(points=[[x0 - 5, y0 + h0 // 2], [x0 + w0 + 5, y0 + h0 // 2]], radius=3)
+    assert c.post(erase_url, json={**across, "skip": [a0["id"]]}).json()["changed"] == 0  # hidden: untouched
+    assert c.post(erase_url, json=across).json() == dict(changed=1, removed=0)
+    a1 = c.get(saved_url).json()[0]
+    assert a1["erased"] and a1["area"] < a0["area"] and len(a1["polygons"]) == len(a0["polygons"]) + 1  # split, both halves kept
+    c.post(f"{erase_url}/undo")
+    assert c.get(saved_url).json()[0] == a0
+    assert c.post(erase_url, json=dict(points=[[x0 + w0 // 2, y0 + h0 // 2]], radius=5000)).json()["removed"] == 1
+    assert not c.get(saved_url).json() and c.post(f"{erase_url}/undo").json()["restored"] == 1
+    assert c.get(saved_url).json() == [a0] and c.post(f"{erase_url}/undo").json()["restored"] == 0
     # instructions: saved with the project, capped at 5000 characters
     c.post(f"/api/projects/{f}/instructions", json=dict(text="candle: include the wick" + "x" * 6000))
     ins = c.get(f"/api/projects/{f}").json()["instructions"]

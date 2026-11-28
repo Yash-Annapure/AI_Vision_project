@@ -490,6 +490,13 @@ class Save(BaseModel):
     seconds: float = 0
 
 
+def shape_of(mask):
+    """A saved object's outline fields, from its mask: polygons, box (x, y, width, height), pixel area."""
+    ys, xs = np.nonzero(mask)
+    return dict(polygons=ai.polygons(mask), bbox=[int(xs.min()), int(ys.min()), int(np.ptp(xs)) + 1, int(np.ptp(ys)) + 1],
+                area=int(mask.sum()))
+
+
 @app.post("/api/projects/{pid}/images/{iid}/annotations")
 def save(pid: str, iid: str, s: Save):
     d, name = pdir(pid), s.type.strip()
@@ -507,10 +514,7 @@ def save(pid: str, iid: str, s: Save):
     aid = uuid.uuid4().hex[:10]
     Image.fromarray(mask.astype(np.uint8) * 255).save(d / "masks" / f"{aid}.png")
     np.save(d / "emb" / f"{aid}.npy", emb)
-    ys, xs = np.nonzero(mask)
-    ann = dict(id=aid, image=iid, type=name, polygons=ai.polygons(mask),
-               bbox=[int(xs.min()), int(ys.min()), int(np.ptp(xs)) + 1, int(np.ptp(ys)) + 1], area=int(mask.sum()),
-               suggested=s.suggested, preselected=s.preselected,
+    ann = dict(id=aid, image=iid, type=name, **shape_of(mask), suggested=s.suggested, preselected=s.preselected,
                accepted_unchanged=s.preselected is not None and s.preselected == name,
                mode=s.mode, clicks=s.clicks, seconds=s.seconds, created=time.time())
     with FILES:
@@ -542,6 +546,66 @@ def delete(pid: str, aid: str):
         f.unlink(missing_ok=True)
     log(pid, event="delete", annotation=aid)
     return dict(ok=True)
+
+
+class SavedStroke(BaseModel):
+    points: list[tuple[float, float]]
+    radius: float
+    skip: list[str] = []  # hidden objects: left as they are
+
+
+erased_saved = {}  # (project, image) -> eraser strokes on saved objects, each [(index, object, mask, features)] as before
+
+
+@app.post("/api/projects/{pid}/images/{iid}/erase")
+def erase_saved(pid: str, iid: str, s: SavedStroke):
+    """Eraser on saved objects (when nothing is being outlined): exactly the painted pixels leave every saved object
+    under the brush, hidden ones excepted; an object erased completely is removed. Undo restores the stroke. Layer 3's
+    features of a changed object are recomputed from its new mask."""
+    d, (i, path) = pdir(pid), image(pid, iid)
+    cut = ai.stroke((i["height"], i["width"]), [(int(x), int(y)) for x, y in s.points], max(1, int(round(s.radius))))
+    before, keep, pic, removed = [], [], None, 0
+    with FILES:
+        for k, a in enumerate(rjson(d / "annotations.json", [])):
+            f = d / "masks" / f"{a['id']}.png"
+            m = np.array(Image.open(f)) > 0 if a["image"] == iid and a["id"] not in s.skip and f.exists() else None
+            if m is None or not (m & cut).any():
+                keep.append(a)
+                continue
+            before.append((k, dict(a), m, np.load(d / "emb" / f"{a['id']}.npy")))
+            m &= ~cut
+            if not m.any():
+                removed += 1
+                continue  # erased completely: removed (its files stay for Undo)
+            pic = rgb(path) if pic is None else pic
+            Image.fromarray(m.astype(np.uint8) * 255).save(f)
+            np.save(d / "emb" / f"{a['id']}.npy", ai.embed(pic, m))
+            keep.append({**a, **shape_of(m), "erased": True})
+        if before:
+            wjson(d / "annotations.json", keep)
+            erased_saved.setdefault((pid, iid), []).append(before)
+    log(pid, event="erase_saved", image=iid, changed=len(before), removed=removed)
+    return dict(changed=len(before), removed=removed)
+
+
+@app.post("/api/projects/{pid}/images/{iid}/erase/undo")
+def undo_erase_saved(pid: str, iid: str):
+    """Undo the last eraser stroke on saved objects: each comes back as it was, in its old place in the list.
+    ponytail: the strokes are kept in memory only, so a server restart ends Undo for them."""
+    strokes = erased_saved.get((pid, iid))
+    if not strokes:
+        return dict(restored=0)
+    d, olds = pdir(pid), strokes.pop()
+    with FILES:
+        ids = {a["id"] for _, a, _, _ in olds}
+        anns = [a for a in rjson(d / "annotations.json", []) if a["id"] not in ids]
+        for k, a, m, emb in olds:  # in list order, so each goes back to its old position
+            Image.fromarray(m.astype(np.uint8) * 255).save(d / "masks" / f"{a['id']}.png")
+            np.save(d / "emb" / f"{a['id']}.npy", emb)
+            anns.insert(k, a)
+        wjson(d / "annotations.json", anns)
+    log(pid, event="undo_erase_saved", image=iid, restored=len(olds))
+    return dict(restored=len(olds))
 
 
 # ---------- export ----------

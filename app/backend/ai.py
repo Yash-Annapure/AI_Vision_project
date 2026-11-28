@@ -82,6 +82,14 @@ def clean(mask, keep=()):
     return ok[lab]
 
 
+def stroke(shape, pts, r):
+    """The pixels under an eraser stroke: a brush r px either side of the line through pts (one point: a dot)."""
+    e = np.zeros(shape, np.uint8)
+    for a, b in zip(pts, pts[1:] or pts):
+        cv2.line(e, a, b, 1, 2 * r)
+    return e.astype(bool)
+
+
 # ---------- layer 1 ----------
 
 class CachedView(zoom.View):
@@ -144,22 +152,21 @@ class Outline:
                              self.erased))
 
     def final(self):
-        """What is shown and saved: SAM's mask minus the erased pixels, specks dropped (whole objects). SAM's own mask
-        stays as it is, since the next click and Bigger / Smaller build on it."""
+        """What is shown and saved: SAM's mask with its specks dropped (whole objects), minus exactly the erased pixels
+        (like paint: a piece the eraser cuts off stays until erased too). SAM's own mask stays as it is, since the next
+        click and Bigger / Smaller build on it."""
         if self.mask is None:
             return None
-        m = self.mask & ~self.erased if self.erased is not None else self.mask
-        return clean(m, [p for p, ok in zip(self.pts, self.lbl) if ok]) if self.tidy else m
+        m = clean(self.mask, [p for p, ok in zip(self.pts, self.lbl) if ok]) if self.tidy else self.mask
+        return m & ~self.erased if self.erased is not None else m
 
     def erase(self, pts, r):
         """Paint out part of the outline: a brush stroke through pts, r px either side. Undo brings it back."""
         if self.mask is None:
             return
         self._save()
-        e = np.zeros(self.mask.shape, np.uint8) if self.erased is None else self.erased.astype(np.uint8)
-        for a, b in zip(pts, pts[1:] or pts):  # one point: a dot
-            cv2.line(e, a, b, 1, 2 * r)
-        self.erased = e.astype(bool)
+        s = stroke(self.mask.shape, pts, r)
+        self.erased = s if self.erased is None else self.erased | s
 
     def _first(self, masks, lo, k=0):
         """Keep the 3 first-click candidates, smallest first; returns where mask k went."""
@@ -407,6 +414,7 @@ def selftest():
     assert clean(m).sum() == 400 and clean(m, [(50, 40)]).sum() == 401  # the speck goes; kept once clicked
     m[30:45, 5:20] = True  # a second big part (225 px), e.g. the object behind a pole: stays
     assert clean(m).sum() == 625
+    assert stroke((50, 60), [(30, 30)], 3)[30, 27:34].all() and stroke((50, 60), [(0, 10), (59, 10)], 2)[10].all()
     e = lambda v: np.array(v, float) / np.linalg.norm(v)
     saved = [("a", e([1, 0])), ("b", e([0, 1]))]
     ranked, pre, rec, new = suggest(e([1, 0.1]), ["c", "b", "a"], saved, [])

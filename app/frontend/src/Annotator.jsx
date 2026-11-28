@@ -5,7 +5,11 @@ import { aiMode, go } from "./App.jsx";
 const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
 const EMPTY = { polygons: [], clicks: [], box: null, smaller: false, bigger: false };
-const BRUSH = 10; // eraser radius in screen pixels: zoom in to erase finer
+// the eraser's cursor: a ring the size of the brush (radius r screen px), white and black so it shows on any image
+const brushCursor = (r) =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${2 * r + 2}' height='${2 * r + 2}'><circle cx='${r + 1}' cy='${r + 1}' r='${r}' fill='none' stroke='white'/><circle cx='${r + 1}' cy='${r + 1}' r='${r - 1}' fill='none' stroke='black'/></svg>`
+  )}") ${r + 1} ${r + 1}, crosshair`;
 // how objects are drawn: any mix of box, outline and fill (View panel), remembered in this browser
 const SHOW = { box: true, outline: true, fill: true };
 const loadShow = () => {
@@ -85,6 +89,8 @@ export default function Annotator({ pid, iid }) {
   const annTag = numbered(anns.map((a) => a.type)), propTag = numbered(proposed.map((p) => p.label));
   const lit = [...anns.map((a) => `a${a.id}`), ...proposed.map((_, j) => `p${j}`)].includes(hot) ? hot : null; // a deleted row fades nothing
   const look = (k) => ({ onMouseEnter: () => setHot(k), onMouseLeave: () => setHot(null) });
+  const [brush, setBrush] = useState(10); // eraser radius in screen pixels ([ and ]); zoom in to erase finer
+  const sizeBrush = (f) => setBrush((b) => Math.round(Math.min(60, Math.max(3, b * f))));
   const [hidden, setHidden] = useState(new Set()); // saved objects hidden from the image, e.g. to see what's under them; hovering the row still shows it
   const toggleHide = (id) =>
     setHidden((h) => {
@@ -183,13 +189,20 @@ export default function Annotator({ pid, iid }) {
     });
   };
 
-  // eraser: paint out part of the object being outlined (stray bits); stays out through later clicks, Undo restores
+  // eraser, like paint: exactly the painted pixels go. While an object is being outlined it erases from that object
+  // (stays out through later clicks); otherwise from every saved object under the brush, hidden ones excepted. Undo restores.
+  const busyObject = outline.clicks.length > 0 || !!outline.box;
   const eraseStroke = (points) =>
     call("Erasing…", async () => {
-      const r = await api.post(`${base}/outline/erase`, { points, radius: BRUSH / view.s });
       countClick();
-      setOutline((o) => ({ ...r, clicks: o.clicks }));
-      r.polygons.length ? suggest() : setSugg(null);
+      if (busyObject) {
+        const r = await api.post(`${base}/outline/erase`, { points, radius: brush / view.s });
+        setOutline((o) => ({ ...r, clicks: o.clicks }));
+        return r.polygons.length ? suggest() : setSugg(null);
+      }
+      const r = await api.post(`${base}/erase`, { points, radius: brush / view.s, skip: [...hidden] });
+      if (!r.changed) return setError(`No saved outline under the brush${proposed.length ? " (accept a proposal first to erase from it)" : ""}`);
+      setAnns(await api.get(`${base}/annotations`));
     });
 
   const reset = () => {
@@ -214,7 +227,12 @@ export default function Annotator({ pid, iid }) {
       setClosed(false);
       return setPoly((p) => p.slice(0, -1));
     }
-    if (!outline.clicks.length && !outline.box) return setPending((p) => p.slice(0, -1)); // nothing on the current object: drop the last box
+    if (!busyObject && pending.length) return setPending((p) => p.slice(0, -1)); // nothing on the current object: drop the last box
+    if (!busyObject)
+      // nothing being outlined: undo the last eraser stroke on saved objects
+      return call("Undoing…", async () => {
+        if ((await api.post(`${base}/erase/undo`)).restored) setAnns(await api.get(`${base}/annotations`));
+      });
     call("Undoing…", async () => {
       const r = await api.post(`${base}/outline/undo`);
       setOutline((o) => ({ ...r, clicks: o.clicks.slice(0, r.clicks) }));
@@ -339,6 +357,7 @@ export default function Annotator({ pid, iid }) {
       } else if (k === "c" && ai) setTool("click");
       else if (k === "b" && ai) setTool("box");
       else if (k === "e" && ai) setTool("erase");
+      else if (e.key === "[" || e.key === "]") sizeBrush(e.key === "]" ? 1.5 : 1 / 1.5);
       else if (k === "p") setTool("polygon");
       else if (k === "n") done();
       else if (k === "g") setShowGlow((v) => !v);
@@ -372,10 +391,7 @@ export default function Annotator({ pid, iid }) {
     if (xy[0] < 0 || xy[1] < 0 || xy[0] >= img.width || xy[1] >= img.height) return;
     if (tool === "box" && e.button === 0) setDrag({ box: true, a: xy, b: xy });
     else if (tool === "click" && (e.button === 0 || e.button === 2)) addClick(xy, e.button === 0 && !e.altKey);
-    else if (tool === "erase" && e.button === 0) {
-      if (!outline.clicks.length && !outline.box) return setError("The eraser works on the object you are outlining: click it or draw a box first");
-      setDrag({ erase: true, pts: [xy] });
-    }
+    else if (tool === "erase" && e.button === 0) setDrag({ erase: true, pts: [xy] });
     else if (tool === "polygon" && e.button === 0) {
       if (closed) {
         setPoly([xy]);
@@ -431,9 +447,18 @@ export default function Annotator({ pid, iid }) {
               <button className={tool === "box" ? "on" : ""} onClick={() => setTool("box")} title="Drag a box around the object (B)">
                 Box
               </button>
-              <button className={tool === "erase" ? "on" : ""} onClick={() => setTool("erase")} title="Paint over stray bits of the outline to remove them; zoom in to erase finer (E)">
+              <button
+                className={tool === "erase" ? "on" : ""}
+                onClick={() => setTool("erase")}
+                title="Paint over outlines to remove those parts, like paint: the object being outlined, or else saved objects under the brush (hidden ones are left alone). Undo restores (E)"
+              >
                 Erase
               </button>
+              {tool === "erase" && (
+                <label className="brush" title="Brush size ([ and ]); zoom in to erase finer">
+                  size <input type="range" min={3} max={60} value={brush} onChange={(e) => setBrush(+e.target.value)} />
+                </label>
+              )}
             </>
           )}
           <button className={tool === "polygon" ? "on" : ""} onClick={() => setTool("polygon")} title="Draw by hand: click points, click the first point to close (P)">
@@ -464,6 +489,7 @@ export default function Annotator({ pid, iid }) {
       <div className="work">
         <div
           className={`stage tool-${tool}`}
+          style={tool === "erase" ? { cursor: brushCursor(brush) } : undefined}
           ref={stage}
           onMouseDown={onDown}
           onMouseMove={onMove}
@@ -510,7 +536,7 @@ export default function Annotator({ pid, iid }) {
                 />
               )}
               {drag?.erase && (
-                <polyline points={pts(drag.pts)} fill="none" stroke="#ff4136" strokeOpacity={0.5} strokeWidth={(2 * BRUSH) / view.s} strokeLinecap="round" strokeLinejoin="round" />
+                <polyline points={pts(drag.pts)} fill="none" stroke="#ff4136" strokeOpacity={0.5} strokeWidth={(2 * brush) / view.s} strokeLinecap="round" strokeLinejoin="round" />
               )}
               {poly.length > 0 &&
                 (closed ? (
@@ -647,7 +673,7 @@ export default function Annotator({ pid, iid }) {
             ))}
           </section>
           <p className="muted small">
-            Scroll to zoom · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · C click · B box · E erase · P polygon · 1–9 pick a label · Esc clear · N next image
+            Scroll to zoom · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · C click · B box · E erase ([ ] brush size) · P polygon · 1–9 pick a label · Esc clear · N next image
           </p>
         </aside>
       </div>
