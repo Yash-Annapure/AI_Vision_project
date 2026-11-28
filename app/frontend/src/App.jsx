@@ -183,6 +183,24 @@ function Labels({ pid, p, setP, setError }) {
   );
 }
 
+// Labeling instructions: what counts as each label, unclear cases; shown while annotating. Saved when the box loses focus.
+function Instructions({ pid, p, setP, setError }) {
+  const [text, setText] = useState(p.instructions || "");
+  const save = () =>
+    text !== (p.instructions || "") &&
+    api
+      .post(`/projects/${pid}/instructions`, { text })
+      .then((x) => setP((y) => ({ ...y, instructions: x.instructions })))
+      .catch((e) => setError(e.message));
+  return (
+    <div className="panel">
+      <h2>Instructions</h2>
+      <p className="muted">What counts as each label and how to handle unclear cases. Shown while annotating; saved when you click outside the box.</p>
+      <textarea rows={4} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} onBlur={save} placeholder="e.g. car: include the mirrors; skip cars less than half visible" />
+    </div>
+  );
+}
+
 function Project({ pid }) {
   const [p, setP] = useState(null);
   const [ai, setAi] = useState(aiMode(pid));
@@ -259,6 +277,7 @@ function Project({ pid }) {
         </div>
         <Labels pid={pid} p={p} setP={setP} setError={setError} />
       </div>
+      <Instructions pid={pid} p={p} setP={setP} setError={setError} />
       <Loop pid={pid} />
       <details className="panel">
         <summary>

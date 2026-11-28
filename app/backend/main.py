@@ -158,6 +158,17 @@ def set_detail(pid: str, body: dict):
     return proj
 
 
+@app.post("/api/projects/{pid}/instructions")
+def set_instructions(pid: str, body: dict):
+    """The project's labeling instructions (what counts as each label, unclear cases), shown while annotating."""
+    with FILES:
+        proj = rjson(pdir(pid) / "project.json", {})
+        proj["instructions"] = str(body.get("text", ""))[:5000]
+        wjson(DATA / pid / "project.json", proj)
+    log(pid, event="instructions", chars=len(proj["instructions"]))
+    return proj
+
+
 @app.get("/api/projects/{pid}")
 def project(pid: str):
     d = pdir(pid)

@@ -495,6 +495,12 @@ export default function Annotator({ pid, iid }) {
           </div>
         </div>
         <aside>
+          {project?.instructions && (
+            <details>
+              <summary>Instructions</summary>
+              <p className="instructions muted">{project.instructions}</p>
+            </details>
+          )}
           {ai && l2 && l2.status !== "off" && (
             <section>
               <h3>Inspection: unusual areas</h3>

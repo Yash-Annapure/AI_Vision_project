@@ -175,4 +175,8 @@ with TestClient(main.app) as c:
     print("first click on a candle, outline area in px:", areas)
     assert areas["whole"] >= areas["small"] > 0
     assert c.post(f"/api/projects/{f}/detail", json=dict(detail="big")).status_code == 400
+    # instructions: saved with the project, capped at 5000 characters
+    c.post(f"/api/projects/{f}/instructions", json=dict(text="candle: include the wick" + "x" * 6000))
+    ins = c.get(f"/api/projects/{f}").json()["instructions"]
+    assert ins.startswith("candle: include the wick") and len(ins) == 5000
 print("app test ok")
