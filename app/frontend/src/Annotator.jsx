@@ -49,6 +49,7 @@ export default function Annotator({ pid, iid }) {
   const [error, setError] = useState("");
   const [newType, setNewType] = useState("");
   const [proposed, setProposed] = useState([]); // outlines from the learning loop or found from label names, to accept or reject
+  const [pending, setPending] = useState([]); // earlier outlines waiting for the label: draw many boxes, label once
   const [show, setShow] = useState(loadShow);
   const toggleShow = (n) =>
     setShow((s) => {
@@ -140,6 +141,7 @@ export default function Annotator({ pid, iid }) {
     call("Outlining…", async () => {
       const r = await api.post(`${base}/outline/box`, { x0: a[0], y0: a[1], x1: b[0], y1: b[1] });
       countClick();
+      if (outline.polygons.length) setPending((p) => [...p, outline.polygons]); // the previous object waits for the label
       setOutline({ ...r, clicks: [] });
       suggest();
     });
@@ -157,6 +159,7 @@ export default function Annotator({ pid, iid }) {
 
   const reset = () => {
     setOutline(EMPTY);
+    setPending([]);
     setPoly([]);
     setClosed(false);
     setSugg(null);
@@ -176,7 +179,7 @@ export default function Annotator({ pid, iid }) {
       setClosed(false);
       return setPoly((p) => p.slice(0, -1));
     }
-    if (!outline.polygons.length) return;
+    if (!outline.polygons.length) return setPending((p) => p.slice(0, -1)); // nothing on the current object: drop the last box
     call("Undoing…", async () => {
       const r = await api.post(`${base}/outline/undo`);
       setOutline((o) => ({ ...r, clicks: o.clicks.slice(0, r.clicks) }));
@@ -192,23 +195,30 @@ export default function Annotator({ pid, iid }) {
 
   const shape = closed ? poly.length >= 3 : outline.polygons.length > 0;
   const save = () => {
-    if (!shape) return setError(closed || tool !== "polygon" ? "Outline an object first" : "Close the shape first (click its first point)");
+    if (!shape && !pending.length) return setError(closed || tool !== "polygon" ? "Outline an object first" : "Close the shape first (click its first point)");
     if (!type) return setError("Choose a label");
     call("Saving…", async () => {
       const now = Date.now();
+      const secs = (now - t.current.last) / 1000 / (pending.length + (shape ? 1 : 0)); // time shared between the objects
       const top = sugg?.ranked?.[0];
-      const a = await api.post(`${base}/annotations`, {
-        type,
-        polygons: closed ? [poly] : null,
-        suggested: top && top.score != null ? top.type : null,
-        preselected: sugg?.preselect || null,
-        mode: ai ? "ai" : "manual",
-        clicks: t.current.clicks,
-        seconds: (now - t.current.last) / 1000,
-      });
+      const saved = [];
+      if (shape) // first: saving any object ends the server's current outline
+        saved.push(
+          await api.post(`${base}/annotations`, {
+            type,
+            polygons: closed ? [poly] : null,
+            suggested: top && top.score != null ? top.type : null,
+            preselected: sugg?.preselect || null,
+            mode: ai ? "ai" : "manual",
+            clicks: t.current.clicks,
+            seconds: secs,
+          })
+        );
+      // the waiting boxes get the same label; the suggestion was made for the current object only, so none is logged for them
+      for (const polygons of pending) saved.push(await api.post(`${base}/annotations`, { type, polygons, mode: "ai", clicks: 1, seconds: secs }));
       t.current.last = now;
-      setAnns((x) => [...x, a]);
-      if (!project.types.includes(a.type)) setProject((p) => ({ ...p, types: [...p.types, a.type] }));
+      setAnns((x) => [...x, ...saved]);
+      if (!project.types.includes(type)) setProject((p) => ({ ...p, types: [...p.types, type] }));
       reset();
     });
   };
@@ -439,6 +449,9 @@ export default function Annotator({ pid, iid }) {
               {proposed.map((p, j) => (
                 <Shape key={`p${j}`} polys={p.polygons} color={color(p.label)} show={show} fill={0.08} dash="6 4" />
               ))}
+              {pending.map((pl, j) => (
+                <Shape key={`w${j}`} polys={pl} color="#00e5ff" show={show} fill={0.3} />
+              ))}
               <Shape polys={outline.polygons} color="#00e5ff" show={show} fill={0.3} />
               {outline.box && (
                 <rect x={outline.box[0]} y={outline.box[1]} width={outline.box[2] - outline.box[0]} height={outline.box[3] - outline.box[1]} fill="none" stroke="#ffdc00" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
@@ -520,7 +533,8 @@ export default function Annotator({ pid, iid }) {
           <section>
             <h3>Label</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
-            {ai && !shape && <p className="muted">Outline an object: click it, or drag a box with the Box tool. Not the right part? Bigger / Smaller (Tab).</p>}
+            {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Not the right part? Bigger / Smaller (Tab).</p>}
+            {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo drops the last box</p>}
             {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
             <div className="types">
               {types.map((name, j) => {
