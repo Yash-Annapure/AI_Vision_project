@@ -61,7 +61,7 @@ const ink = (hex) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000" : "#fff"; // WCAG relative luminance
 };
 
-// car 1, car 2, ...: tells objects with the same label apart, in the lists and on the image
+// car 1, car 2, ... by position, for proposals (not saved yet); saved objects carry permanent numbers from the server
 const numbered = (names) => {
   const n = {};
   return names.map((t) => `${t} ${(n[t] = (n[t] || 0) + 1)}`);
@@ -115,7 +115,7 @@ export default function Annotator({ pid, iid }) {
   const img = project?.images.find((i) => i.id === iid);
   const base = `/projects/${pid}/images/${iid}`;
   const [hot, setHot] = useState(null); // the list row under the mouse: "a<id>" saved, "p<j>" proposed
-  const annTag = numbered(anns.map((a) => a.type)), propTag = numbered(proposed.map((p) => p.label));
+  const annTag = anns.map((a) => `${a.type} ${a.num ?? "?"}`), propTag = numbered(proposed.map((p) => p.label)); // saved: permanent numbers (a delete leaves a gap)
   const lit = [...anns.map((a) => `a${a.id}`), ...proposed.map((_, j) => `p${j}`)].includes(hot) ? hot : null; // a deleted row fades nothing
   const look = (k) => ({ onMouseEnter: () => setHot(k), onMouseLeave: () => setHot(null) });
   const [brush, setBrush] = useState(10); // eraser radius in screen pixels ([ and ]); zoom in to erase finer

@@ -41,6 +41,10 @@ FILES = threading.Lock()  # read-modify-write of the json files
 @asynccontextmanager
 async def lifespan(_app):
     threading.Thread(target=lambda: [ai.model(n) for n in ("sam", "dino")], daemon=True).start()  # warm up
+    for f in DATA.glob("*/annotations.json"):  # objects saved before numbers were permanent get theirs once, in list order
+        anns = rjson(f, [])
+        if any(not a.get("num") for a in anns):
+            wjson(f, number(anns))
     yield
 
 
@@ -57,6 +61,24 @@ def pdir(pid):
     if not pid.isalnum() or not (d / "project.json").is_file():  # ids are hex: nothing like "../" reaches the disk
         raise HTTPException(404, "no such project")
     return d
+
+
+def number(anns, held=()):
+    """Give each saved object without one a permanent number per image and label (car 1, car 2, ...): one more than
+    the highest in use, counting held numbers (objects Undo could still bring back). A delete leaves a gap."""
+    top = {}
+    for img, t, n in [(a["image"], a["type"], a.get("num") or 0) for a in anns] + list(held):
+        top[img, t] = max(top.get((img, t), 0), n)
+    for a in anns:
+        if not a.get("num"):
+            top[a["image"], a["type"]] = a["num"] = top.get((a["image"], a["type"]), 0) + 1
+    return anns
+
+
+def held(pid):
+    """(image, label, number) of the project's saved objects that Undo could still bring back: their numbers stay taken."""
+    return [(a["image"], a["type"], a.get("num") or 0)
+            for (p, _), changes in saved_undo.items() if p == pid for ch in changes for _, a, _, _ in ch]
 
 
 def rjson(path, default):
@@ -206,14 +228,16 @@ def rename_type(pid: str, body: dict):
         proj = rjson(d / "project.json", {})
         if old not in proj["types"] or not new:
             raise HTTPException(400, "unknown label or empty new name")
-        proj["types"] = [t for t in proj["types"] if t != old] if new in proj["types"] else \
-            [new if t == old else t for t in proj["types"]]
+        merge = new in proj["types"]
+        proj["types"] = [t for t in proj["types"] if t != old] if merge else [new if t == old else t for t in proj["types"]]
         anns = rjson(d / "annotations.json", [])
         for a in anns:
+            if merge and a["type"] == old:
+                a.pop("num", None)  # merged into another label: a free number of that label (car 1 can't be there twice)
             for k in ("type", "suggested", "preselected"):
                 if a.get(k) == old:
                     a[k] = new
-        wjson(d / "annotations.json", anns)
+        wjson(d / "annotations.json", number(anns, held(pid)))
         wjson(d / "project.json", proj)
         meta = loop_meta(pid)
         if meta:  # the trained detector proposes the new name (accepting the old one would re-create it)
@@ -518,7 +542,7 @@ def save(pid: str, iid: str, s: Save):
                accepted_unchanged=s.preselected is not None and s.preselected == name,
                mode=s.mode, clicks=s.clicks, seconds=s.seconds, created=time.time())
     with FILES:
-        anns = rjson(d / "annotations.json", []) + [ann]
+        anns = number(rjson(d / "annotations.json", []) + [ann], held(pid))  # ann gets its permanent number
         wjson(d / "annotations.json", anns)
         proj = rjson(d / "project.json", {})
         if name not in proj["types"]:

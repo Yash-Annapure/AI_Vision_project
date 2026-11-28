@@ -210,6 +210,24 @@ with TestClient(main.app) as c:
     c.delete(f"/api/projects/{f}/annotations/{a0['id']}")  # delete at once, Undo brings it back with its files
     assert not c.get(saved_url).json() and c.post(undo_url).json()["restored"] == 1
     assert c.get(saved_url).json() == [a0] and (main.DATA / f / "masks" / f"{a0['id']}.png").exists()
+    # permanent numbers per image and label: a delete leaves a gap (the number stays taken while Undo could bring the
+    # object back), Undo restores it, a merged label's objects get free numbers
+    nums = lambda: [(a["type"], a["num"]) for a in c.get(saved_url).json()]
+    for p in again[:2]:
+        c.post(saved_url, json=dict(type="candle", polygons=p["polygons"], mode="found"))
+    assert nums() == [("candle", 1), ("candle", 2), ("candle", 3)]
+    c.delete(f"/api/projects/{f}/annotations/{c.get(saved_url).json()[1]['id']}")
+    c.post(saved_url, json=dict(type="candle", polygons=again[2]["polygons"], mode="found"))
+    assert nums() == [("candle", 1), ("candle", 3), ("candle", 4)]
+    c.post(undo_url)
+    assert nums() == [("candle", 1), ("candle", 2), ("candle", 3), ("candle", 4)]
+    c.post(saved_url, json=dict(type="wick", polygons=again[0]["polygons"], mode="found"))
+    assert nums()[-1] == ("wick", 1)  # each label counts on its own
+    c.post(f"/api/projects/{f}/types/rename", json=dict(old="wick", new="candle"))
+    assert nums() == [("candle", k) for k in range(1, 6)]
+    main.wjson(main.DATA / f / "annotations.json", [{k: v for k, v in a.items() if k != "num"} for a in main.rjson(main.DATA / f / "annotations.json", [])])
+    with TestClient(main.app):  # startup gives objects saved before numbers existed theirs, in list order
+        assert nums() == [("candle", k) for k in range(1, 6)]
     # instructions: saved with the project, capped at 5000 characters
     c.post(f"/api/projects/{f}/instructions", json=dict(text="candle: include the wick" + "x" * 6000))
     ins = c.get(f"/api/projects/{f}").json()["instructions"]
