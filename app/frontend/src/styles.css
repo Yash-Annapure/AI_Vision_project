@@ -63,13 +63,19 @@ details.panel summary { cursor: pointer; }
 .work { display: flex; flex: 1; min-height: 0; }
 .stage { flex: 1; position: relative; overflow: hidden; background: #0b0c0f; user-select: none; }
 .stage.tool-click, .stage.tool-polygon, .stage.tool-box, .stage.tool-erase { cursor: crosshair; }
-.brush { display: inline-flex; align-items: center; gap: 4px; margin: 0 8px 0 2px; }
-.brush input { width: 80px; }
+.toolbar { display: flex; flex-direction: column; gap: 4px; width: 144px; flex: none; padding: 10px 8px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
+.toolbar button { margin: 0; width: 100%; text-align: left; }
+.toolbar hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+.brush { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+.brush input { width: 100%; padding: 0; }
+.label-hide { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.label-hide button { margin: 0; padding: 2px 8px; font-size: 12px; }
 .layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .layer img, .layer svg { position: absolute; left: 0; top: 0; display: block; max-width: none; }
 .layer .glow { pointer-events: none; mix-blend-mode: screen; }
 aside { width: 300px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); padding: 12px; }
-aside section { margin-bottom: 16px; }
+aside section, aside details { margin-bottom: 16px; }
+aside summary { cursor: pointer; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: rgb(255, 140, 0); }
 .golden img { width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; }
 .types { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }

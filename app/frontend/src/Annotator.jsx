@@ -5,6 +5,7 @@ import { aiMode, go } from "./App.jsx";
 const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
 const EMPTY = { polygons: [], clicks: [], box: null, smaller: false, bigger: false };
+const GREY = "#9aa0a6"; // hidden objects, wherever they show
 // the eraser's cursor: a ring the size of the brush (radius r screen px), white and black so it shows on any image
 const brushCursor = (r) =>
   `url("data:image/svg+xml,${encodeURIComponent(
@@ -92,13 +93,14 @@ export default function Annotator({ pid, iid }) {
   const [brush, setBrush] = useState(10); // eraser radius in screen pixels ([ and ]); zoom in to erase finer
   const sizeBrush = (f) => setBrush((b) => Math.round(Math.min(60, Math.max(3, b * f))));
   const [hidden, setHidden] = useState(new Set()); // saved objects hidden from the image, e.g. to see what's under them; hovering the row still shows it
-  const toggleHide = (id) =>
+  const hideAll = (ids, on) =>
     setHidden((h) => {
       const n = new Set(h);
-      n.has(id) ? n.delete(id) : n.add(id);
+      ids.forEach((id) => (on ? n.add(id) : n.delete(id)));
       return n;
     });
-  const tint = (a) => (hidden.has(a.id) ? "#9aa0a6" : color(a.type)); // grey for a hidden object, on the image and in the list
+  const toggleHide = (id) => hideAll([id], !hidden.has(id));
+  const tint = (a) => (hidden.has(a.id) ? GREY : color(a.type)); // grey for a hidden object, on the image and in the list
 
   useEffect(() => {
     api.get(`/projects/${pid}`).then(setProject).catch((e) => setError(e.message));
@@ -438,7 +440,17 @@ export default function Annotator({ pid, iid }) {
         <span className="muted">
           Image {position} of {project.images.length} · {img.name}
         </span>
+        <span className={error ? "error" : "muted"}>{error || busy || (ai ? "AI assistance on" : "AI assistance off: manual drawing")}</span>
         <div className="tools">
+          {neighbour(-1) && <button onClick={() => go(pid, neighbour(-1).id)}>Previous</button>}
+          <button className="primary" onClick={done} title="Done with this image (N)">
+            Done, next image
+          </button>
+        </div>
+      </header>
+      <div className="work">
+        {/* layout after CVAT's editor: tools in a bar on the left, the image in the middle, labels and objects on the right */}
+        <nav className="toolbar">
           {ai && (
             <>
               <button className={tool === "click" ? "on" : ""} onClick={() => setTool("click")} title="Left click: add · right click: remove (C)">
@@ -456,7 +468,8 @@ export default function Annotator({ pid, iid }) {
               </button>
               {tool === "erase" && (
                 <label className="brush" title="Brush size ([ and ]); zoom in to erase finer">
-                  size <input type="range" min={3} max={60} value={brush} onChange={(e) => setBrush(+e.target.value)} />
+                  size
+                  <input type="range" min={3} max={60} value={brush} onChange={(e) => setBrush(+e.target.value)} />
                 </label>
               )}
             </>
@@ -464,29 +477,30 @@ export default function Annotator({ pid, iid }) {
           <button className={tool === "polygon" ? "on" : ""} onClick={() => setTool("polygon")} title="Draw by hand: click points, click the first point to close (P)">
             Polygon
           </button>
+          <hr />
           <button onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
-          {(outline.smaller || outline.bigger) && (
+          <button onClick={cancel} title="Start this object again (Esc)">Clear</button>
+          <button onClick={fit} title="Fit the image (F)">Fit</button>
+          {ai && project.types.length > 0 && (
             <>
-              <button onClick={() => stepMask(false)} disabled={!outline.smaller} title="SAM's next smaller outline (Shift+Tab)">
-                Smaller
-              </button>
-              <button onClick={() => stepMask(true)} disabled={!outline.bigger} title="SAM's next bigger outline, e.g. the whole object instead of a part (Tab)">
-                Bigger
+              <hr />
+              <button onClick={findLabels} disabled={!!busy} title="Look for objects matching your label names (best on everyday objects)">
+                Find my labels
               </button>
             </>
           )}
-          <button onClick={cancel} title="Start this object again (Esc)">Clear</button>
-          <button onClick={fit} title="Fit the image (F)">Fit</button>
-        </div>
-        <span className={error ? "error" : "muted"}>{error || busy || (ai ? "AI assistance on" : "AI assistance off: manual drawing")}</span>
-        <div className="tools">
-          {neighbour(-1) && <button onClick={() => go(pid, neighbour(-1).id)}>Previous</button>}
-          <button className="primary" onClick={done} title="Done with this image (N)">
-            Done, next image
-          </button>
-        </div>
-      </header>
-      <div className="work">
+          {(outline.smaller || outline.bigger) && (
+            <>
+              <hr />
+              <button onClick={() => stepMask(true)} disabled={!outline.bigger} title="SAM's next bigger outline, e.g. the whole object instead of a part (Tab)">
+                Bigger
+              </button>
+              <button onClick={() => stepMask(false)} disabled={!outline.smaller} title="SAM's next smaller outline (Shift+Tab)">
+                Smaller
+              </button>
+            </>
+          )}
+        </nav>
         <div
           className={`stage tool-${tool}`}
           style={tool === "erase" ? { cursor: brushCursor(brush) } : undefined}
@@ -578,33 +592,6 @@ export default function Annotator({ pid, iid }) {
               )}
             </section>
           )}
-          {ai && project?.types.length > 0 && (
-            <button onClick={findLabels} disabled={!!busy} title="Look for objects matching your label names (best on everyday objects)">
-              Find my labels
-            </button>
-          )}
-          {proposed.length > 0 && (
-            <section>
-              <h3>Proposed ({proposed.length})</h3>
-              {proposed.map((p, j) => (
-                <div key={j} className="saved" {...look(`p${j}`)}>
-                  <span style={{ color: color(p.label) }}>▭</span> {propTag[j]}{" "}
-                  <span className="muted">
-                    {Math.round(p.score * 100)}% · {p.mode === "found" ? "from name" : "learning loop"}
-                  </span>
-                  <button onClick={() => accept(p)} title="Accept this outline and label">
-                    ✓
-                  </button>
-                  <button onClick={() => reject(p)} title="Reject">
-                    ✕
-                  </button>
-                </div>
-              ))}
-              <button onClick={acceptAll} disabled={!!busy}>
-                Accept all
-              </button>
-            </section>
-          )}
           <section>
             <h3>Label</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
@@ -638,6 +625,56 @@ export default function Annotator({ pid, iid }) {
             </button>
           </section>
           <section>
+            <h3>
+              Saved on this image ({anns.length}
+              {anns.some((a) => hidden.has(a.id)) && `, ${anns.filter((a) => hidden.has(a.id)).length} hidden`})
+            </h3>
+            {anns.length > 1 && (
+              <div className="label-hide">
+                {[...new Set(anns.map((a) => a.type))].map((t) => {
+                  const ids = anns.filter((a) => a.type === t).map((a) => a.id);
+                  const all = ids.every((id) => hidden.has(id));
+                  return (
+                    <button key={t} onClick={() => hideAll(ids, !all)} title={`Hide or show every ${t} on this image`}>
+                      <span style={{ color: all ? GREY : color(t) }}>■</span> {all ? "show" : "hide"} all {t} ({ids.length})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {anns.map((a, i) => (
+              <div key={a.id} className="saved" {...look(`a${a.id}`)} style={{ opacity: hidden.has(a.id) ? 0.5 : 1 }}>
+                <span style={{ color: tint(a) }}>■</span> {annTag[i]}
+                <button onClick={() => toggleHide(a.id)} title="Hide or show on the image (hovering the row still shows it)">
+                  {hidden.has(a.id) ? "show" : "hide"}
+                </button>
+                <button onClick={() => remove(a.id)} title="Delete">✕</button>
+              </div>
+            ))}
+          </section>
+          {proposed.length > 0 && (
+            <section>
+              <h3>Proposed ({proposed.length})</h3>
+              {proposed.map((p, j) => (
+                <div key={j} className="saved" {...look(`p${j}`)}>
+                  <span style={{ color: color(p.label) }}>▭</span> {propTag[j]}{" "}
+                  <span className="muted">
+                    {Math.round(p.score * 100)}% · {p.mode === "found" ? "from name" : "learning loop"}
+                  </span>
+                  <button onClick={() => accept(p)} title="Accept this outline and label">
+                    ✓
+                  </button>
+                  <button onClick={() => reject(p)} title="Reject">
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button onClick={acceptAll} disabled={!!busy}>
+                Accept all
+              </button>
+            </section>
+          )}
+          <section>
             <h3>View</h3>
             <div style={{ display: "flex", gap: 14 }}>
               {["box", "outline", "fill"].map((n) => (
@@ -655,21 +692,6 @@ export default function Annotator({ pid, iid }) {
                 {name}
                 <input type="range" min={lo} max={hi} step={0.05} value={filters[name]} onChange={(e) => setFilters((f) => ({ ...f, [name]: +e.target.value }))} />
               </label>
-            ))}
-          </section>
-          <section>
-            <h3>
-              Saved on this image ({anns.length}
-              {anns.some((a) => hidden.has(a.id)) && `, ${anns.filter((a) => hidden.has(a.id)).length} hidden`})
-            </h3>
-            {anns.map((a, i) => (
-              <div key={a.id} className="saved" {...look(`a${a.id}`)} style={{ opacity: hidden.has(a.id) ? 0.5 : 1 }}>
-                <span style={{ color: tint(a) }}>■</span> {annTag[i]}
-                <button onClick={() => toggleHide(a.id)} title="Hide or show on the image (hovering the row still shows it)">
-                  {hidden.has(a.id) ? "show" : "hide"}
-                </button>
-                <button onClick={() => remove(a.id)} title="Delete">✕</button>
-              </div>
             ))}
           </section>
           <p className="muted small">
