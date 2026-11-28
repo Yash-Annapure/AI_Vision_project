@@ -5,6 +5,7 @@ import { aiMode, go } from "./App.jsx";
 const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
 const EMPTY = { polygons: [], clicks: [], box: null, smaller: false, bigger: false };
+const BRUSH = 10; // eraser radius in screen pixels: zoom in to erase finer
 // how objects are drawn: any mix of box, outline and fill (View panel), remembered in this browser
 const SHOW = { box: true, outline: true, fill: true };
 const loadShow = () => {
@@ -182,6 +183,15 @@ export default function Annotator({ pid, iid }) {
     });
   };
 
+  // eraser: paint out part of the object being outlined (stray bits); stays out through later clicks, Undo restores
+  const eraseStroke = (points) =>
+    call("Erasing…", async () => {
+      const r = await api.post(`${base}/outline/erase`, { points, radius: BRUSH / view.s });
+      countClick();
+      setOutline((o) => ({ ...r, clicks: o.clicks }));
+      r.polygons.length ? suggest() : setSugg(null);
+    });
+
   const reset = () => {
     setOutline(EMPTY);
     setPending([]);
@@ -204,7 +214,7 @@ export default function Annotator({ pid, iid }) {
       setClosed(false);
       return setPoly((p) => p.slice(0, -1));
     }
-    if (!outline.polygons.length) return setPending((p) => p.slice(0, -1)); // nothing on the current object: drop the last box
+    if (!outline.clicks.length && !outline.box) return setPending((p) => p.slice(0, -1)); // nothing on the current object: drop the last box
     call("Undoing…", async () => {
       const r = await api.post(`${base}/outline/undo`);
       setOutline((o) => ({ ...r, clicks: o.clicks.slice(0, r.clicks) }));
@@ -328,6 +338,7 @@ export default function Annotator({ pid, iid }) {
         undo();
       } else if (k === "c" && ai) setTool("click");
       else if (k === "b" && ai) setTool("box");
+      else if (k === "e" && ai) setTool("erase");
       else if (k === "p") setTool("polygon");
       else if (k === "n") done();
       else if (k === "g") setShowGlow((v) => !v);
@@ -361,6 +372,10 @@ export default function Annotator({ pid, iid }) {
     if (xy[0] < 0 || xy[1] < 0 || xy[0] >= img.width || xy[1] >= img.height) return;
     if (tool === "box" && e.button === 0) setDrag({ box: true, a: xy, b: xy });
     else if (tool === "click" && (e.button === 0 || e.button === 2)) addClick(xy, e.button === 0 && !e.altKey);
+    else if (tool === "erase" && e.button === 0) {
+      if (!outline.clicks.length && !outline.box) return setError("The eraser works on the object you are outlining: click it or draw a box first");
+      setDrag({ erase: true, pts: [xy] });
+    }
     else if (tool === "polygon" && e.button === 0) {
       if (closed) {
         setPoly([xy]);
@@ -373,9 +388,11 @@ export default function Annotator({ pid, iid }) {
   const onMove = (e) => {
     if (drag?.pan) setView((v) => ({ ...v, x: drag.vx + e.clientX - drag.sx, y: drag.vy + e.clientY - drag.sy }));
     else if (drag?.box) setDrag((d) => ({ ...d, b: toImg(e) }));
+    else if (drag?.erase) setDrag((d) => ({ ...d, pts: [...d.pts, toImg(e)] }));
   };
   const onUp = () => {
     if (drag?.box && Math.abs(drag.a[0] - drag.b[0]) > 3 && Math.abs(drag.a[1] - drag.b[1]) > 3) finishBox(drag.a, drag.b);
+    if (drag?.erase) eraseStroke(drag.pts);
     setDrag(null);
   };
   const onWheel = (e) => {
@@ -413,6 +430,9 @@ export default function Annotator({ pid, iid }) {
               </button>
               <button className={tool === "box" ? "on" : ""} onClick={() => setTool("box")} title="Drag a box around the object (B)">
                 Box
+              </button>
+              <button className={tool === "erase" ? "on" : ""} onClick={() => setTool("erase")} title="Paint over stray bits of the outline to remove them; zoom in to erase finer (E)">
+                Erase
               </button>
             </>
           )}
@@ -489,6 +509,9 @@ export default function Annotator({ pid, iid }) {
                   vectorEffect="non-scaling-stroke"
                 />
               )}
+              {drag?.erase && (
+                <polyline points={pts(drag.pts)} fill="none" stroke="#ff4136" strokeOpacity={0.5} strokeWidth={(2 * BRUSH) / view.s} strokeLinecap="round" strokeLinejoin="round" />
+              )}
               {poly.length > 0 &&
                 (closed ? (
                   <polygon points={pts(poly)} fill="#00e5ff" fillOpacity={0.3} stroke="#00e5ff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -559,7 +582,7 @@ export default function Annotator({ pid, iid }) {
           <section>
             <h3>Label</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
-            {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Not the right part? Bigger / Smaller (Tab).</p>}
+            {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Not the right part? Bigger / Smaller (Tab). Stray bits? Erase (E).</p>}
             {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo drops the last box</p>}
             {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
             <div className="types">
@@ -624,7 +647,7 @@ export default function Annotator({ pid, iid }) {
             ))}
           </section>
           <p className="muted small">
-            Scroll to zoom · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · 1–9 pick a label · Esc clear · N next image
+            Scroll to zoom · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · C click · B box · E erase · P polygon · 1–9 pick a label · Esc clear · N next image
           </p>
         </aside>
       </div>

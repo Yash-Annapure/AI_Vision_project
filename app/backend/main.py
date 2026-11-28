@@ -386,7 +386,7 @@ def open_image(pid: str, iid: str):
 
 def shown(o, t0):
     smaller, bigger = o.can()
-    return dict(polygons=ai.polygons(o.mask) if o.mask is not None else [], clicks=len(o.pts), box=o.box,
+    return dict(polygons=ai.polygons(o.final()) if o.mask is not None else [], clicks=len(o.pts), box=o.box,
                 smaller=smaller, bigger=bigger, ms=int(1000 * (time.time() - t0)))
 
 
@@ -426,6 +426,20 @@ def undo(pid: str, iid: str):
     return shown(o, t0)
 
 
+class Stroke(BaseModel):
+    points: list[tuple[float, float]]
+    radius: float
+
+
+@app.post("/api/projects/{pid}/images/{iid}/outline/erase")
+def erase(pid: str, iid: str, s: Stroke):
+    """Eraser: paint out part of the outline in progress; the pixels stay out through later clicks, Undo restores."""
+    t0, o = time.time(), outline(pid, iid)
+    o.erase([(int(x), int(y)) for x, y in s.points], max(1, int(round(s.radius))))
+    log(pid, event="erase", image=iid, points=len(s.points))
+    return shown(o, t0)
+
+
 @app.post("/api/projects/{pid}/images/{iid}/outline/reset")
 def reset(pid: str, iid: str):
     end_outline(pid, iid)
@@ -435,13 +449,13 @@ def reset(pid: str, iid: str):
 # ---------- layer 3: type, and saving ----------
 
 def the_mask(pid, iid, polys):
-    """The manual polygon if one is sent (AI off), otherwise the current outline's mask."""
+    """The manual polygon if one is sent (AI off), otherwise the current outline's mask (erased parts and specks out)."""
     i, _ = image(pid, iid)
     if polys:
         return ai.fill(polys, i["height"], i["width"])
     if current.get("key") != (pid, iid) or current.get("outline") is None or current["outline"].mask is None:
         raise HTTPException(400, "nothing outlined on this image")
-    return current["outline"].mask
+    return current["outline"].final()
 
 
 def suggestions(pid, emb):
@@ -630,11 +644,12 @@ def saved_masks(pid, iid):
 def find(pid: str, iid: str):
     """On request: objects found from the project's label names (Grounding DINO + SAM), minus objects already saved;
     shown like the learning loop's proposals. Works on everyday objects, not on small defects (proposals-look)."""
-    t0, labels = time.time(), rjson(pdir(pid) / "project.json", {})["types"]
+    t0, proj = time.time(), rjson(pdir(pid) / "project.json", {})
+    labels, tidy = proj["types"], proj.get("detail", "whole") == "whole"
     if not labels:
         raise HTTPException(400, "add labels first: the AI looks for their names")
     saved = saved_masks(pid, iid)
-    out = [dict(label=t, polygons=ai.polygons(m), score=round(s, 3), mode="found") for t, m, s in ai.find(view(pid, iid), labels)
+    out = [dict(label=t, polygons=ai.polygons(m), score=round(s, 3), mode="found") for t, m, s in ai.find(view(pid, iid), labels, tidy)
            if m.any() and not any(ai.run.iou(m, sm) > 0.5 for sm in saved)]
     log(pid, event="find", image=iid, shown=len(out), seconds=round(time.time() - t0, 1))
     return dict(proposals=out)

@@ -173,8 +173,21 @@ with TestClient(main.app) as c:
         c.post(f"/api/projects/{f}/images/{fi}/outline/reset")
         areas[detail] = int(ai.fill(c.post(f"/api/projects/{f}/images/{fi}/outline/click", json=at).json()["polygons"], 2000, 2000).sum())
     print("first click on a candle, outline area in px:", areas)
-    assert areas["whole"] >= areas["small"] > 0
+    assert areas["whole"] >= 0.99 * areas["small"] > 0  # whole objects also drop specks, a few px
     assert c.post(f"/api/projects/{f}/detail", json=dict(detail="big")).status_code == 400
+    # eraser: a stroke across the bottom of the candle cuts off a strip; Undo restores. Auto-clean drops the strip as a
+    # speck for whole objects; small details keep it (on defects auto-clean removed real pieces, layer1-extras)
+    px = lambda r: int(ai.fill(r["polygons"], 2000, 2000).sum())
+    for detail, extra in (("small", 1), ("whole", 0)):
+        c.post(f"/api/projects/{f}/detail", json=dict(detail=detail))
+        c.post(f"/api/projects/{f}/images/{fi}/outline/reset")
+        start = c.post(f"/api/projects/{f}/images/{fi}/outline/click", json=at).json()
+        sy, sx = ai.fill(start["polygons"], 2000, 2000).nonzero()
+        stroke = [[int(sx.min()) - 5, int(sy.max()) - 10], [int(sx.max()) + 5, int(sy.max()) - 10]]
+        cut = c.post(f"/api/projects/{f}/images/{fi}/outline/erase", json=dict(points=stroke, radius=3)).json()
+        back = c.post(f"/api/projects/{f}/images/{fi}/outline/undo").json()
+        print(f"eraser ({detail}): outline area in px {px(start)} -> {px(cut)}, pieces {len(start['polygons'])} -> {len(cut['polygons'])}")
+        assert 0 < px(cut) < px(start) == px(back) and len(cut["polygons"]) == len(start["polygons"]) + extra
     # instructions: saved with the project, capped at 5000 characters
     c.post(f"/api/projects/{f}/instructions", json=dict(text="candle: include the wick" + "x" * 6000))
     ins = c.get(f"/api/projects/{f}").json()["instructions"]

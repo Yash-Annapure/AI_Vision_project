@@ -64,6 +64,24 @@ def fill(polys, H, W):
     return m.astype(bool)
 
 
+SPECK = 0.05  # ponytail: loose pieces under 5% of the biggest piece are specks; a per-project setting if real parts get lost
+
+
+def clean(mask, keep=()):
+    """Drop loose specks: separate pieces of the mask smaller than SPECK x its biggest piece, unless one of the
+    person's positive clicks lies on them. Big separate parts (an object split by a pole) stay; a small one stays once
+    clicked."""
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+    if n <= 2:
+        return mask
+    area = stats[:, cv2.CC_STAT_AREA]
+    ok = area >= SPECK * area[1:].max()
+    for x, y in keep:
+        ok[lab[y, x]] = True
+    ok[0] = False  # background
+    return ok[lab]
+
+
 # ---------- layer 1 ----------
 
 class CachedView(zoom.View):
@@ -116,11 +134,32 @@ class Outline:
 
     def __init__(self, view, detail="whole"):
         self.view, self.rule = view, FIRST.get(detail, "score")
+        self.tidy = self.rule == "score"  # specks dropped for whole objects only: on defects it removed real pieces (layer1-extras)
         self.pts, self.lbl, self.box, self.mask, self.prev, self.history = [], [], None, None, None, []
         self.cands = None  # (masks, logits) of the first click, smallest first; None once refined
+        self.erased = None  # pixels painted out with the eraser; they stay out through later clicks
 
     def _save(self):
-        self.history.append((list(self.pts), list(self.lbl), self.box, self.mask, self.prev, self.view.win, self.cands))
+        self.history.append((list(self.pts), list(self.lbl), self.box, self.mask, self.prev, self.view.win, self.cands,
+                             self.erased))
+
+    def final(self):
+        """What is shown and saved: SAM's mask minus the erased pixels, specks dropped (whole objects). SAM's own mask
+        stays as it is, since the next click and Bigger / Smaller build on it."""
+        if self.mask is None:
+            return None
+        m = self.mask & ~self.erased if self.erased is not None else self.mask
+        return clean(m, [p for p, ok in zip(self.pts, self.lbl) if ok]) if self.tidy else m
+
+    def erase(self, pts, r):
+        """Paint out part of the outline: a brush stroke through pts, r px either side. Undo brings it back."""
+        if self.mask is None:
+            return
+        self._save()
+        e = np.zeros(self.mask.shape, np.uint8) if self.erased is None else self.erased.astype(np.uint8)
+        for a, b in zip(pts, pts[1:] or pts):  # one point: a dot
+            cv2.line(e, a, b, 1, 2 * r)
+        self.erased = e.astype(bool)
 
     def _first(self, masks, lo, k=0):
         """Keep the 3 first-click candidates, smallest first; returns where mask k went."""
@@ -200,7 +239,7 @@ class Outline:
 
     def undo(self):
         if self.history:
-            self.pts, self.lbl, self.box, self.mask, self.prev, win, self.cands = self.history.pop()
+            self.pts, self.lbl, self.box, self.mask, self.prev, win, self.cands, self.erased = self.history.pop()
             if win is not None:
                 with LOCK:
                     self.view.look(win)
@@ -282,10 +321,11 @@ def to_label(word, labels):
     return hits[0] if len(hits) == 1 else None
 
 
-def find(view, labels):
+def find(view, labels, tidy=True):
     """Objects found from the project's label names (experiments/proposals-look): Grounding DINO boxes, each turned
     into an outline by SAM as a box prompt on the whole-image reading (already read ahead when the image opened, so
-    each outline is one quick mask, no new reading). Grounding DINO loads on first use only. [(label, mask, score)]"""
+    each outline is one quick mask, no new reading); specks dropped if tidy (whole objects). Grounding DINO loads on
+    first use only. [(label, mask, score)]"""
     with LOCK:
         if "names" not in _models:
             _models["names"] = proposals.Proposer(DEVICE)  # about 0.7 GB, downloaded on first use
@@ -296,7 +336,7 @@ def find(view, labels):
             label = to_label(word, labels)
             if label is not None:
                 masks, _, _ = view.predict([], [], multi=False, box=tuple(int(round(v)) for v in box))
-                out.append((label, masks[0], score))
+                out.append((label, clean(masks[0]) if tidy else masks[0], score))
         if win is not None:
             view.look(win)  # back to the window of an outline in progress (cached: no pass)
     return out
@@ -362,6 +402,11 @@ def selftest():
     m[:] = False
     m[30, 30:32] = True  # a 2 px sliver
     assert polygons(m) and len(polygons(m)[0]) == 4  # still exported with a shape
+    m[:] = False
+    m[5:25, 5:25], m[40, 50] = True, True  # a 400 px object and a 1 px speck
+    assert clean(m).sum() == 400 and clean(m, [(50, 40)]).sum() == 401  # the speck goes; kept once clicked
+    m[30:45, 5:20] = True  # a second big part (225 px), e.g. the object behind a pole: stays
+    assert clean(m).sum() == 625
     e = lambda v: np.array(v, float) / np.linalg.norm(v)
     saved = [("a", e([1, 0])), ("b", e([0, 1]))]
     ranked, pre, rec, new = suggest(e([1, 0.1]), ["c", "b", "a"], saved, [])
