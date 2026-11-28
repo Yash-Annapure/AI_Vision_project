@@ -403,9 +403,21 @@ def end_outline(pid, iid):
 
 @app.post("/api/projects/{pid}/images/{iid}/open")
 def open_image(pid: str, iid: str):
-    """The person opened an image: read it whole in the background, so clicks don't wait for it later."""
-    threading.Thread(target=view(pid, iid).read_whole, daemon=True).start()
+    """The person opened an image: read it whole in the background, so clicks don't wait for it later. Only the image
+    opened last is read: paging quickly through images skips the ones left behind instead of queueing a SAM pass for
+    each (measured: they piled up 0.5-1.7 s each and slowed every other request)."""
+    opened["last"] = (pid, iid)
+
+    def ahead():
+        with ai.LOCK:  # one reading at a time; by the time this one's turn comes, the person may have moved on
+            if opened["last"] == (pid, iid):
+                view(pid, iid).read_whole()
+
+    threading.Thread(target=ahead, daemon=True).start()
     return dict(ok=True)
+
+
+opened = {"last": None}  # the image opened most recently: the only one worth reading ahead
 
 
 def shown(o, t0):

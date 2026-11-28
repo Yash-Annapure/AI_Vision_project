@@ -6,6 +6,7 @@ const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
 const EMPTY = { polygons: [], clicks: [], box: null, smaller: false, bigger: false };
 const GREY = "#9aa0a6"; // hidden objects, wherever they show
+const lastProject = {}; // project data per id, kept between images: paging shows the next image at once, no Loading page
 // the eraser's cursor: a ring the size of the brush (radius r screen px), white and black so it shows on any image
 const brushCursor = (r) =>
   `url("data:image/svg+xml,${encodeURIComponent(
@@ -69,7 +70,7 @@ const numbered = (names) => {
 
 export default function Annotator({ pid, iid }) {
   const ai = aiMode(pid);
-  const [project, setProject] = useState(null);
+  const [project, setProject] = useState(() => lastProject[pid] || null); // drawn at once from the last image's data, refreshed below
   const [anns, setAnns] = useState([]);
   const [outline, setOutline] = useState(EMPTY); // layer 1's outline of the object being annotated
   const [poly, setPoly] = useState([]); // manual polygon (AI off, or the polygon tool)
@@ -142,6 +143,10 @@ export default function Annotator({ pid, iid }) {
       api.post(`${base}/outline/reset`).catch(() => {});
     };
   }, [pid, iid]);
+
+  useEffect(() => {
+    if (project) lastProject[pid] = project; // every change (a label added here, the refresh) carries over to the next image
+  }, [pid, project]);
 
   const fit = useCallback(() => {
     if (!img || !stage.current) return;
