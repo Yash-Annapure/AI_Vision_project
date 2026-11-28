@@ -201,11 +201,15 @@ with TestClient(main.app) as c:
     assert c.post(erase_url, json=across).json() == dict(changed=1, removed=0)
     a1 = c.get(saved_url).json()[0]
     assert a1["erased"] and a1["area"] < a0["area"] and len(a1["polygons"]) == len(a0["polygons"]) + 1  # split, both halves kept
-    c.post(f"{erase_url}/undo")
+    undo_url = f"/api/projects/{f}/images/{fi}/saved/undo"
+    c.post(undo_url)
     assert c.get(saved_url).json()[0] == a0
     assert c.post(erase_url, json=dict(points=[[x0 + w0 // 2, y0 + h0 // 2]], radius=5000)).json()["removed"] == 1
-    assert not c.get(saved_url).json() and c.post(f"{erase_url}/undo").json()["restored"] == 1
-    assert c.get(saved_url).json() == [a0] and c.post(f"{erase_url}/undo").json()["restored"] == 0
+    assert not c.get(saved_url).json() and c.post(undo_url).json()["restored"] == 1
+    assert c.get(saved_url).json() == [a0] and c.post(undo_url).json()["restored"] == 0
+    c.delete(f"/api/projects/{f}/annotations/{a0['id']}")  # delete at once, Undo brings it back with its files
+    assert not c.get(saved_url).json() and c.post(undo_url).json()["restored"] == 1
+    assert c.get(saved_url).json() == [a0] and (main.DATA / f / "masks" / f"{a0['id']}.png").exists()
     # instructions: saved with the project, capped at 5000 characters
     c.post(f"/api/projects/{f}/instructions", json=dict(text="candle: include the wick" + "x" * 6000))
     ins = c.get(f"/api/projects/{f}").json()["instructions"]

@@ -21,10 +21,14 @@ const loadShow = () => {
   }
 };
 
-// tag: "car 2" over the top-left corner; hot: the row under the mouse (drawn thick); faded: another row is under the mouse
-function Shape({ polys, color, show, fill = 0.25, dash, tag, s = 1, hot, faded }) {
+const bounds = (polys) => {
   const xy = polys.flat();
-  const b = xy.length ? [Math.min(...xy.map((p) => p[0])), Math.min(...xy.map((p) => p[1])), Math.max(...xy.map((p) => p[0])), Math.max(...xy.map((p) => p[1]))] : null;
+  return xy.length ? [Math.min(...xy.map((p) => p[0])), Math.min(...xy.map((p) => p[1])), Math.max(...xy.map((p) => p[0])), Math.max(...xy.map((p) => p[1]))] : null;
+};
+
+// hot: the row under the mouse (drawn thick); faded: another row is under the mouse. The tags are drawn separately, above every shape.
+function Shape({ polys, color, show, fill = 0.25, dash, hot, faded }) {
+  const b = bounds(polys);
   const w = hot ? 4 : 2;
   return (
     <g opacity={faded ? 0.15 : 1}>
@@ -33,14 +37,29 @@ function Shape({ polys, color, show, fill = 0.25, dash, tag, s = 1, hot, faded }
           <polygon key={j} points={pts(pl)} fill={show.fill ? color : "none"} fillOpacity={fill} stroke={show.outline ? color : "none"} strokeDasharray={dash} strokeWidth={w} vectorEffect="non-scaling-stroke" />
         ))}
       {show.box && b && <rect x={b[0]} y={b[1]} width={b[2] - b[0]} height={b[3] - b[1]} fill="none" stroke={color} strokeDasharray={dash} strokeWidth={w - 0.5} vectorEffect="non-scaling-stroke" />}
-      {tag && b && (
-        <text x={b[0]} y={b[1] - 4 / s} fontSize={(hot ? 16 : 13) / s} fill={color} stroke="black" strokeWidth={0.4 / s}>
-          {tag}
-        </text>
-      )}
     </g>
   );
 }
+
+// a label tag as a filled chip above the object's top-left corner (inside it at the image's top edge), so the text
+// stays readable on any photo; black or white text, whichever contrasts more with the label colour
+function Chip({ x, y, text, color, size, s }) {
+  const pad = 3 / s,
+    h = size + 2 * pad,
+    top = y - h < 0 ? y : y - h;
+  return (
+    <>
+      <rect x={x} y={top} width={text.length * size * 0.62 + 2 * pad} height={h} rx={2 / s} fill={color} />
+      <text x={x + pad} y={top + h - pad - size * 0.18} fontSize={size} fill={ink(color)}>
+        {text}
+      </text>
+    </>
+  );
+}
+const ink = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000" : "#fff"; // WCAG relative luminance
+};
 
 // car 1, car 2, ...: tells objects with the same label apart, in the lists and on the image
 const numbered = (names) => {
@@ -66,6 +85,13 @@ export default function Annotator({ pid, iid }) {
   const [drag, setDrag] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState(""); // what just happened, e.g. "Deleted car 3 · Undo (Ctrl+Z)"; clears itself
+  const noticeTimer = useRef(0);
+  const tell = (text) => {
+    setNotice(text);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(""), 6000);
+  };
   const [newType, setNewType] = useState("");
   const [proposed, setProposed] = useState([]); // outlines from the learning loop or found from label names, to accept or reject
   const [pending, setPending] = useState([]); // earlier outlines waiting for the label: draw many boxes, label once
@@ -205,6 +231,7 @@ export default function Annotator({ pid, iid }) {
       const r = await api.post(`${base}/erase`, { points, radius: brush / view.s, skip: [...hidden] });
       if (!r.changed) return setError(`No saved outline under the brush${proposed.length ? " (accept a proposal first to erase from it)" : ""}`);
       setAnns(await api.get(`${base}/annotations`));
+      tell(`Erased from ${r.changed} object${r.changed > 1 ? "s" : ""}${r.removed ? `, ${r.removed} removed` : ""} · Undo (Ctrl+Z)`);
     });
 
   const reset = () => {
@@ -233,7 +260,11 @@ export default function Annotator({ pid, iid }) {
     if (!busyObject)
       // nothing being outlined: undo the last eraser stroke on saved objects
       return call("Undoing…", async () => {
-        if ((await api.post(`${base}/erase/undo`)).restored) setAnns(await api.get(`${base}/annotations`));
+        const { restored } = await api.post(`${base}/saved/undo`);
+        if (restored) {
+          setAnns(await api.get(`${base}/annotations`));
+          tell(`Restored ${restored} object${restored > 1 ? "s" : ""}`);
+        }
       });
     call("Undoing…", async () => {
       const r = await api.post(`${base}/outline/undo`);
@@ -325,7 +356,13 @@ export default function Annotator({ pid, iid }) {
       if (!r.proposals.length) setError("Nothing found from the label names. Works best on everyday objects.");
     });
 
-  const remove = (id) => api.del(`/projects/${pid}/annotations/${id}`).then(() => setAnns((x) => x.filter((a) => a.id !== id)));
+  // deleted at once, Undo brings it back (an undo keeps routine removals fast; "are you sure?" gets clicked through)
+  const remove = (id, name) =>
+    api
+      .del(`/projects/${pid}/annotations/${id}`)
+      .then(() => setAnns((x) => x.filter((a) => a.id !== id)))
+      .then(() => tell(`Deleted ${name} · Undo (Ctrl+Z)`))
+      .catch((e) => setError(e.message));
 
   const addType = async (e) => {
     e.preventDefault();
@@ -440,7 +477,7 @@ export default function Annotator({ pid, iid }) {
         <span className="muted">
           Image {position} of {project.images.length} · {img.name}
         </span>
-        <span className={error ? "error" : "muted"}>{error || busy || (ai ? "AI assistance on" : "AI assistance off: manual drawing")}</span>
+        <span className={error ? "error" : "muted"}>{error || busy || notice || (ai ? "AI assistance on" : "AI assistance off: manual drawing")}</span>
         <div className="tools">
           {neighbour(-1) && <button onClick={() => go(pid, neighbour(-1).id)}>Previous</button>}
           <button className="primary" onClick={done} title="Done with this image (N)">
@@ -524,11 +561,28 @@ export default function Annotator({ pid, iid }) {
             {ai && showGlow && !flip && l2?.glow && <img className="glow" src={`data:image/png;base64,${l2.glow}`} width={img.width} height={img.height} draggable={false} alt="" />}
             <svg ref={svg} width={img.width} height={img.height} viewBox={`0 0 ${img.width} ${img.height}`}>
               {anns.map((a, i) => (!hidden.has(a.id) || lit === `a${a.id}`) && (
-                <Shape key={a.id} polys={a.polygons} color={tint(a)} show={show} tag={annTag[i]} s={view.s} hot={lit === `a${a.id}`} faded={lit && lit !== `a${a.id}`} />
+                <Shape key={a.id} polys={a.polygons} color={tint(a)} show={show} hot={lit === `a${a.id}`} faded={lit && lit !== `a${a.id}`} />
               ))}
               {proposed.map((p, j) => (
-                <Shape key={`p${j}`} polys={p.polygons} color={color(p.label)} show={show} fill={0.08} dash="6 4" tag={propTag[j]} s={view.s} hot={lit === `p${j}`} faded={lit && lit !== `p${j}`} />
+                <Shape key={`p${j}`} polys={p.polygons} color={color(p.label)} show={show} fill={0.08} dash="6 4" hot={lit === `p${j}`} faded={lit && lit !== `p${j}`} />
               ))}
+              {/* tags in one layer above every outline, so no outline covers a tag; the hovered one on top */}
+              {[
+                ...anns.map((a, i) => ({ k: `a${a.id}`, polys: a.polygons, text: annTag[i], color: tint(a), off: hidden.has(a.id) })),
+                ...proposed.map((p, j) => ({ k: `p${j}`, polys: p.polygons, text: propTag[j], color: color(p.label) })),
+              ]
+                .filter((c) => !c.off || lit === c.k)
+                .sort((x, y) => (x.k === lit) - (y.k === lit))
+                .map((c) => {
+                  const b = bounds(c.polys);
+                  return (
+                    b && (
+                      <g key={`t${c.k}`} opacity={lit && lit !== c.k ? 0.15 : 1}>
+                        <Chip x={b[0]} y={b[1]} text={c.text} color={c.color} size={(lit === c.k ? 16 : 13) / view.s} s={view.s} />
+                      </g>
+                    )
+                  );
+                })}
               {pending.map((pl, j) => (
                 <Shape key={`w${j}`} polys={pl} color="#00e5ff" show={show} fill={0.3} />
               ))}
@@ -636,7 +690,7 @@ export default function Annotator({ pid, iid }) {
                   const all = ids.every((id) => hidden.has(id));
                   return (
                     <button key={t} onClick={() => hideAll(ids, !all)} title={`Hide or show every ${t} on this image`}>
-                      <span style={{ color: all ? GREY : color(t) }}>■</span> {all ? "show" : "hide"} all {t} ({ids.length})
+                      <span style={{ color: all ? GREY : color(t) }} aria-hidden="true">■</span> {all ? "show" : "hide"} all {t} ({ids.length})
                     </button>
                   );
                 })}
@@ -644,11 +698,13 @@ export default function Annotator({ pid, iid }) {
             )}
             {anns.map((a, i) => (
               <div key={a.id} className="saved" {...look(`a${a.id}`)} style={{ opacity: hidden.has(a.id) ? 0.5 : 1 }}>
-                <span style={{ color: tint(a) }}>■</span> {annTag[i]}
+                <span style={{ color: tint(a) }} aria-hidden="true">■</span> {annTag[i]}
                 <button onClick={() => toggleHide(a.id)} title="Hide or show on the image (hovering the row still shows it)">
                   {hidden.has(a.id) ? "show" : "hide"}
                 </button>
-                <button onClick={() => remove(a.id)} title="Delete">✕</button>
+                <button onClick={() => remove(a.id, annTag[i])} title="Delete (Undo brings it back)" aria-label={`Delete ${annTag[i]}`}>
+                  ✕
+                </button>
               </div>
             ))}
           </section>
@@ -657,14 +713,14 @@ export default function Annotator({ pid, iid }) {
               <h3>Proposed ({proposed.length})</h3>
               {proposed.map((p, j) => (
                 <div key={j} className="saved" {...look(`p${j}`)}>
-                  <span style={{ color: color(p.label) }}>▭</span> {propTag[j]}{" "}
+                  <span style={{ color: color(p.label) }} aria-hidden="true">▭</span> {propTag[j]}{" "}
                   <span className="muted">
                     {Math.round(p.score * 100)}% · {p.mode === "found" ? "from name" : "learning loop"}
                   </span>
-                  <button onClick={() => accept(p)} title="Accept this outline and label">
+                  <button onClick={() => accept(p)} title="Accept this outline and label" aria-label={`Accept ${propTag[j]}`}>
                     ✓
                   </button>
-                  <button onClick={() => reject(p)} title="Reject">
+                  <button onClick={() => reject(p)} title="Reject" aria-label={`Reject ${propTag[j]}`}>
                     ✕
                   </button>
                 </div>

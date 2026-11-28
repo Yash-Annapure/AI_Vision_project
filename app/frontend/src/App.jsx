@@ -164,6 +164,7 @@ function Labels({ pid, p, setP, setError }) {
           <span className="muted">{p.label_counts?.[t] || 0}</span>
           <button
             title="Rename (renaming onto another label merges them)"
+            aria-label={`Rename ${t}`}
             onClick={() => {
               setEditing(t);
               setNewName(t);
@@ -171,7 +172,7 @@ function Labels({ pid, p, setP, setError }) {
           >
             ✎
           </button>
-          <button title="Delete (only if unused)" onClick={() => apply(api.del(`/projects/${pid}/types/${encodeURIComponent(t)}`))}>
+          <button title="Delete (only if unused)" aria-label={`Delete ${t}`} onClick={() => apply(api.del(`/projects/${pid}/types/${encodeURIComponent(t)}`))}>
             ✕
           </button>
         </div>

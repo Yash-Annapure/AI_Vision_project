@@ -538,11 +538,16 @@ def annotations(pid: str, iid: str):
 
 @app.delete("/api/projects/{pid}/annotations/{aid}")
 def delete(pid: str, aid: str):
+    """Delete a saved object at once; Undo brings it back (no "are you sure?": an undo keeps routine removals fast)."""
     d = pdir(pid)
     with FILES:
         anns = rjson(d / "annotations.json", [])
+        k = next((k for k, a in enumerate(anns) if a["id"] == aid), None)
+        mask, emb = d / "masks" / f"{aid}.png", d / "emb" / f"{aid}.npy"
+        if k is not None and mask.exists() and emb.exists():
+            saved_undo.setdefault((pid, anns[k]["image"]), []).append([(k, anns[k], np.array(Image.open(mask)) > 0, np.load(emb))])
         wjson(d / "annotations.json", [a for a in anns if a["id"] != aid])
-    for f in (d / "masks" / f"{aid}.png", d / "emb" / f"{aid}.npy"):
+    for f in (mask, emb):
         f.unlink(missing_ok=True)
     log(pid, event="delete", annotation=aid)
     return dict(ok=True)
@@ -554,7 +559,7 @@ class SavedStroke(BaseModel):
     skip: list[str] = []  # hidden objects: left as they are
 
 
-erased_saved = {}  # (project, image) -> eraser strokes on saved objects, each [(index, object, mask, features)] as before
+saved_undo = {}  # (project, image) -> changes to saved objects (eraser strokes, deletes), each [(index, object, mask, features)] as before
 
 
 @app.post("/api/projects/{pid}/images/{iid}/erase")
@@ -583,16 +588,16 @@ def erase_saved(pid: str, iid: str, s: SavedStroke):
             keep.append({**a, **shape_of(m), "erased": True})
         if before:
             wjson(d / "annotations.json", keep)
-            erased_saved.setdefault((pid, iid), []).append(before)
+            saved_undo.setdefault((pid, iid), []).append(before)
     log(pid, event="erase_saved", image=iid, changed=len(before), removed=removed)
     return dict(changed=len(before), removed=removed)
 
 
-@app.post("/api/projects/{pid}/images/{iid}/erase/undo")
-def undo_erase_saved(pid: str, iid: str):
-    """Undo the last eraser stroke on saved objects: each comes back as it was, in its old place in the list.
-    ponytail: the strokes are kept in memory only, so a server restart ends Undo for them."""
-    strokes = erased_saved.get((pid, iid))
+@app.post("/api/projects/{pid}/images/{iid}/saved/undo")
+def undo_saved(pid: str, iid: str):
+    """Undo the last change to saved objects on this image (an eraser stroke or a delete): each comes back as it was,
+    in its old place in the list. ponytail: kept in memory only, so a server restart ends Undo for them."""
+    strokes = saved_undo.get((pid, iid))
     if not strokes:
         return dict(restored=0)
     d, olds = pdir(pid), strokes.pop()
@@ -604,7 +609,7 @@ def undo_erase_saved(pid: str, iid: str):
             np.save(d / "emb" / f"{a['id']}.npy", emb)
             anns.insert(k, a)
         wjson(d / "annotations.json", anns)
-    log(pid, event="undo_erase_saved", image=iid, restored=len(olds))
+    log(pid, event="undo_saved", image=iid, restored=len(olds))
     return dict(restored=len(olds))
 
 
