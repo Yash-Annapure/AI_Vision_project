@@ -62,6 +62,8 @@ details.panel summary { cursor: pointer; }
 .annotator { display: flex; flex-direction: column; height: 100vh; }
 .annotator header { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
 .annotator header > span { flex: 1; min-width: 160px; }
+.notice { display: inline-flex; align-items: center; gap: 10px; color: var(--text); background: #12414a; border: 1px solid var(--accent); border-radius: 6px; padding: 2px 3px 2px 10px; }
+.notice button { margin: 0; padding: 2px 10px; min-height: 24px; }
 .tools { display: flex; align-items: center; }
 .work { display: flex; flex: 1; min-height: 0; }
 .stage { flex: 1; position: relative; overflow: hidden; background: #0b0c0f; user-select: none; }

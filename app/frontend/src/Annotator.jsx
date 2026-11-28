@@ -85,12 +85,14 @@ export default function Annotator({ pid, iid }) {
   const [drag, setDrag] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState(""); // what just happened, e.g. "Deleted car 3 · Undo (Ctrl+Z)"; clears itself
+  // what just happened to saved objects, e.g. "Deleted car 3" with an Undo button next to it; clears itself after 8 s
+  const [notice, setNotice] = useState(null); // { text, undo }
   const noticeTimer = useRef(0);
-  const tell = (text) => {
-    setNotice(text);
+  const tell = (text, undo = false) => {
+    setError("");
+    setNotice({ text, undo });
     clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(""), 6000);
+    noticeTimer.current = setTimeout(() => setNotice(null), 8000);
   };
   const [newType, setNewType] = useState("");
   const [proposed, setProposed] = useState([]); // outlines from the learning loop or found from label names, to accept or reject
@@ -231,7 +233,7 @@ export default function Annotator({ pid, iid }) {
       const r = await api.post(`${base}/erase`, { points, radius: brush / view.s, skip: [...hidden] });
       if (!r.changed) return setError(`No saved outline under the brush${proposed.length ? " (accept a proposal first to erase from it)" : ""}`);
       setAnns(await api.get(`${base}/annotations`));
-      tell(`Erased from ${r.changed} object${r.changed > 1 ? "s" : ""}${r.removed ? `, ${r.removed} removed` : ""} · Undo (Ctrl+Z)`);
+      tell(`Erased from ${r.changed} object${r.changed > 1 ? "s" : ""}${r.removed ? `, ${r.removed} removed` : ""}`, true);
     });
 
   const reset = () => {
@@ -251,21 +253,22 @@ export default function Annotator({ pid, iid }) {
     reset();
   };
 
+  // the last change to saved objects (a delete or an eraser stroke) undone; also the notice's Undo button
+  const undoSaved = () =>
+    call("Undoing…", async () => {
+      const { restored } = await api.post(`${base}/saved/undo`);
+      if (restored) {
+        setAnns(await api.get(`${base}/annotations`));
+        tell(`Restored ${restored} object${restored > 1 ? "s" : ""}`);
+      }
+    });
   const undo = () => {
     if (poly.length) {
       setClosed(false);
       return setPoly((p) => p.slice(0, -1));
     }
     if (!busyObject && pending.length) return setPending((p) => p.slice(0, -1)); // nothing on the current object: drop the last box
-    if (!busyObject)
-      // nothing being outlined: undo the last eraser stroke on saved objects
-      return call("Undoing…", async () => {
-        const { restored } = await api.post(`${base}/saved/undo`);
-        if (restored) {
-          setAnns(await api.get(`${base}/annotations`));
-          tell(`Restored ${restored} object${restored > 1 ? "s" : ""}`);
-        }
-      });
+    if (!busyObject) return undoSaved(); // nothing being outlined: undo the last change to saved objects
     call("Undoing…", async () => {
       const r = await api.post(`${base}/outline/undo`);
       setOutline((o) => ({ ...r, clicks: o.clicks.slice(0, r.clicks) }));
@@ -361,7 +364,7 @@ export default function Annotator({ pid, iid }) {
     api
       .del(`/projects/${pid}/annotations/${id}`)
       .then(() => setAnns((x) => x.filter((a) => a.id !== id)))
-      .then(() => tell(`Deleted ${name} · Undo (Ctrl+Z)`))
+      .then(() => tell(`Deleted ${name}`, true))
       .catch((e) => setError(e.message));
 
   const addType = async (e) => {
@@ -383,10 +386,13 @@ export default function Annotator({ pid, iid }) {
   useEffect(() => {
     const down = (e) => {
       if (e.target.tagName === "INPUT") return;
+      // a button reached with the keyboard: Enter / Space press it, Tab moves on (not Save, pan or Bigger)
+      if (e.target.matches?.("button:focus-visible") && ["Enter", " "].includes(e.key)) return;
       const k = e.key.toLowerCase();
       if (e.key === "Enter") save();
       else if (e.key === "Escape") cancel();
-      else if (e.key === "Tab") {
+      else if (e.key === "Tab" && (outline.smaller || outline.bigger)) {
+        // Tab steps Bigger / Smaller only while they apply; otherwise it moves keyboard focus as usual
         e.preventDefault();
         stepMask(!e.shiftKey);
       }
@@ -477,7 +483,24 @@ export default function Annotator({ pid, iid }) {
         <span className="muted">
           Image {position} of {project.images.length} · {img.name}
         </span>
-        <span className={error ? "error" : "muted"}>{error || busy || notice || (ai ? "AI assistance on" : "AI assistance off: manual drawing")}</span>
+        <span className={error ? "error" : "muted"}>
+          {error ||
+            busy ||
+            (notice ? (
+              <span className="notice" role="status">
+                {notice.text}
+                {notice.undo && (
+                  <button onClick={undoSaved} title="Undo (Ctrl+Z when nothing is being outlined)">
+                    Undo
+                  </button>
+                )}
+              </span>
+            ) : ai ? (
+              "AI assistance on"
+            ) : (
+              "AI assistance off: manual drawing"
+            ))}
+        </span>
         <div className="tools">
           {neighbour(-1) && <button onClick={() => go(pid, neighbour(-1).id)}>Previous</button>}
           <button className="primary" onClick={done} title="Done with this image (N)">
