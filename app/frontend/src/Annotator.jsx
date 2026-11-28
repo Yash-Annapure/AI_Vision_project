@@ -6,6 +6,33 @@ const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
 const EMPTY = { polygons: [], clicks: [], box: null, smaller: false, bigger: false };
 const GREY = "#9aa0a6"; // hidden objects, wherever they show
+const DOCK = 120; // px at the bottom of the stage kept for the floating dock and its options bar when fitting the image
+// tools in the dock: [key, name, shortcut, what the options bar says, needs AI]
+const TOOLS = [
+  ["hand", "Hand", "H", "Drag to move the image · scroll to zoom · Space pans with any tool"],
+  ["click", "Click", "C", "Left click adds · right click removes", true],
+  ["box", "Box", "B", "Drag a box · click adds a missed part · a new box over it redraws it", true],
+  ["erase", "Erase", "E", "Paint over outlines to remove those parts", true],
+  ["polygon", "Polygon", "P", "Click points · click the first point to close"],
+];
+const TOOL_HINT = Object.fromEntries(TOOLS.map((t) => [t[0], t[3]]));
+// line icons drawn for the dock (24 px grid, stroke follows the text colour); no icon library needed
+const ICONS = {
+  hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11.5V5a1.5 1.5 0 0 1 3 0v6.5M14 11.5V7a1.5 1.5 0 0 1 3 0v7a6 6 0 0 1-6 6h-.6a5.5 5.5 0 0 1-4.5-2.4L3.6 14a1.5 1.5 0 0 1 2.4-1.8L8 14.5"/>',
+  click: '<path d="M5 3l6.5 16 2.3-6.7L20.5 10z"/>',
+  box: '<rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2.5"/><rect x="2.5" y="3.5" width="3" height="3"/><rect x="18.5" y="17.5" width="3" height="3"/>',
+  erase: '<path d="M7 20h11"/><path d="M5.6 13.4l7.1-7.1a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19H8.4l-2.8-2.8a2 2 0 0 1 0-2.8z"/><path d="M9.5 9.5l5 5"/>',
+  polygon: '<path d="M5 18L4 8l8-5 8 6-3 10z"/><circle cx="5" cy="18" r="1.4" fill="currentColor"/><circle cx="12" cy="3" r="1.4" fill="currentColor"/><circle cx="20" cy="9" r="1.4" fill="currentColor"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  clear: '<path d="M6 6l12 12M18 6L6 18"/>',
+  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  ai: '<path d="M11 3l1.7 4.8L17.5 9.5l-4.8 1.7L11 16l-1.7-4.8L4.5 9.5l4.8-1.7z"/><path d="M18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+};
+const Icon = ({ k }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[k] }} />
+);
 const lastProject = {}; // project data per id, kept between images: paging shows the next image at once, no Loading page
 // the eraser's cursor: a ring the size of the brush (radius r screen px), white and black so it shows on any image
 const brushCursor = (r) =>
@@ -156,8 +183,9 @@ export default function Annotator({ pid, iid }) {
   const fit = useCallback(() => {
     if (!img || !stage.current) return;
     const r = stage.current.getBoundingClientRect();
-    const s = Math.min(r.width / img.width, r.height / img.height) * 0.98;
-    setView({ s, x: (r.width - img.width * s) / 2, y: (r.height - img.height * s) / 2 });
+    const h = r.height - DOCK; // the image fits above the floating dock, so the dock never covers it at first
+    const s = Math.min(r.width / img.width, h / img.height) * 0.98;
+    setView({ s, x: (r.width - img.width * s) / 2, y: (h - img.height * s) / 2 });
   }, [img]);
   useEffect(fit, [fit]);
 
@@ -436,7 +464,8 @@ export default function Annotator({ pid, iid }) {
       else if ((e.ctrlKey || e.metaKey) && k === "z") {
         e.preventDefault();
         undo();
-      } else if (k === "c" && ai) setTool("click");
+      } else if (k === "h") setTool("hand");
+      else if (k === "c" && ai) setTool("click");
       else if (k === "b" && ai) setTool("box");
       else if (k === "e" && ai) setTool("erase");
       else if (e.key === "[" || e.key === "]") sizeBrush(e.key === "]" ? 1.5 : 1 / 1.5);
@@ -465,7 +494,7 @@ export default function Annotator({ pid, iid }) {
 
   const onDown = (e) => {
     if (!img) return;
-    if (e.button === 1 || space.current) {
+    if (e.button === 1 || space.current || (tool === "hand" && e.button === 0)) {
       e.preventDefault();
       return setDrag({ pan: true, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y });
     }
@@ -494,14 +523,19 @@ export default function Annotator({ pid, iid }) {
     if (drag?.erase) eraseStroke(drag.pts);
     setDrag(null);
   };
-  const onWheel = (e) => {
-    const r = stage.current.getBoundingClientRect();
-    const mx = e.clientX - r.left;
-    const my = e.clientY - r.top;
+  // zoom by factor f around a point of the stage (the mouse for scrolling, the middle for the zoom buttons)
+  const zoomAt = (f, mx, my) =>
     setView((v) => {
-      const s = Math.min(40, Math.max(0.05, v.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+      const s = Math.min(40, Math.max(0.05, v.s * f));
       return { s, x: mx - ((mx - v.x) * s) / v.s, y: my - ((my - v.y) * s) / v.s };
     });
+  const onWheel = (e) => {
+    const r = stage.current.getBoundingClientRect();
+    zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top);
+  };
+  const zoomBy = (f) => {
+    const r = stage.current.getBoundingClientRect();
+    zoomAt(f, r.width / 2, r.height / 2);
   };
 
   if (!project) return <div className="page">{error || "Loading…"}</div>;
@@ -547,60 +581,12 @@ export default function Annotator({ pid, iid }) {
         </div>
       </header>
       <div className="work">
-        {/* layout after CVAT's editor: tools in a bar on the left, the image in the middle, labels and objects on the right */}
-        <nav className="toolbar">
-          {ai && (
-            <>
-              <button className={tool === "click" ? "on" : ""} onClick={() => setTool("click")} title="Left click: add · right click: remove (C)">
-                Click
-              </button>
-              <button className={tool === "box" ? "on" : ""} onClick={() => setTool("box")} title="Drag a box around the object; a box over the same object redraws it; a plain click adds a missed part, right click removes one (B)">
-                Box
-              </button>
-              <button
-                className={tool === "erase" ? "on" : ""}
-                onClick={() => setTool("erase")}
-                title="Paint over outlines to remove those parts, like paint: the object being outlined, or else saved objects under the brush (hidden ones are left alone). Undo restores (E)"
-              >
-                Erase
-              </button>
-              {tool === "erase" && (
-                <label className="brush" title="Brush size ([ and ]); zoom in to erase finer">
-                  size
-                  <input type="range" min={3} max={60} value={brush} onChange={(e) => setBrush(+e.target.value)} />
-                </label>
-              )}
-            </>
-          )}
-          <button className={tool === "polygon" ? "on" : ""} onClick={() => setTool("polygon")} title="Draw by hand: click points, click the first point to close (P)">
-            Polygon
-          </button>
-          <hr />
-          <button onClick={undo} title="Undo (Ctrl+Z)">Undo</button>
-          <button onClick={cancel} title="Start this object again (Esc)">Clear</button>
-          <button onClick={fit} title="Fit the image (F)">Fit</button>
-          {ai && project.types.length > 0 && (
-            <>
-              <hr />
-              <button onClick={findLabels} disabled={!!busy} title="Look for objects matching your label names (best on everyday objects)">
-                Find my labels
-              </button>
-            </>
-          )}
-          {(outline.smaller || outline.bigger) && (
-            <>
-              <hr />
-              <button onClick={() => stepMask(true)} disabled={!outline.bigger} title="SAM's next bigger outline, e.g. the whole object instead of a part (Tab)">
-                Bigger
-              </button>
-              <button onClick={() => stepMask(false)} disabled={!outline.smaller} title="SAM's next smaller outline (Shift+Tab)">
-                Smaller
-              </button>
-            </>
-          )}
-        </nav>
+        {/* the image fills the middle; tools float over it in a dock at the bottom (picked from three drafts: like Figma
+            and tldraw), the active tool's options in a small bar just above, zoom at the bottom right. The overlays sit
+            beside the stage, not inside it, so a click on them never reaches the image as an outline click. */}
+        <div className="canvas">
         <div
-          className={`stage tool-${tool}`}
+          className={`stage tool-${tool}${drag?.pan ? " panning" : ""}`}
           style={tool === "erase" ? { cursor: brushCursor(brush) } : undefined}
           ref={stage}
           onMouseDown={onDown}
@@ -679,6 +665,62 @@ export default function Annotator({ pid, iid }) {
               ))}
             </svg>
           </div>
+        </div>
+        <div className="dock-ctx">
+          <b>{TOOLS.find((t) => t[0] === tool)?.[1]}</b>
+          <span>{TOOL_HINT[tool]}</span>
+          {tool === "erase" && (
+            <label className="brush" title="Brush size ([ and ]); zoom in to erase finer">
+              Size <input type="range" min={3} max={60} value={brush} onChange={(e) => setBrush(+e.target.value)} />
+              <kbd>[</kbd>
+              <kbd>]</kbd>
+            </label>
+          )}
+          {(tool === "click" || tool === "box") && (outline.smaller || outline.bigger) && (
+            <>
+              <button className="chip" onClick={() => stepMask(true)} disabled={!outline.bigger} title="SAM's next bigger outline, e.g. the whole object instead of a part">
+                Bigger <kbd>Tab</kbd>
+              </button>
+              <button className="chip" onClick={() => stepMask(false)} disabled={!outline.smaller} title="SAM's next smaller outline">
+                Smaller <kbd>⇧Tab</kbd>
+              </button>
+            </>
+          )}
+        </div>
+        <div className="dock" role="toolbar" aria-label="Tools">
+          {TOOLS.filter((t) => ai || !t[4]).map(([k, name, key]) => (
+            <button key={k} className={`ib ${tool === k ? "on" : ""}`} onClick={() => setTool(k)} aria-label={name} aria-pressed={tool === k} data-tip={`${name} · ${key}`}>
+              <Icon k={k} />
+            </button>
+          ))}
+          <span className="vsep" />
+          <button className="ib" onClick={undo} aria-label="Undo" data-tip="Undo · Ctrl+Z">
+            <Icon k="undo" />
+          </button>
+          <button className="ib" onClick={cancel} aria-label="Clear this object" data-tip="Clear this object · Esc">
+            <Icon k="clear" />
+          </button>
+          {ai && project.types.length > 0 && (
+            <>
+              <span className="vsep" />
+              <button className="ib wide ai" onClick={findLabels} disabled={!!busy} data-tip="Look for objects matching your label names">
+                <Icon k="ai" /> Find my labels
+              </button>
+            </>
+          )}
+        </div>
+        <div className="zoom" role="toolbar" aria-label="Zoom">
+          <button className="ib" onClick={() => zoomBy(1 / 1.2)} aria-label="Zoom out" data-tip="Zoom out · scroll">
+            <Icon k="minus" />
+          </button>
+          <span>{Math.round(view.s * 100)}%</span>
+          <button className="ib" onClick={() => zoomBy(1.2)} aria-label="Zoom in" data-tip="Zoom in · scroll">
+            <Icon k="plus" />
+          </button>
+          <button className="ib" onClick={fit} aria-label="Fit the image" data-tip="Fit · F">
+            <Icon k="fit" />
+          </button>
+        </div>
         </div>
         <aside>
           {project?.instructions && (
@@ -812,7 +854,7 @@ export default function Annotator({ pid, iid }) {
             ))}
           </section>
           <p className="muted small">
-            Scroll to zoom · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · C click · B box · E erase ([ ] brush size) · P polygon · 1–9 pick a label · Esc clear · N next image
+            Scroll to zoom · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · H hand · C click · B box · E erase ([ ] brush size) · P polygon · 1–9 pick a label · Esc clear · N next image
           </p>
         </aside>
       </div>
