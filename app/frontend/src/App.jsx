@@ -195,7 +195,10 @@ function Instructions({ pid, p, setP, setError }) {
   return (
     <div className="panel">
       <h2>Instructions</h2>
-      <p className="muted">What counts as each label and how to handle unclear cases. Shown while annotating; saved when you click outside the box.</p>
+      <p className="muted">
+        For the people annotating: what counts as each label and how to handle unclear cases. The AI only reads the label names, not these rules: apply them when you accept or reject
+        its proposals. Shown while annotating and included in exports; saved when you click outside the box.
+      </p>
       <textarea rows={4} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} onBlur={save} placeholder="e.g. car: include the mirrors; skip cars less than half visible" />
     </div>
   );
