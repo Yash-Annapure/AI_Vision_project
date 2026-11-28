@@ -15,19 +15,32 @@ const loadShow = () => {
   }
 };
 
-function Shape({ polys, color, show, fill = 0.25, dash }) {
+// tag: "car 2" over the top-left corner; hot: the row under the mouse (drawn thick); faded: another row is under the mouse
+function Shape({ polys, color, show, fill = 0.25, dash, tag, s = 1, hot, faded }) {
   const xy = polys.flat();
-  const b = show.box && xy.length ? [Math.min(...xy.map((p) => p[0])), Math.min(...xy.map((p) => p[1])), Math.max(...xy.map((p) => p[0])), Math.max(...xy.map((p) => p[1]))] : null;
+  const b = xy.length ? [Math.min(...xy.map((p) => p[0])), Math.min(...xy.map((p) => p[1])), Math.max(...xy.map((p) => p[0])), Math.max(...xy.map((p) => p[1]))] : null;
+  const w = hot ? 4 : 2;
   return (
-    <>
+    <g opacity={faded ? 0.15 : 1}>
       {(show.outline || show.fill) &&
         polys.map((pl, j) => (
-          <polygon key={j} points={pts(pl)} fill={show.fill ? color : "none"} fillOpacity={fill} stroke={show.outline ? color : "none"} strokeDasharray={dash} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <polygon key={j} points={pts(pl)} fill={show.fill ? color : "none"} fillOpacity={fill} stroke={show.outline ? color : "none"} strokeDasharray={dash} strokeWidth={w} vectorEffect="non-scaling-stroke" />
         ))}
-      {b && <rect x={b[0]} y={b[1]} width={b[2] - b[0]} height={b[3] - b[1]} fill="none" stroke={color} strokeDasharray={dash} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
-    </>
+      {show.box && b && <rect x={b[0]} y={b[1]} width={b[2] - b[0]} height={b[3] - b[1]} fill="none" stroke={color} strokeDasharray={dash} strokeWidth={w - 0.5} vectorEffect="non-scaling-stroke" />}
+      {tag && b && (
+        <text x={b[0]} y={b[1] - 4 / s} fontSize={(hot ? 16 : 13) / s} fill={color} stroke="black" strokeWidth={0.4 / s}>
+          {tag}
+        </text>
+      )}
+    </g>
   );
 }
+
+// car 1, car 2, ...: tells objects with the same label apart, in the lists and on the image
+const numbered = (names) => {
+  const n = {};
+  return names.map((t) => `${t} ${(n[t] = (n[t] || 0) + 1)}`);
+};
 
 export default function Annotator({ pid, iid }) {
   const ai = aiMode(pid);
@@ -67,6 +80,10 @@ export default function Annotator({ pid, iid }) {
   const t = useRef({ opened: Date.now(), last: Date.now(), clicks: 0, total: 0 });
   const img = project?.images.find((i) => i.id === iid);
   const base = `/projects/${pid}/images/${iid}`;
+  const [hot, setHot] = useState(null); // the list row under the mouse: "a<id>" saved, "p<j>" proposed
+  const annTag = numbered(anns.map((a) => a.type)), propTag = numbered(proposed.map((p) => p.label));
+  const lit = [...anns.map((a) => `a${a.id}`), ...proposed.map((_, j) => `p${j}`)].includes(hot) ? hot : null; // a deleted row fades nothing
+  const look = (k) => ({ onMouseEnter: () => setHot(k), onMouseLeave: () => setHot(null) });
 
   useEffect(() => {
     api.get(`/projects/${pid}`).then(setProject).catch((e) => setError(e.message));
@@ -438,16 +455,11 @@ export default function Annotator({ pid, iid }) {
             />
             {ai && showGlow && !flip && l2?.glow && <img className="glow" src={`data:image/png;base64,${l2.glow}`} width={img.width} height={img.height} draggable={false} alt="" />}
             <svg ref={svg} width={img.width} height={img.height} viewBox={`0 0 ${img.width} ${img.height}`}>
-              {anns.map((a) => (
-                <Shape key={a.id} polys={a.polygons} color={color(a.type)} show={show} />
-              ))}
-              {anns.map((a) => (
-                <text key={a.id} x={a.bbox[0]} y={a.bbox[1] - 4 / view.s} fontSize={13 / view.s} fill={color(a.type)} stroke="black" strokeWidth={0.4 / view.s}>
-                  {a.type}
-                </text>
+              {anns.map((a, i) => (
+                <Shape key={a.id} polys={a.polygons} color={color(a.type)} show={show} tag={annTag[i]} s={view.s} hot={lit === `a${a.id}`} faded={lit && lit !== `a${a.id}`} />
               ))}
               {proposed.map((p, j) => (
-                <Shape key={`p${j}`} polys={p.polygons} color={color(p.label)} show={show} fill={0.08} dash="6 4" />
+                <Shape key={`p${j}`} polys={p.polygons} color={color(p.label)} show={show} fill={0.08} dash="6 4" tag={propTag[j]} s={view.s} hot={lit === `p${j}`} faded={lit && lit !== `p${j}`} />
               ))}
               {pending.map((pl, j) => (
                 <Shape key={`w${j}`} polys={pl} color="#00e5ff" show={show} fill={0.3} />
@@ -512,8 +524,8 @@ export default function Annotator({ pid, iid }) {
             <section>
               <h3>Proposed ({proposed.length})</h3>
               {proposed.map((p, j) => (
-                <div key={j} className="saved">
-                  <span style={{ color: color(p.label) }}>▭</span> {p.label}{" "}
+                <div key={j} className="saved" {...look(`p${j}`)}>
+                  <span style={{ color: color(p.label) }}>▭</span> {propTag[j]}{" "}
                   <span className="muted">
                     {Math.round(p.score * 100)}% · {p.mode === "found" ? "from name" : "learning loop"}
                   </span>
@@ -584,9 +596,9 @@ export default function Annotator({ pid, iid }) {
           </section>
           <section>
             <h3>Saved on this image ({anns.length})</h3>
-            {anns.map((a) => (
-              <div key={a.id} className="saved">
-                <span style={{ color: color(a.type) }}>■</span> {a.type}
+            {anns.map((a, i) => (
+              <div key={a.id} className="saved" {...look(`a${a.id}`)}>
+                <span style={{ color: color(a.type) }}>■</span> {annTag[i]}
                 <button onClick={() => remove(a.id)} title="Delete">✕</button>
               </div>
             ))}
