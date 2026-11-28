@@ -1,6 +1,6 @@
 # AI-assisted annotation platform
 
-SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact outlines and labels, where AI models help while you work. Any images, your own labels per project, export to COCO.
+SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact outlines and labels, where AI models help while you work. Any images, your own labels per project, export to COCO or YOLO, split 70/20/10 into train / valid / test.
 
 > **Status (2026-11-27):** the app runs locally and is tested end to end (`app/backend/test_app.py`). Still to come before the deadline (30 November 2026): the one-command start (`docker compose up`), the cross-domain check, the timed manual-vs-assisted test, the report and the demo video. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
 

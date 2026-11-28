@@ -18,6 +18,7 @@ import threading
 import time
 import uuid
 import zipfile
+import zlib
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -686,9 +687,15 @@ def yolo(pid, fmt, imgs):
                 lines += [f"{cls[a['type']]} " + " ".join(f"{px / W:.6f} {py / H:.6f}" for px, py in p)
                           for p in a["polygons"]]
         files[f"labels/{Path(i['file']).stem}.txt"] = "\n".join(lines) + ("\n" if lines else "")
-    names = "\n".join(f"  {k}: {json.dumps(t)}" for t, k in cls.items())
-    files["data.yaml"] = f"path: .\ntrain: images\nval: images\nnames:\n{names}\n"
     return files
+
+
+def split(imgs):
+    """train / valid / test, 70/20/10 by count (Roboflow's suggested default). Images are ordered by a checksum of
+    their id, so the same images always give the same split."""
+    order = sorted(imgs, key=lambda i: zlib.crc32(i["id"].encode()))
+    nt, nv = round(len(order) * 0.1), round(len(order) * 0.2)
+    return {i["id"]: "test" if k < nt else "valid" if k < nt + nv else "train" for k, i in enumerate(order)}
 
 
 @app.get("/api/projects/{pid}/export")
@@ -710,25 +717,39 @@ def export(pid: str, format: str = "coco"):
                                   segmentation=[sum(p, []) for p in a["polygons"]], area=a["area"], bbox=a["bbox"],
                                   iscrowd=0) for k, a in enumerate(anns) if a["image"] in num],
                 categories=[dict(id=k, name=t, supercategory="object") for t, k in cat.items()])
-    what = {"coco": "COCO instance segmentation (annotations/instances.json, polygons)",
-            "yolo-seg": "YOLO segmentation labels (labels/*.txt: class, then the outline's points, 0-1; data.yaml)",
-            "yolo-det": "YOLO detection labels (labels/*.txt: class, box centre x y, width, height, 0-1; data.yaml)"}
+    what = {"coco": "COCO instance segmentation (annotations/instances_<part>.json, polygons)",
+            "yolo-seg": "YOLO segmentation labels (labels/<part>/*.txt: class, then the outline's points, 0-1; data.yaml)",
+            "yolo-det": "YOLO detection labels (labels/<part>/*.txt: class, box centre x y, width, height, 0-1; data.yaml)"}
+    part = split(imgs)
+    count = {s: sum(v == s for v in part.values()) for s in ("train", "valid", "test")}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         if format == "coco":
-            z.writestr("annotations/instances.json", json.dumps(coco))
+            for s in count:
+                ids = {num[i] for i, v in part.items() if v == s}
+                if ids:
+                    z.writestr(f"annotations/instances_{s}.json", json.dumps(
+                        {**coco, "images": [m for m in coco["images"] if m["id"] in ids],
+                         "annotations": [a for a in coco["annotations"] if a["image_id"] in ids]}))
         else:
+            where = {Path(i["file"]).stem: part[i["id"]] for i in imgs}
             for name, text in yolo(pid, format, imgs).items():
-                z.writestr(name, text)
+                z.writestr(f"labels/{where[Path(name).stem]}/{Path(name).name}", text)
+            names = "".join(f"  {k}: {json.dumps(t)}\n" for k, t in enumerate(proj["types"]))
+            z.writestr("data.yaml", "path: .\ntrain: images/train\n"
+                       f"val: images/{'valid' if count['valid'] else 'train'}\n"
+                       + ("test: images/test\n" if count["test"] else "") + f"names:\n{names}")
         for i in imgs:
-            z.write(d / "images" / i["file"], f"images/{i['file']}")
+            z.write(d / "images" / i["file"], f"images/{part[i['id']]}/{i['file']}")
         z.writestr("README.txt", f"{what[format]}. Annotated with the AI-assisted annotation app.\n"
                    "Only images that were annotated or marked done are included; an image without objects means the "
                    "person checked it and found none.\n"
+                   f"Split: {count['train']} train, {count['valid']} valid, {count['test']} test images (70/20/10 by "
+                   "count; the same images always give the same split).\n"
                    "Outlines are outer outlines: holes inside an object are filled; COCO area is the object's own pixel "
                    "count.\nIf the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
                    "original authors; the annotations here were added or changed with this app.\n")
-    log(pid, event="export", format=format, annotations=len(coco["annotations"]))
+    log(pid, event="export", format=format, annotations=len(coco["annotations"]), split=count)
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{proj["name"]}_{format}.zip"'})
 

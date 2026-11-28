@@ -87,15 +87,20 @@ with TestClient(main.app) as c:
     assert "Dust" not in pj["types"] and pj["label_counts"] == {name: 2}
     # export
     z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{pid}/export").content))
-    coco = json.loads(z.read("annotations/instances.json"))
+    coco = json.loads(z.read("annotations/instances_train.json"))  # 2 images: both train (70/20/10 rounds to 2/0/0)
     # image 2 was only outlined, never saved or marked done: it stays out of the export
     assert len(coco["images"]) == 2 and len(coco["annotations"]) == 2 and len(z.namelist()) == 4
+    assert all(n.startswith("images/train/") for n in z.namelist() if n.startswith("images/"))
+    fake = [dict(id=k) for k in "abcdefghij"]  # split: 70/20/10 by count, the same whatever the order
+    parts = main.split(fake)
+    assert sorted(parts.values()) == ["test"] + ["train"] * 7 + ["valid"] * 2 and main.split(fake[::-1]) == parts
     assert {k["name"] for k in coco["categories"]} >= {name, "Missing"} and "Dirt" not in {k["name"] for k in coco["categories"]}
     for fmt in ("yolo-seg", "yolo-det"):  # one label file per image, values 0-1, classes from data.yaml
         z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{pid}/export?format={fmt}").content))
         labels = [n for n in z.namelist() if n.startswith("labels/")]
         rows = [r.split() for n in labels for r in z.read(n).decode().splitlines()]
-        assert len(labels) == 2 and len(rows) >= 2 and "data.yaml" in z.namelist()
+        assert len(labels) == 2 and len(rows) >= 2 and all(n.startswith("labels/train/") for n in labels)
+        assert "val: images/train" in z.read("data.yaml").decode()  # no valid images yet: validate on train
         assert all(0 <= float(v) <= 1 for r in rows for v in r[1:]) and all(r[0].isdigit() for r in rows)
         assert fmt == "yolo-seg" or all(len(r) == 5 for r in rows)
     assert c.get(f"/api/projects/{pid}/export?format=xml").status_code == 400
