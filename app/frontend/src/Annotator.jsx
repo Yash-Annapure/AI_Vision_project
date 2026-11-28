@@ -283,7 +283,9 @@ export default function Annotator({ pid, iid }) {
       return setPoly((p) => p.slice(0, -1));
     }
     if (!busyObject && pending.length) return setPending((p) => p.slice(0, -1)); // nothing on the current object: drop the last box
-    if (!busyObject) return undoSaved(); // nothing being outlined: undo the last change to saved objects
+    // a delete or eraser stroke on saved objects is undone only while its notice shows (an undo window, like "Undo
+    // send"): Undo past the start of the object being drawn must not bring back objects deleted minutes ago
+    if (!busyObject) return notice?.undo ? undoSaved() : undefined;
     call("Undoing…", async () => {
       const r = await api.post(`${base}/outline/undo`);
       setOutline((o) => ({ ...r, clicks: o.clicks.slice(0, r.clicks) }));
@@ -506,7 +508,7 @@ export default function Annotator({ pid, iid }) {
               <span className="notice" role="status">
                 {notice.text}
                 {notice.undo && (
-                  <button onClick={undoSaved} title="Undo (Ctrl+Z when nothing is being outlined)">
+                  <button onClick={undoSaved} title="Undo (or Ctrl+Z while this shows)">
                     Undo
                   </button>
                 )}
@@ -688,7 +690,7 @@ export default function Annotator({ pid, iid }) {
           <section>
             <h3>Label</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
-            {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Missed a part? Click it. Not the right part? Bigger / Smaller (Tab). Stray bits? Erase (E).</p>}
+            {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Missed a part? Click it. Too much (e.g. the rider with the bike)? Right-click it. Not the right part? Bigger / Smaller (Tab). Stray bits? Erase (E).</p>}
             {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo drops the last box</p>}
             {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
             <div className="types">
