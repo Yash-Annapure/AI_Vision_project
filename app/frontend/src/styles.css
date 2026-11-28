@@ -78,4 +78,5 @@ aside section { margin-bottom: 16px; }
 .wide { width: 100%; }
 .slider { display: grid; grid-template-columns: 80px 1fr; align-items: center; text-transform: capitalize; }
 .saved { display: flex; align-items: center; gap: 6px; }
-.saved button { margin-left: auto; padding: 0 6px; }
+.saved button { padding: 0 6px; }
+.saved button:first-of-type { margin-left: auto; }

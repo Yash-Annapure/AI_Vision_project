@@ -84,6 +84,13 @@ export default function Annotator({ pid, iid }) {
   const annTag = numbered(anns.map((a) => a.type)), propTag = numbered(proposed.map((p) => p.label));
   const lit = [...anns.map((a) => `a${a.id}`), ...proposed.map((_, j) => `p${j}`)].includes(hot) ? hot : null; // a deleted row fades nothing
   const look = (k) => ({ onMouseEnter: () => setHot(k), onMouseLeave: () => setHot(null) });
+  const [hidden, setHidden] = useState(new Set()); // saved objects hidden from the image, e.g. to see what's under them; hovering the row still shows it
+  const toggleHide = (id) =>
+    setHidden((h) => {
+      const n = new Set(h);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
 
   useEffect(() => {
     api.get(`/projects/${pid}`).then(setProject).catch((e) => setError(e.message));
@@ -455,7 +462,7 @@ export default function Annotator({ pid, iid }) {
             />
             {ai && showGlow && !flip && l2?.glow && <img className="glow" src={`data:image/png;base64,${l2.glow}`} width={img.width} height={img.height} draggable={false} alt="" />}
             <svg ref={svg} width={img.width} height={img.height} viewBox={`0 0 ${img.width} ${img.height}`}>
-              {anns.map((a, i) => (
+              {anns.map((a, i) => (!hidden.has(a.id) || lit === `a${a.id}`) && (
                 <Shape key={a.id} polys={a.polygons} color={color(a.type)} show={show} tag={annTag[i]} s={view.s} hot={lit === `a${a.id}`} faded={lit && lit !== `a${a.id}`} />
               ))}
               {proposed.map((p, j) => (
@@ -603,8 +610,11 @@ export default function Annotator({ pid, iid }) {
           <section>
             <h3>Saved on this image ({anns.length})</h3>
             {anns.map((a, i) => (
-              <div key={a.id} className="saved" {...look(`a${a.id}`)}>
+              <div key={a.id} className="saved" {...look(`a${a.id}`)} style={{ opacity: hidden.has(a.id) ? 0.5 : 1 }}>
                 <span style={{ color: color(a.type) }}>■</span> {annTag[i]}
+                <button onClick={() => toggleHide(a.id)} title="Hide or show on the image (hovering the row still shows it)">
+                  {hidden.has(a.id) ? "show" : "hide"}
+                </button>
                 <button onClick={() => remove(a.id)} title="Delete">✕</button>
               </div>
             ))}
