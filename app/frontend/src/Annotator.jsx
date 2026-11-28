@@ -22,6 +22,11 @@ const loadShow = () => {
   }
 };
 
+// overlap of two boxes [x0, y0, x1, y1]: shared area / combined area (IoU)
+const overlap = (p, q) => {
+  const i = Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0])) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1]));
+  return i / ((p[2] - p[0]) * (p[3] - p[1]) + (q[2] - q[0]) * (q[3] - q[1]) - i || 1);
+};
 const bounds = (polys) => {
   const xy = polys.flat();
   return xy.length ? [Math.min(...xy.map((p) => p[0])), Math.min(...xy.map((p) => p[1])), Math.max(...xy.map((p) => p[0])), Math.max(...xy.map((p) => p[1]))] : null;
@@ -204,12 +209,17 @@ export default function Annotator({ pid, iid }) {
       suggest();
     });
 
+  // a box over a new object: the previous one waits for the label (draw many, label once). A box mostly over the object
+  // being outlined (overlap > 50%) redraws that object instead of adding a second one; Undo brings the first box back.
   const finishBox = (a, b) =>
     call("Outlining…", async () => {
-      const r = await api.post(`${base}/outline/box`, { x0: a[0], y0: a[1], x1: b[0], y1: b[1] });
+      const cur = outline.box || bounds(outline.polygons);
+      const replace = outline.polygons.length > 0 && !!cur && overlap([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], cur) > 0.5;
+      const r = await api.post(`${base}/outline/box`, { x0: a[0], y0: a[1], x1: b[0], y1: b[1], replace });
       countClick();
-      if (outline.polygons.length) setPending((p) => [...p, outline.polygons]); // the previous object waits for the label
+      if (outline.polygons.length && !replace) setPending((p) => [...p, outline.polygons]);
       setOutline({ ...r, clicks: [] });
+      if (replace) tell("Redrawn: the new box replaced the one over the same object (Undo brings it back)");
       suggest();
     });
 
@@ -439,8 +449,8 @@ export default function Annotator({ pid, iid }) {
     }
     const xy = toImg(e);
     if (xy[0] < 0 || xy[1] < 0 || xy[0] >= img.width || xy[1] >= img.height) return;
-    if (tool === "box" && e.button === 0) setDrag({ box: true, a: xy, b: xy });
-    else if (tool === "click" && (e.button === 0 || e.button === 2)) addClick(xy, e.button === 0 && !e.altKey);
+    if (tool === "box" && e.button === 0) setDrag({ box: true, a: xy, b: xy, alt: e.altKey });
+    else if ((tool === "click" || tool === "box") && (e.button === 0 || e.button === 2)) addClick(xy, e.button === 0 && !e.altKey);
     else if (tool === "erase" && e.button === 0) setDrag({ erase: true, pts: [xy] });
     else if (tool === "polygon" && e.button === 0) {
       if (closed) {
@@ -458,6 +468,7 @@ export default function Annotator({ pid, iid }) {
   };
   const onUp = () => {
     if (drag?.box && Math.abs(drag.a[0] - drag.b[0]) > 3 && Math.abs(drag.a[1] - drag.b[1]) > 3) finishBox(drag.a, drag.b);
+    else if (drag?.box) addClick(drag.a, !drag.alt); // Box tool, a plain click: adds a missed part (Alt: removes), like the Click tool
     if (drag?.erase) eraseStroke(drag.pts);
     setDrag(null);
   };
@@ -521,7 +532,7 @@ export default function Annotator({ pid, iid }) {
               <button className={tool === "click" ? "on" : ""} onClick={() => setTool("click")} title="Left click: add · right click: remove (C)">
                 Click
               </button>
-              <button className={tool === "box" ? "on" : ""} onClick={() => setTool("box")} title="Drag a box around the object (B)">
+              <button className={tool === "box" ? "on" : ""} onClick={() => setTool("box")} title="Drag a box around the object; a box over the same object redraws it; a plain click adds a missed part, right click removes one (B)">
                 Box
               </button>
               <button
@@ -677,7 +688,7 @@ export default function Annotator({ pid, iid }) {
           <section>
             <h3>Label</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
-            {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Not the right part? Bigger / Smaller (Tab). Stray bits? Erase (E).</p>}
+            {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Missed a part? Click it. Not the right part? Bigger / Smaller (Tab). Stray bits? Erase (E).</p>}
             {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo drops the last box</p>}
             {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
             <div className="types">

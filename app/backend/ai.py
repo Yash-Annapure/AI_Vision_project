@@ -238,7 +238,7 @@ class Outline:
         side = max(int(zoom.RATIO * max(box[2] - box[0], box[3] - box[1])), zoom.SIDE_MIN)
         with LOCK:
             self._save()
-            self.pts, self.lbl, self.box, self.cands = [], [], tuple(box), None
+            self.pts, self.lbl, self.box, self.cands, self.erased = [], [], tuple(box), None, None  # a redrawn box starts clean
             self.view.look(zoom.square((box[0] + box[2]) // 2, (box[1] + box[3]) // 2, side, W, H)
                            if side <= 2 * zoom.SIDE_MIN else (0, 0, W, H))
             masks, _, lo = self.view.predict([], [], multi=False, box=self.box)

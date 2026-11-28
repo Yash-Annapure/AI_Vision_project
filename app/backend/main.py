@@ -376,6 +376,7 @@ class Box(BaseModel):
     y0: float
     x1: float
     y1: float
+    replace: bool = False  # a redrawn box over the same object: replaces its box (Undo brings the old one back)
 
 
 def view(pid, iid):
@@ -439,7 +440,7 @@ def click(pid: str, iid: str, c: Click):
 
 @app.post("/api/projects/{pid}/images/{iid}/outline/box")
 def box(pid: str, iid: str, b: Box):
-    t0, o = time.time(), outline(pid, iid, new=True)
+    t0, o = time.time(), outline(pid, iid, new=not b.replace)
     o.drag_box([int(min(b.x0, b.x1)), int(min(b.y0, b.y1)), int(max(b.x0, b.x1)), int(max(b.y0, b.y1))])
     log(pid, event="box", image=iid)
     return shown(o, t0)

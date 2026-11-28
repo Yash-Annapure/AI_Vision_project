@@ -190,6 +190,13 @@ with TestClient(main.app) as c:
         pieces[detail] = len(start["polygons"])
         assert 0 < px(cut) < px(start) == px(back) and len(cut["polygons"]) == len(start["polygons"]) + 1
     assert pieces["whole"] < pieces["small"]  # SAM's speck on this candle: dropped for whole objects, kept for small details
+    # a redrawn box over the same object replaces its box on the same outline, so Undo brings the first box back
+    c.post(f"/api/projects/{f}/images/{fi}/outline/reset")
+    box1 = dict(x0=int(sx.min()) + 20, y0=int(sy.min()) + 40, x1=int(sx.max()) - 20, y1=int(sy.max()))
+    first = c.post(f"/api/projects/{f}/images/{fi}/outline/box", json=box1).json()
+    redrawn = c.post(f"/api/projects/{f}/images/{fi}/outline/box", json={**box1, "y0": int(sy.min()) - 5, "replace": True}).json()
+    back = c.post(f"/api/projects/{f}/images/{fi}/outline/undo").json()
+    assert redrawn["box"] != first["box"] and back["box"] == first["box"] and back["polygons"] == first["polygons"]
     # eraser on saved objects (nothing being outlined): exactly the painted pixels go, hidden objects are left alone,
     # an object erased completely is removed; Undo brings each back as it was
     c.post(f"/api/projects/{f}/images/{fi}/outline/reset")
