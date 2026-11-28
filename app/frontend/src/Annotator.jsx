@@ -91,6 +91,7 @@ export default function Annotator({ pid, iid }) {
       n.has(id) ? n.delete(id) : n.add(id);
       return n;
     });
+  const tint = (a) => (hidden.has(a.id) ? "#9aa0a6" : color(a.type)); // grey for a hidden object, on the image and in the list
 
   useEffect(() => {
     api.get(`/projects/${pid}`).then(setProject).catch((e) => setError(e.message));
@@ -463,7 +464,7 @@ export default function Annotator({ pid, iid }) {
             {ai && showGlow && !flip && l2?.glow && <img className="glow" src={`data:image/png;base64,${l2.glow}`} width={img.width} height={img.height} draggable={false} alt="" />}
             <svg ref={svg} width={img.width} height={img.height} viewBox={`0 0 ${img.width} ${img.height}`}>
               {anns.map((a, i) => (!hidden.has(a.id) || lit === `a${a.id}`) && (
-                <Shape key={a.id} polys={a.polygons} color={hidden.has(a.id) ? "#9aa0a6" : color(a.type)} show={show} tag={annTag[i]} s={view.s} hot={lit === `a${a.id}`} faded={lit && lit !== `a${a.id}`} />
+                <Shape key={a.id} polys={a.polygons} color={tint(a)} show={show} tag={annTag[i]} s={view.s} hot={lit === `a${a.id}`} faded={lit && lit !== `a${a.id}`} />
               ))}
               {proposed.map((p, j) => (
                 <Shape key={`p${j}`} polys={p.polygons} color={color(p.label)} show={show} fill={0.08} dash="6 4" tag={propTag[j]} s={view.s} hot={lit === `p${j}`} faded={lit && lit !== `p${j}`} />
@@ -608,10 +609,13 @@ export default function Annotator({ pid, iid }) {
             ))}
           </section>
           <section>
-            <h3>Saved on this image ({anns.length})</h3>
+            <h3>
+              Saved on this image ({anns.length}
+              {anns.some((a) => hidden.has(a.id)) && `, ${anns.filter((a) => hidden.has(a.id)).length} hidden`})
+            </h3>
             {anns.map((a, i) => (
               <div key={a.id} className="saved" {...look(`a${a.id}`)} style={{ opacity: hidden.has(a.id) ? 0.5 : 1 }}>
-                <span style={{ color: color(a.type) }}>■</span> {annTag[i]}
+                <span style={{ color: tint(a) }}>■</span> {annTag[i]}
                 <button onClick={() => toggleHide(a.id)} title="Hide or show on the image (hovering the row still shows it)">
                   {hidden.has(a.id) ? "show" : "hide"}
                 </button>
