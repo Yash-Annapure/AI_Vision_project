@@ -90,3 +90,7 @@ For inspection projects only: the person uploads 10 or more images of normal ite
 
 - **Export:** a zip with the images and either COCO instance segmentation (`annotations/instances.json`, polygons = outer outlines, holes filled; area = the object's own pixel count; bounding boxes), YOLO segmentation labels (outline points, 0–1) or YOLO detection labels (boxes, 0–1), with `data.yaml` (YOLO added 2026-11-27). Only images that were annotated or marked done are exported: an untouched image would read as "no objects here" to a training tool. Built, tested.
 - **Manual vs assisted:** the same app with AI assistance off (polygon tool only), so only one thing changes; time and clicks are logged per object and per image. Built. **Open:** who takes the timed test, and on which dataset (Fryum proposed); the planned classmate study with 4+ people was cut to a small timed test (plan of 2026-11-25).
+
+## Ideas for after the app is finished (not built)
+
+- **Introduction tour** (my idea, 2026-11-28: "after the app is made we'll implement a 'introduction tour' like some apps do to get the user get familiar with the app"): a short guided walk-through on first use that points at each part in turn (create a project and its labels, upload, click or box to outline, Bigger / Smaller, pick a label and save, Find my labels, the learning loop, export), skippable and available again from a help button.
