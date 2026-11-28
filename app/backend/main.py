@@ -10,6 +10,7 @@ called a "type".
 import base64
 import io
 import json
+import mimetypes
 import os
 import random
 import shutil
@@ -719,4 +720,6 @@ def export(pid: str, format: str = "coco"):
 
 
 if DIST.is_dir():
+    # Python reads file types from the Windows registry, where .js can be text/plain; browsers then refuse to run the app
+    mimetypes.add_type("text/javascript", ".js")
     app.mount("/", StaticFiles(directory=DIST, html=True), name="app")
