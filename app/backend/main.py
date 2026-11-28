@@ -757,6 +757,7 @@ def export(pid: str, format: str = "coco"):
                    "person checked it and found none.\n"
                    f"Split: {count['train']} train, {count['valid']} valid, {count['test']} test images (70/20/10 by "
                    "count; the same images always give the same split).\n"
+                   + (f"Labeling instructions:\n{proj['instructions']}\n" if proj.get("instructions") else "") +
                    "Outlines are outer outlines: holes inside an object are filled; COCO area is the object's own pixel "
                    "count.\nIf the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
                    "original authors; the annotations here were added or changed with this app.\n")

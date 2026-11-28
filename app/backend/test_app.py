@@ -179,4 +179,6 @@ with TestClient(main.app) as c:
     c.post(f"/api/projects/{f}/instructions", json=dict(text="candle: include the wick" + "x" * 6000))
     ins = c.get(f"/api/projects/{f}").json()["instructions"]
     assert ins.startswith("candle: include the wick") and len(ins) == 5000
+    readme = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{f}/export").content)).read("README.txt").decode()
+    assert "Labeling instructions:\ncandle: include the wick" in readme  # the rules travel with the dataset
 print("app test ok")
