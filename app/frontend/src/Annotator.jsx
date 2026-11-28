@@ -323,10 +323,19 @@ export default function Annotator({ pid, iid }) {
       // the waiting boxes get the same label; the suggestion was made for the current object only, so none is logged for them
       for (const polygons of pending) saved.push(await api.post(`${base}/annotations`, { type, polygons, mode: "ai", clicks: 1, seconds: secs }));
       t.current.last = now;
-      setAnns((x) => [...x, ...saved]);
+      keepSaved(saved);
+      const redrawn = saved.filter((a) => a.redrawn);
+      if (redrawn.length) tell(`Redrawn ${redrawn.map((a) => `${a.type} ${a.num}`).join(", ")}: the new outline replaced the saved one`, true);
       if (!project.types.includes(type)) setProject((p) => ({ ...p, types: [...p.types, type] }));
       reset();
     });
+  };
+
+  // saved objects into the list: a redrawn one (the same object saved again, same id) replaces its row; proposals
+  // for an object now saved (same label, boxes overlapping > 50%) leave the Proposed list
+  const keepSaved = (saved) => {
+    setAnns((x) => [...x.map((a) => saved.find((s) => s.id === a.id) || a), ...saved.filter((s) => !x.some((a) => a.id === s.id))]);
+    setProposed((x) => x.filter((p) => !saved.some((s) => s.type === p.label && overlap(bounds(s.polygons), bounds(p.polygons)) > 0.5)));
   };
 
   const neighbour = (step) => {
@@ -340,28 +349,39 @@ export default function Annotator({ pid, iid }) {
       go(pid, n?.id);
     });
 
-  // a proposal accepted as it is (one click); its label counts as pre-selected, so changing it later is logged
+  // a proposal accepted as it is (one click); its label counts as pre-selected, so changing it later is logged. One for
+  // an object already saved is refused by the server (an AI guess never overwrites a person's outline): it just leaves.
   const saveProposal = async (p) => {
     const now = Date.now();
     t.current.total++;
-    const a = await api.post(`${base}/annotations`, {
-      type: p.label,
-      polygons: p.polygons,
-      suggested: p.label,
-      preselected: p.label,
-      mode: p.mode || "proposal",
-      clicks: 1,
-      seconds: (now - t.current.last) / 1000,
-    });
+    let a;
+    try {
+      a = await api.post(`${base}/annotations`, {
+        type: p.label,
+        polygons: p.polygons,
+        suggested: p.label,
+        preselected: p.label,
+        mode: p.mode || "proposal",
+        clicks: 1,
+        seconds: (now - t.current.last) / 1000,
+      });
+    } catch (e) {
+      if (!e.message.startsWith("already saved as")) throw e;
+      setProposed((x) => x.filter((q) => q !== p));
+      return e.message.slice("already saved as ".length);
+    }
     t.current.last = now;
-    setAnns((x) => [...x, a]);
     setProposed((x) => x.filter((q) => q !== p));
+    keepSaved([a]);
     setProject((x) => (x.types.includes(a.type) ? x : { ...x, types: [...x.types, a.type] }));
   };
-  const accept = (p) => call("Saving…", () => saveProposal(p));
+  const skipped = (names) => names.length && tell(`Skipped: already saved as ${names.join(", ")}`);
+  const accept = (p) => call("Saving…", async () => skipped([await saveProposal(p)].filter(Boolean)));
   const acceptAll = () =>
     call("Saving…", async () => {
-      for (const p of proposed) await saveProposal(p);
+      const names = [];
+      for (const p of proposed) names.push(await saveProposal(p));
+      skipped(names.filter(Boolean));
     });
   const reject = (p) => {
     t.current.total++;

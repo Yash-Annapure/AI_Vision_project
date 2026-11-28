@@ -209,11 +209,12 @@ with TestClient(main.app) as c:
     a1 = c.get(saved_url).json()[0]
     assert a1["erased"] and a1["area"] < a0["area"] and len(a1["polygons"]) == len(a0["polygons"]) + 1  # split, both halves kept
     undo_url = f"/api/projects/{f}/images/{fi}/saved/undo"
+    mask_px = lambda: int((main.np.array(main.Image.open(main.DATA / f / "masks" / f"{a0['id']}.png")) > 0).sum())  # the file, not just the list
     c.post(undo_url)
-    assert c.get(saved_url).json()[0] == a0
+    assert c.get(saved_url).json()[0] == a0 and mask_px() == a0["area"]
     assert c.post(erase_url, json=dict(points=[[x0 + w0 // 2, y0 + h0 // 2]], radius=5000)).json()["removed"] == 1
     assert not c.get(saved_url).json() and c.post(undo_url).json()["restored"] == 1
-    assert c.get(saved_url).json() == [a0] and c.post(undo_url).json()["restored"] == 0
+    assert c.get(saved_url).json() == [a0] and mask_px() == a0["area"] and c.post(undo_url).json()["restored"] == 0
     c.delete(f"/api/projects/{f}/annotations/{a0['id']}")  # delete at once, Undo brings it back with its files
     assert not c.get(saved_url).json() and c.post(undo_url).json()["restored"] == 1
     assert c.get(saved_url).json() == [a0] and (main.DATA / f / "masks" / f"{a0['id']}.png").exists()
@@ -232,6 +233,15 @@ with TestClient(main.app) as c:
     assert nums()[-1] == ("wick", 1)  # each label counts on its own
     c.post(f"/api/projects/{f}/types/rename", json=dict(old="wick", new="candle"))
     assert nums() == [("candle", k) for k in range(1, 6)]
+    # the same object saved again (same label, overlap > 50%): a proposal is refused; the person's own outline replaces
+    # the saved one in place (same id and number), and Undo brings the old one back
+    before = c.get(saved_url).json()
+    target = before[0]
+    assert c.post(saved_url, json=dict(type="candle", polygons=target["polygons"], mode="found")).status_code == 409
+    r = c.post(saved_url, json=dict(type="candle", polygons=target["polygons"], mode="manual")).json()
+    assert r["id"] == target["id"] and r["num"] == target["num"] and r["redrawn"] and len(c.get(saved_url).json()) == len(before)
+    c.post(undo_url)
+    assert c.get(saved_url).json() == before
     main.wjson(main.DATA / f / "annotations.json", [{k: v for k, v in a.items() if k != "num"} for a in main.rjson(main.DATA / f / "annotations.json", [])])
     with TestClient(main.app):  # startup gives objects saved before numbers existed theirs, in list order
         assert nums() == [("candle", k) for k in range(1, 6)]

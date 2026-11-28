@@ -547,15 +547,29 @@ def save(pid: str, iid: str, s: Save):
         emb = emb if sent == json.dumps(s.polygons) else None
     else:
         emb = current.get("emb") if current.get("key") == (pid, iid) else None
+    # the same object again (same label, outlines overlapping by more than half, IoU > 0.5, the rule find uses): the
+    # person's new outline replaces the saved one in place, keeping its id and number (the notice's Undo brings the old
+    # one back); a proposal for an object already saved is refused, so an AI guess never overwrites a person's outline
+    same = next((a for a in annotations(pid, iid) if a["type"] == name and (d / "masks" / f"{a['id']}.png").exists()
+                 and ai.run.iou(mask, np.array(Image.open(d / "masks" / f"{a['id']}.png")) > 0) > 0.5), None)
+    if same and s.mode in ("proposal", "found"):
+        raise HTTPException(409, f"already saved as {name} {same.get('num', '')}".strip())
     emb = emb if emb is not None else ai.embed(rgb(image(pid, iid)[1]), mask)
-    aid = uuid.uuid4().hex[:10]
+    aid = same["id"] if same else uuid.uuid4().hex[:10]
+    old = (np.array(Image.open(d / "masks" / f"{aid}.png")) > 0, np.load(d / "emb" / f"{aid}.npy")) if same else None
     Image.fromarray(mask.astype(np.uint8) * 255).save(d / "masks" / f"{aid}.png")
     np.save(d / "emb" / f"{aid}.npy", emb)
     ann = dict(id=aid, image=iid, type=name, **shape_of(mask), suggested=s.suggested, preselected=s.preselected,
                accepted_unchanged=s.preselected is not None and s.preselected == name,
                mode=s.mode, clicks=s.clicks, seconds=s.seconds, created=time.time())
     with FILES:
-        anns = number(rjson(d / "annotations.json", []) + [ann], held(pid))  # ann gets its permanent number
+        anns = rjson(d / "annotations.json", [])
+        if same:
+            k = next(k for k, a in enumerate(anns) if a["id"] == aid)
+            saved_undo.setdefault((pid, iid), []).append([(k, anns[k], *old)])
+            anns[k] = ann = {**ann, "num": anns[k].get("num"), "redrawn": True}
+        else:
+            anns = number(anns + [ann], held(pid))  # ann gets its permanent number
         wjson(d / "annotations.json", anns)
         proj = rjson(d / "project.json", {})
         if name not in proj["types"]:
@@ -564,7 +578,7 @@ def save(pid: str, iid: str, s: Save):
     if s.mode not in ("proposal", "found"):  # accepting a proposal leaves an outline the person is drawing untouched
         end_outline(pid, iid)
     log(pid, event="save", image=iid, annotation=aid, type=name, suggested=s.suggested, preselected=s.preselected,
-        mode=s.mode, clicks=s.clicks, seconds=s.seconds)
+        mode=s.mode, clicks=s.clicks, seconds=s.seconds, redrawn=bool(same))
     return ann
 
 
@@ -615,7 +629,7 @@ def erase_saved(pid: str, iid: str, s: SavedStroke):
                 keep.append(a)
                 continue
             before.append((k, dict(a), m, np.load(d / "emb" / f"{a['id']}.npy")))
-            m &= ~cut
+            m = m & ~cut  # a new array: the one kept for Undo must stay the original (in place, Undo restored the cut mask)
             if not m.any():
                 removed += 1
                 continue  # erased completely: removed (its files stay for Undo)
