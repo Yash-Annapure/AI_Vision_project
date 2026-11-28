@@ -463,7 +463,7 @@ export default function Annotator({ pid, iid }) {
             {ai && showGlow && !flip && l2?.glow && <img className="glow" src={`data:image/png;base64,${l2.glow}`} width={img.width} height={img.height} draggable={false} alt="" />}
             <svg ref={svg} width={img.width} height={img.height} viewBox={`0 0 ${img.width} ${img.height}`}>
               {anns.map((a, i) => (!hidden.has(a.id) || lit === `a${a.id}`) && (
-                <Shape key={a.id} polys={a.polygons} color={color(a.type)} show={show} tag={annTag[i]} s={view.s} hot={lit === `a${a.id}`} faded={lit && lit !== `a${a.id}`} />
+                <Shape key={a.id} polys={a.polygons} color={hidden.has(a.id) ? "#9aa0a6" : color(a.type)} show={show} tag={annTag[i]} s={view.s} hot={lit === `a${a.id}`} faded={lit && lit !== `a${a.id}`} />
               ))}
               {proposed.map((p, j) => (
                 <Shape key={`p${j}`} polys={p.polygons} color={color(p.label)} show={show} fill={0.08} dash="6 4" tag={propTag[j]} s={view.s} hot={lit === `p${j}`} faded={lit && lit !== `p${j}`} />
