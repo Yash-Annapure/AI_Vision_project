@@ -23,7 +23,8 @@ run = ai.run
 visa = run.DATA / "pcb4" / "Data/Images/Anomaly"
 cases = [c for c in run.cases(run.DATA, {"skipped": 0}, products={"pcb4"}) if c[2]][:12]
 with TestClient(main.app) as c:
-    p = c.post("/api/projects", json=dict(name="pcb4 test", types=["Missing", "Dirt"])).json()
+    p = c.post("/api/projects", json=dict(name="pcb4 test", types=["Missing", "Dirt"], detail="small")).json()
+    assert p["detail"] == "small"  # defects: the first click keeps SAM's smallest mask
     pid = p["id"]
     files = [("files", (path.name, path.read_bytes(), "image/jpeg")) for _, path, _ in cases[:3]]
     proj = c.post(f"/api/projects/{pid}/images", files=files).json()
@@ -159,4 +160,14 @@ with TestClient(main.app) as c:
     again = c.post(f"/api/projects/{f}/images/{fi}/find").json()["proposals"]
     print(f"find again: {time.time() - t0:.1f} s, {len(again)} found")
     assert len(again) == len(found) - 1  # the saved one isn't proposed again
+    # first-click setting: the same click on a candle, whole objects (default) vs small details
+    ys, xs = ai.fill(again[0]["polygons"], 2000, 2000).nonzero()  # 2000 px canvas: larger than a VisA photo
+    at, areas = dict(x=int(xs.mean() - (xs.max() - xs.min()) / 4), y=int(ys.mean()), positive=True), {}  # the body, not the wick
+    for detail in ("whole", "small"):
+        c.post(f"/api/projects/{f}/detail", json=dict(detail=detail))
+        c.post(f"/api/projects/{f}/images/{fi}/outline/reset")
+        areas[detail] = int(ai.fill(c.post(f"/api/projects/{f}/images/{fi}/outline/click", json=at).json()["polygons"], 2000, 2000).sum())
+    print("first click on a candle, outline area in px:", areas)
+    assert areas["whole"] >= areas["small"] > 0
+    assert c.post(f"/api/projects/{f}/detail", json=dict(detail="big")).status_code == 400
 print("app test ok")

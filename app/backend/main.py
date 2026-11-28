@@ -123,6 +123,7 @@ def queue(imgs):
 class NewProject(BaseModel):
     name: str
     types: list[str] = []
+    detail: str = "whole"  # what a first click outlines: "whole" objects or "small" details (ai.FIRST)
 
 
 @app.get("/api/projects")
@@ -138,8 +139,21 @@ def create(p: NewProject):
     for sub in ("images", "good", "masks", "emb"):
         (DATA / pid / sub).mkdir(parents=True)
     proj = dict(id=pid, name=p.name.strip() or "Untitled", types=[t.strip() for t in p.types if t.strip()],
-                created=time.time())
+                detail=p.detail if p.detail in ai.FIRST else "whole", created=time.time())
     wjson(DATA / pid / "project.json", proj)
+    return proj
+
+
+@app.post("/api/projects/{pid}/detail")
+def set_detail(pid: str, body: dict):
+    """Change what a first click outlines (whole objects / small details); applies to the next object outlined."""
+    if body.get("detail") not in ai.FIRST:
+        raise HTTPException(400, "detail must be 'whole' or 'small'")
+    with FILES:
+        proj = rjson(pdir(pid) / "project.json", {})
+        proj["detail"] = body["detail"]
+        wjson(DATA / pid / "project.json", proj)
+    log(pid, event="detail", detail=body["detail"])
     return proj
 
 
@@ -339,7 +353,7 @@ def view(pid, iid):
 def outline(pid, iid, new=False):
     v = view(pid, iid)
     if new or current.get("outline") is None:
-        current["outline"] = ai.Outline(v)
+        current["outline"] = ai.Outline(v, rjson(DATA / pid / "project.json", {}).get("detail", "whole"))
     current.pop("emb", None)  # the mask is about to change
     return current["outline"]
 

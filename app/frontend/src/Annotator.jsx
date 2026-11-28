@@ -5,6 +5,29 @@ import { aiMode, go } from "./App.jsx";
 const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
 const EMPTY = { polygons: [], clicks: [], box: null, smaller: false, bigger: false };
+// how objects are drawn: any mix of box, outline and fill (View panel), remembered in this browser
+const SHOW = { box: true, outline: true, fill: true };
+const loadShow = () => {
+  try {
+    return { ...SHOW, ...JSON.parse(localStorage.getItem("show") || "{}") };
+  } catch {
+    return SHOW;
+  }
+};
+
+function Shape({ polys, color, show, fill = 0.25, dash }) {
+  const xy = polys.flat();
+  const b = show.box && xy.length ? [Math.min(...xy.map((p) => p[0])), Math.min(...xy.map((p) => p[1])), Math.max(...xy.map((p) => p[0])), Math.max(...xy.map((p) => p[1]))] : null;
+  return (
+    <>
+      {(show.outline || show.fill) &&
+        polys.map((pl, j) => (
+          <polygon key={j} points={pts(pl)} fill={show.fill ? color : "none"} fillOpacity={fill} stroke={show.outline ? color : "none"} strokeDasharray={dash} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        ))}
+      {b && <rect x={b[0]} y={b[1]} width={b[2] - b[0]} height={b[3] - b[1]} fill="none" stroke={color} strokeDasharray={dash} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
+    </>
+  );
+}
 
 export default function Annotator({ pid, iid }) {
   const ai = aiMode(pid);
@@ -26,6 +49,15 @@ export default function Annotator({ pid, iid }) {
   const [error, setError] = useState("");
   const [newType, setNewType] = useState("");
   const [proposed, setProposed] = useState([]); // outlines from the learning loop or found from label names, to accept or reject
+  const [show, setShow] = useState(loadShow);
+  const toggleShow = (n) =>
+    setShow((s) => {
+      const v = { ...s, [n]: !s[n] };
+      try {
+        localStorage.setItem("show", JSON.stringify(v));
+      } catch {}
+      return v;
+    });
   const stage = useRef(null);
   const svg = useRef(null);
   const space = useRef(false);
@@ -396,33 +428,18 @@ export default function Annotator({ pid, iid }) {
             />
             {ai && showGlow && !flip && l2?.glow && <img className="glow" src={`data:image/png;base64,${l2.glow}`} width={img.width} height={img.height} draggable={false} alt="" />}
             <svg ref={svg} width={img.width} height={img.height} viewBox={`0 0 ${img.width} ${img.height}`}>
-              {anns.map((a) =>
-                a.polygons.map((pl, j) => (
-                  <polygon key={a.id + j} points={pts(pl)} fill={color(a.type)} fillOpacity={0.25} stroke={color(a.type)} strokeWidth={2} vectorEffect="non-scaling-stroke" />
-                ))
-              )}
+              {anns.map((a) => (
+                <Shape key={a.id} polys={a.polygons} color={color(a.type)} show={show} />
+              ))}
               {anns.map((a) => (
                 <text key={a.id} x={a.bbox[0]} y={a.bbox[1] - 4 / view.s} fontSize={13 / view.s} fill={color(a.type)} stroke="black" strokeWidth={0.4 / view.s}>
                   {a.type}
                 </text>
               ))}
-              {proposed.map((p, j) =>
-                p.polygons.map((pl, k) => (
-                  <polygon
-                    key={`p${j}-${k}`}
-                    points={pts(pl)}
-                    fill={color(p.label)}
-                    fillOpacity={0.08}
-                    stroke={color(p.label)}
-                    strokeDasharray="6 4"
-                    strokeWidth={2}
-                    vectorEffect="non-scaling-stroke"
-                  />
-                ))
-              )}
-              {outline.polygons.map((pl, j) => (
-                <polygon key={j} points={pts(pl)} fill="#00e5ff" fillOpacity={0.3} stroke="#00e5ff" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+              {proposed.map((p, j) => (
+                <Shape key={`p${j}`} polys={p.polygons} color={color(p.label)} show={show} fill={0.08} dash="6 4" />
               ))}
+              <Shape polys={outline.polygons} color="#00e5ff" show={show} fill={0.3} />
               {outline.box && (
                 <rect x={outline.box[0]} y={outline.box[1]} width={outline.box[2] - outline.box[0]} height={outline.box[3] - outline.box[1]} fill="none" stroke="#ffdc00" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
               )}
@@ -533,6 +550,13 @@ export default function Annotator({ pid, iid }) {
           </section>
           <section>
             <h3>View</h3>
+            <div style={{ display: "flex", gap: 14 }}>
+              {["box", "outline", "fill"].map((n) => (
+                <label key={n}>
+                  <input type="checkbox" checked={show[n]} onChange={() => toggleShow(n)} /> {n}
+                </label>
+              ))}
+            </div>
             {[
               ["contrast", 0.5, 3],
               ["brightness", 0.5, 2.5],

@@ -1,7 +1,7 @@
 """The three AI layers, wrapped for the app. Each wraps the experiments' own code, so the app runs exactly what was
 evaluated (experiments/*/README.md, decisions in docs/app_notes.md):
   layer 1 outline  SAM 2.1 tiny, always zoomed: the window grows 256 -> 512 px -> whole photo around the first click,
-                   the smallest of the 3 first-click masks is kept; a positive click outside the window cuts a new
+                   the most confident of the 3 first-click masks is kept (the smallest in 'small details' projects); a positive click outside the window cuts a new
                    window around mask + positive clicks (one mask); a dragged box sets the window and stays as a fence;
                    right after the first click the person can step to SAM's bigger / smaller candidates
   layer 2 pointer  optional, for inspection projects: PatchCore tiled, a memory of normal-image patches per project;
@@ -105,23 +105,28 @@ class CachedView(zoom.View):
                 self.look(win)  # back to the window the person was working in (cached: no pass)
 
 
+FIRST = {"whole": "score", "small": "smallest"}  # project setting -> which of SAM's 3 first-click masks is kept
+
+
 class Outline:
     """One object being outlined on one image: clicks and an optional box, with undo. Right after the first click the
     person can step through SAM's 3 candidate masks (smaller / bigger): one click is ambiguous (a wheel, or the whole
-    car?), and the default (the smallest) was tuned on small defects. Objects on the same image share one view."""
+    car?). The first mask is a project setting: 'whole' objects keep SAM's most confident mask (usually the whole
+    object), 'small' details keep the smallest (tuned on tiny defects, layer1-zoom). Objects on an image share one view."""
 
-    def __init__(self, view):
-        self.view = view
+    def __init__(self, view, detail="whole"):
+        self.view, self.rule = view, FIRST.get(detail, "score")
         self.pts, self.lbl, self.box, self.mask, self.prev, self.history = [], [], None, None, None, []
         self.cands = None  # (masks, logits) of the first click, smallest first; None once refined
 
     def _save(self):
         self.history.append((list(self.pts), list(self.lbl), self.box, self.mask, self.prev, self.view.win, self.cands))
 
-    def _first(self, masks, lo):
-        """Keep the 3 first-click candidates, smallest first."""
+    def _first(self, masks, lo, k=0):
+        """Keep the 3 first-click candidates, smallest first; returns where mask k went."""
         order = np.argsort([m.sum() if m.any() else np.inf for m in masks])
         self.cands = (masks[order], lo[order])
+        return int(np.flatnonzero(order == k)[0])
 
     def can(self):
         """Which steps are possible: (smaller, bigger)."""
@@ -139,15 +144,15 @@ class Outline:
             self._save()
             self.pts.append(xy)
             self.lbl.append(int(positive))
-            if self.mask is None:  # first click: growing window, smallest of the 3 masks (zoom v2 + growth cap)
+            if self.mask is None:  # first click: growing window (zoom v2 + growth cap), the project's first-mask rule
                 for side in (zoom.SIDE_MIN, 2 * zoom.SIDE_MIN, None):
                     self.view.look(zoom.square(xy[0], xy[1], side, W, H) if side else (0, 0, W, H))
                     masks, scores, lo = self.view.predict(self.pts, self.lbl)
-                    k = run.pick(masks, scores, "smallest")
+                    k = run.pick(masks, scores, self.rule)
                     if self.view.win == (0, 0, W, H) or zoom.has_margin(masks[k], self.view.win, W, H):
                         break
-                self._first(masks, lo)
-                self.mask, self.prev = self.cands[0][0], self.cands[1][0:1]
+                i = self._first(masks, lo, k)
+                self.mask, self.prev = self.cands[0][i], self.cands[1][i:i + 1]
                 return
             self.cands = None
             if not positive and not self.view.inside(xy):

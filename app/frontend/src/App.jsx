@@ -25,13 +25,14 @@ function Projects() {
   const [list, setList] = useState([]);
   const [name, setName] = useState("");
   const [types, setTypes] = useState("");
+  const [detail, setDetail] = useState("whole");
   const [error, setError] = useState("");
   useEffect(() => {
     api.get("/projects").then(setList).catch((e) => setError(e.message));
   }, []);
   const create = async (e) => {
     e.preventDefault();
-    const p = await api.post("/projects", { name, types: types.split(",") });
+    const p = await api.post("/projects", { name, types: types.split(","), detail });
     go(p.id);
   };
   return (
@@ -59,11 +60,23 @@ function Projects() {
           Labels (comma separated; you can add, rename and delete them later)
           <input value={types} onChange={(e) => setTypes(e.target.value)} placeholder="e.g. car, person, bicycle" />
         </label>
+        <Detail value={detail} onChange={setDetail} />
         <button>Create</button>
       </form>
     </div>
   );
 }
+
+// what a first click outlines; a project setting, changeable later
+const Detail = ({ value, onChange }) => (
+  <label>
+    A first click outlines
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="whole">Whole objects (cars, people, animals, products)</option>
+      <option value="small">Small details (defects, scratches, specks)</option>
+    </select>
+  </label>
+);
 
 export const aiMode = (pid) => localStorage.getItem(`ai:${pid}`) !== "off";
 
@@ -237,6 +250,12 @@ function Project({ pid }) {
           <label className="switch">
             <input type="checkbox" checked={ai} onChange={toggleAi} /> {ai ? "On: outline by clicking, label suggestions" : "Off: manual drawing only (for comparison)"}
           </label>
+          {ai && (
+            <Detail
+              value={p.detail || "whole"}
+              onChange={(d) => api.post(`/projects/${pid}/detail`, { detail: d }).then((x) => setP((y) => ({ ...y, detail: x.detail }))).catch((e) => setError(e.message))}
+            />
+          )}
         </div>
         <Labels pid={pid} p={p} setP={setP} setError={setError} />
       </div>
