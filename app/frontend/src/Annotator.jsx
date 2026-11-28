@@ -7,6 +7,7 @@ const NO_ANOMALY = "No anomalies found. Small or faint defects can still be miss
 const EMPTY = { polygons: [], clicks: [], box: null, smaller: false, bigger: false };
 const GREY = "#9aa0a6"; // hidden objects, wherever they show
 const DOCK = 120; // px at the bottom of the stage kept for the floating dock and its options bar when fitting the image
+const MAX_ZOOM = 40; // 40 screen px per image pixel: pixel-level work on tiny defects (a viewer's 2x would be too little)
 // tools in the dock: [key, name, shortcut, what the options bar says, needs AI]
 const TOOLS = [
   ["hand", "Hand", "H", "Drag to move the image · scroll to zoom · Space pans with any tool"],
@@ -180,14 +181,27 @@ export default function Annotator({ pid, iid }) {
     if (project) lastProject[pid] = project; // every change (a label added here, the refresh) carries over to the next image
   }, [pid, project]);
 
-  const fit = useCallback(() => {
-    if (!img || !stage.current) return;
+  // View limits, after the deep-zoom viewer conventions (OpenSeadragon's constraints, set stricter on request): no zooming
+  // out past "fit"; the image never leaves the view, checked while dragging, not snapped back after: centred along an
+  // axis where it is smaller than the view, its edges never inside the view where it is larger. The view's bottom is the
+  // top of the dock, so the image fits above the dock and its lowest part can always be scrolled up into sight.
+  const clampView = (v) => {
+    if (!img || !stage.current) return v;
     const r = stage.current.getBoundingClientRect();
-    const h = r.height - DOCK; // the image fits above the floating dock, so the dock never covers it at first
-    const s = Math.min(r.width / img.width, h / img.height) * 0.98;
-    setView({ s, x: (r.width - img.width * s) / 2, y: (h - img.height * s) / 2 });
-  }, [img]);
+    const h = r.height - DOCK;
+    const s = Math.min(MAX_ZOOM, Math.max(Math.min(r.width / img.width, h / img.height) * 0.98, v.s));
+    const w = img.width * s,
+      ih = img.height * s;
+    return { s, x: w <= r.width ? (r.width - w) / 2 : Math.min(0, Math.max(r.width - w, v.x)), y: ih <= h ? (h - ih) / 2 : Math.min(0, Math.max(h - ih, v.y)) };
+  };
+  const setViewIn = (f) => setView((v) => clampView(f(v)));
+  const fit = useCallback(() => setViewIn(() => ({ s: 0, x: 0, y: 0 })), [img]); // the smallest zoom allowed is "fit", centred
   useEffect(fit, [fit]);
+  useEffect(() => {
+    const keep = () => setViewIn((v) => v); // a resized window keeps the image within the new view
+    window.addEventListener("resize", keep);
+    return () => window.removeEventListener("resize", keep);
+  }, [img]);
 
   // mouse position -> photo pixels, through the zoom and pan
   const toImg = (e) => {
@@ -469,6 +483,7 @@ export default function Annotator({ pid, iid }) {
       else if (k === "b" && ai) setTool("box");
       else if (k === "e" && ai) setTool("erase");
       else if (e.key === "[" || e.key === "]") sizeBrush(e.key === "]" ? 1.5 : 1 / 1.5);
+      else if ((e.key === "+" || e.key === "=" || e.key === "-") && !e.ctrlKey && !e.metaKey) zoomBy(e.key === "-" ? 1 / 1.2 : 1.2); // Ctrl +/- stays the browser's
       else if (k === "p") setTool("polygon");
       else if (k === "n") done();
       else if (k === "g") setShowGlow((v) => !v);
@@ -513,7 +528,7 @@ export default function Annotator({ pid, iid }) {
     }
   };
   const onMove = (e) => {
-    if (drag?.pan) setView((v) => ({ ...v, x: drag.vx + e.clientX - drag.sx, y: drag.vy + e.clientY - drag.sy }));
+    if (drag?.pan) setViewIn((v) => ({ ...v, x: drag.vx + e.clientX - drag.sx, y: drag.vy + e.clientY - drag.sy }));
     else if (drag?.box) setDrag((d) => ({ ...d, b: toImg(e) }));
     else if (drag?.erase) setDrag((d) => ({ ...d, pts: [...d.pts, toImg(e)] }));
   };
@@ -525,8 +540,8 @@ export default function Annotator({ pid, iid }) {
   };
   // zoom by factor f around a point of the stage (the mouse for scrolling, the middle for the zoom buttons)
   const zoomAt = (f, mx, my) =>
-    setView((v) => {
-      const s = Math.min(40, Math.max(0.05, v.s * f));
+    setViewIn((v) => {
+      const s = Math.min(MAX_ZOOM, v.s * f);
       return { s, x: mx - ((mx - v.x) * s) / v.s, y: my - ((my - v.y) * s) / v.s };
     });
   const onWheel = (e) => {
@@ -710,11 +725,13 @@ export default function Annotator({ pid, iid }) {
           )}
         </div>
         <div className="zoom" role="toolbar" aria-label="Zoom">
-          <button className="ib" onClick={() => zoomBy(1 / 1.2)} aria-label="Zoom out" data-tip="Zoom out · scroll">
+          <button className="ib" onClick={() => zoomBy(1 / 1.2)} aria-label="Zoom out" data-tip="Zoom out · − or scroll">
             <Icon k="minus" />
           </button>
-          <span>{Math.round(view.s * 100)}%</span>
-          <button className="ib" onClick={() => zoomBy(1.2)} aria-label="Zoom in" data-tip="Zoom in · scroll">
+          <button className="ib pct" onClick={() => zoomBy(1 / view.s)} aria-label="Zoom to 100%" data-tip="100%: one image pixel per screen pixel (fit, if the image is smaller than the view)">
+            {Math.round(view.s * 100)}%
+          </button>
+          <button className="ib" onClick={() => zoomBy(1.2)} aria-label="Zoom in" data-tip="Zoom in · + or scroll">
             <Icon k="plus" />
           </button>
           <button className="ib" onClick={fit} aria-label="Fit the image" data-tip="Fit · F">
@@ -854,7 +871,7 @@ export default function Annotator({ pid, iid }) {
             ))}
           </section>
           <p className="muted small">
-            Scroll to zoom · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · H hand · C click · B box · E erase ([ ] brush size) · P polygon · 1–9 pick a label · Esc clear · N next image
+            Scroll or + / − to zoom · F fit · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · H hand · C click · B box · E erase ([ ] brush size) · P polygon · 1–9 pick a label · Esc clear · N next image
           </p>
         </aside>
       </div>

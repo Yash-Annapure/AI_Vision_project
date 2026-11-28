@@ -77,7 +77,7 @@ details.panel summary { cursor: pointer; }
 .dock-ctx { bottom: 80px; left: 50%; transform: translateX(-50%); gap: 10px; padding: 6px 12px; border-radius: 12px; color: var(--muted); font-size: 13px; white-space: nowrap; max-width: calc(100% - 32px); overflow: hidden; }
 .dock-ctx b { color: var(--text); font-weight: 600; }
 .zoom { bottom: 18px; right: 18px; gap: 2px; padding: 4px; border-radius: 12px; }
-.zoom span { color: var(--muted); font-size: 12px; width: 44px; text-align: center; }
+.zoom .pct { width: 52px; color: var(--muted); font-size: 12px; }
 .ib { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); }
 .ib:hover { background: #2b313c; border-color: transparent; }
 .ib.on { background: #12414a; border-color: var(--accent); color: #7fe9ff; }
