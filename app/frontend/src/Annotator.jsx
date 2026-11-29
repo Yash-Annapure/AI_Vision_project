@@ -650,12 +650,12 @@ export default function Annotator({ pid, iid }) {
         <span className="muted">
           Image {position} of {project.images.length} · {img.name}
         </span>
-        <span className={error ? "error" : "muted"}>
+        <span className={error ? "error" : "muted"} title={error || notice?.text || ""}>
           {error ||
             busy ||
             (notice ? (
               <span className="notice" role="status">
-                {notice.text}
+                <span className="text">{notice.text}</span>
                 {notice.undo && (
                   <button onClick={undoSaved} title="Undo (or Ctrl+Z while this shows)">
                     Undo
@@ -853,9 +853,10 @@ export default function Annotator({ pid, iid }) {
             </section>
           )}
           <section data-tour="label">
-            <h3>Label</h3>
-            {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
-            {ai && !shape && !pending.length && (
+            {/* nothing above the label buttons changes height while outlining, so they stay where the person is about
+                to click (the how-to used to vanish on the first click and lift them 209 px) */}
+            <h3>Label {ai && !sugg && shape && <span className="suggesting">· suggesting…</span>}</h3>
+            {ai && (
               <ul className="howto">
                 <li>
                   <b>Click</b> an object to outline it, then the next: each becomes its own object, one <b>Save</b> labels them all
@@ -874,14 +875,18 @@ export default function Annotator({ pid, iid }) {
                 </li>
               </ul>
             )}
-            {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo steps back one</p>}
-            {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
             <div className="types">
               {types.map((name, j) => {
                 const r = sugg?.ranked?.find((x) => x.type === name);
                 const top = ai && j === 0 && r && r.score != null;
                 return (
-                  <button key={name} className={`type ${type === name ? "on" : ""}`} onClick={() => choose(name)} style={{ borderColor: color(name) }}>
+                  <button
+                    key={name}
+                    className={`type ${type === name ? "on" : ""}`}
+                    onClick={() => choose(name)}
+                    style={{ borderColor: color(name) }}
+                    title={top ? `${name} · ${sugg.preselect === name ? "suggested" : "closest"} · ${sugg.record.of ? `right ${sugg.record.right} of last ${sugg.record.of}` : "no track record yet"}` : name}
+                  >
                     <span className="key">{j < 9 ? j + 1 : ""}</span> {name}
                     {top && (
                       <span className="muted">
@@ -901,6 +906,8 @@ export default function Annotator({ pid, iid }) {
             <button className="primary wide" onClick={save} disabled={!!busy}>
               Save (Enter)
             </button>
+            {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo steps back one</p>}
+            {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
           </section>
           <section>
             <h3>

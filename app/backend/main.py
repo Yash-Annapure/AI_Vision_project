@@ -71,8 +71,9 @@ def pdir(pid):
 
 
 def number(anns, held=()):
-    """Give each saved object without one a permanent number per image and label (car 1, car 2, ...): one more than
-    the highest in use, counting held numbers (objects Undo could still bring back). A delete leaves a gap."""
+    """Give each saved object without one a number per image and label (car 1, car 2, ...): one more than the highest
+    in use, counting held numbers (objects the last change's Undo could still bring back). A delete leaves a gap
+    (nothing is renumbered); with every object of a label deleted, counting starts again at 1."""
     top = {}
     for img, t, n in [(a["image"], a["type"], a.get("num") or 0) for a in anns] + list(held):
         top[img, t] = max(top.get((img, t), 0), n)
@@ -725,10 +726,11 @@ def save(pid: str, iid: str, s: Save):
         anns = rjson(d / "annotations.json", [])
         if same:
             k = next(k for k, a in enumerate(anns) if a["id"] == aid)
-            saved_undo.setdefault((pid, iid), []).append([(k, anns[k], *old)])
+            saved_undo[(pid, iid)] = [[(k, anns[k], *old)]]
             anns[k] = ann = {**ann, "num": anns[k].get("num"), "redrawn": True}
-        else:
-            anns = number(anns + [ann], held(pid))  # ann gets its permanent number
+        else:  # a new object ends the Undo of the last delete or eraser stroke (the page shows "Saved" instead), so
+            saved_undo.pop((pid, iid), None)  # its numbers are free again: counting goes on from the highest in use
+            anns = number(anns + [ann], held(pid))  # ann gets its number
         wjson(d / "annotations.json", anns)
         proj = rjson(d / "project.json", {})
         if name not in proj["types"]:
@@ -755,7 +757,7 @@ def delete(pid: str, aid: str):
         k = next((k for k, a in enumerate(anns) if a["id"] == aid), None)
         mask, emb = d / "masks" / f"{aid}.png", d / "emb" / f"{aid}.npy"
         if k is not None and mask.exists() and emb.exists():
-            saved_undo.setdefault((pid, anns[k]["image"]), []).append([(k, anns[k], np.array(Image.open(mask)) > 0, np.load(emb))])
+            saved_undo[(pid, anns[k]["image"])] = [[(k, anns[k], np.array(Image.open(mask)) > 0, np.load(emb))]]
         wjson(d / "annotations.json", [a for a in anns if a["id"] != aid])
     for f in (mask, emb):
         f.unlink(missing_ok=True)
@@ -769,7 +771,9 @@ class SavedStroke(BaseModel):
     skip: list[str] = []  # hidden objects: left as they are
 
 
-saved_undo = {}  # (project, image) -> changes to saved objects (eraser strokes, deletes), each [(index, object, mask, features)] as before
+# (project, image) -> the latest change to saved objects (an eraser stroke, a delete, a redraw) as [(index, object,
+# mask, features)] before it: only the latest, as the page offers Undo only while that change's notice shows
+saved_undo = {}
 
 
 @app.post("/api/projects/{pid}/images/{iid}/erase")
@@ -798,7 +802,7 @@ def erase_saved(pid: str, iid: str, s: SavedStroke):
             keep.append({**a, **shape_of(m), "erased": True})
         if before:
             wjson(d / "annotations.json", keep)
-            saved_undo.setdefault((pid, iid), []).append(before)
+            saved_undo[(pid, iid)] = [before]
     log(pid, event="erase_saved", image=iid, changed=len(before), removed=removed)
     return dict(changed=len(before), removed=removed)
 

@@ -369,21 +369,29 @@ with TestClient(main.app) as c:
     c.delete(f"/api/projects/{f}/annotations/{a0['id']}")  # delete at once, Undo brings it back with its files
     assert not c.get(saved_url).json() and c.post(undo_url).json()["restored"] == 1
     assert c.get(saved_url).json() == [a0] and (main.DATA / f / "masks" / f"{a0['id']}.png").exists()
-    # permanent numbers per image and label: a delete leaves a gap (the number stays taken while Undo could bring the
-    # object back), Undo restores it, a merged label's objects get free numbers
+    # numbers per image and label: a delete leaves a gap (nothing is renumbered) and Undo right after brings the object
+    # back with its number; once something else is saved that Undo is over (the page no longer offers it), so numbers
+    # count on from the highest still in use, and with every one deleted they start again at 1
     nums = lambda: [(a["type"], a["num"]) for a in c.get(saved_url).json()]
+    ids = lambda: [a["id"] for a in c.get(saved_url).json()]  # noqa: E731
     for p in again[:2]:
         c.post(saved_url, json=dict(type="candle", polygons=p["polygons"], mode="found"))
     assert nums() == [("candle", 1), ("candle", 2), ("candle", 3)]
-    c.delete(f"/api/projects/{f}/annotations/{c.get(saved_url).json()[1]['id']}")
-    c.post(saved_url, json=dict(type="candle", polygons=again[2]["polygons"], mode="found"))
-    assert nums() == [("candle", 1), ("candle", 3), ("candle", 4)]
+    c.delete(f"/api/projects/{f}/annotations/{ids()[1]}")
     c.post(undo_url)
-    assert nums() == [("candle", 1), ("candle", 2), ("candle", 3), ("candle", 4)]
-    c.post(saved_url, json=dict(type="wick", polygons=again[0]["polygons"], mode="found"))
+    assert nums() == [("candle", 1), ("candle", 2), ("candle", 3)]  # Undo right away
+    c.delete(f"/api/projects/{f}/annotations/{ids()[1]}")
+    c.post(saved_url, json=dict(type="candle", polygons=again[2]["polygons"], mode="found"))
+    assert nums() == [("candle", 1), ("candle", 3), ("candle", 4)]  # the gap stays
+    assert c.post(undo_url).json()["restored"] == 0  # that delete's Undo ended with the save
+    for aid in ids():
+        c.delete(f"/api/projects/{f}/annotations/{aid}")
+    c.post(saved_url, json=dict(type="candle", polygons=again[0]["polygons"], mode="found"))
+    assert nums() == [("candle", 1)]  # all deleted: counting starts again
+    c.post(saved_url, json=dict(type="wick", polygons=again[1]["polygons"], mode="found"))
     assert nums()[-1] == ("wick", 1)  # each label counts on its own
     c.post(f"/api/projects/{f}/types/rename", json=dict(old="wick", new="candle"))
-    assert nums() == [("candle", k) for k in range(1, 6)]
+    assert nums() == [("candle", 1), ("candle", 2)]  # a merged label's objects get free numbers
     # the same object saved again (same label, overlap > 50%): a proposal is refused; the person's own outline replaces
     # the saved one in place (same id and number), and Undo brings the old one back
     before = c.get(saved_url).json()
@@ -395,7 +403,7 @@ with TestClient(main.app) as c:
     assert c.get(saved_url).json() == before
     main.wjson(main.DATA / f / "annotations.json", [{k: v for k, v in a.items() if k != "num"} for a in main.rjson(main.DATA / f / "annotations.json", [])])
     with TestClient(main.app):  # startup gives objects saved before numbers existed theirs, in list order
-        assert nums() == [("candle", k) for k in range(1, 6)]
+        assert nums() == [("candle", k) for k in range(1, len(before) + 1)]
     # YOLO outlines: an object in two pieces is one line (one object), the pieces joined like Ultralytics' converter does
     two = c.post(saved_url, json=dict(type="candle", mode="manual", polygons=[[[5, 5], [40, 5], [40, 40], [5, 40]], [[60, 5], [95, 5], [95, 40], [60, 40]]])).json()
     assert len(two["polygons"]) == 2

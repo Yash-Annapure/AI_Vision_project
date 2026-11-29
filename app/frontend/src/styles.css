@@ -175,9 +175,9 @@ details summary { cursor: pointer; }
 details .ghost { margin-top: 6px; }
 
 .annotator { display: flex; flex-direction: column; height: 100vh; }
-.annotator header { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
-.annotator header > span { flex: 1; min-width: 160px; }
-.notice { display: inline-flex; align-items: center; gap: 10px; color: var(--text); background: #12414a; border: 1px solid var(--accent); border-radius: 6px; padding: 2px 3px 2px 10px; }
+.annotator header { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: nowrap; min-height: 56px; } /* one row: a long notice must not push the image down */
+.annotator header > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.notice { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; color: var(--text); background: #12414a; border: 1px solid var(--accent); border-radius: 6px; padding: 2px 3px 2px 10px; }
 .notice button { margin: 0; padding: 2px 10px; min-height: 24px; }
 .tools { display: flex; align-items: center; }
 .work { display: flex; flex: 1; min-height: 0; }
@@ -216,7 +216,7 @@ aside summary { cursor: pointer; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: rgb(255, 140, 0); }
 .golden img { width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; }
 .types { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
-.type { text-align: left; border-left-width: 5px; margin: 0; }
+.type { text-align: left; border-left-width: 5px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line: the buttons below never move */
 .type .key { display: inline-block; width: 14px; color: var(--muted); }
 .newtype input { width: 100%; margin: 4px 0 8px; }
 .note { background: #3a2f12; border: 1px solid #8a6d1d; border-radius: 6px; padding: 6px 8px; }
@@ -260,3 +260,5 @@ aside summary { cursor: pointer; }
 .keys dl div { display: flex; align-items: center; gap: 8px; }
 .keys dt { min-width: 92px; margin: 0; }
 .keys dd { margin: 0; color: var(--muted); }
+.notice .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.suggesting { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 12px; }
