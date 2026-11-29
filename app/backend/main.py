@@ -837,7 +837,7 @@ def exported(imgs, anns):
 def yolo(pid, fmt, imgs):
     """YOLO labels for the given images: one text file per image (an empty one = no objects), one object per line,
     class = the label's position in the project, coordinates normalised to 0-1. yolo-seg: the outline's points (an
-    object in several parts gives one line per part); yolo-det: the box (centre x, centre y, width, height)."""
+    object in several pieces is still one line, the pieces joined); yolo-det: the box (centre x, centre y, width, height)."""
     d = pdir(pid)
     proj, anns = rjson(d / "project.json", {}), rjson(d / "annotations.json", [])
     cls = {t: k for k, t in enumerate(proj["types"])}
@@ -848,9 +848,12 @@ def yolo(pid, fmt, imgs):
             if fmt == "yolo-det":
                 x, y, w, h = a["bbox"]
                 lines.append(f"{cls[a['type']]} {(x + w / 2) / W:.6f} {(y + h / 2) / H:.6f} {w / W:.6f} {h / H:.6f}")
-            else:
-                lines += [f"{cls[a['type']]} " + " ".join(f"{px / W:.6f} {py / H:.6f}" for px, py in p)
-                          for p in a["polygons"]]
+            else:  # one line per object: pieces (an occluded or erased-through object) joined like Ultralytics' own
+                parts = a["polygons"]  # COCO converter does, so a training tool doesn't count each piece as an object
+                if len(parts) > 1:
+                    from ultralytics.data.converter import merge_multi_segment
+                    parts = [np.concatenate(merge_multi_segment(parts), axis=0).tolist()]
+                lines.append(f"{cls[a['type']]} " + " ".join(f"{px / W:.6f} {py / H:.6f}" for px, py in parts[0]))
         files[f"labels/{Path(i['file']).stem}.txt"] = "\n".join(lines) + ("\n" if lines else "")
     return files
 

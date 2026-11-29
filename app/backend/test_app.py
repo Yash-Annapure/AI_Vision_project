@@ -271,6 +271,12 @@ with TestClient(main.app) as c:
     main.wjson(main.DATA / f / "annotations.json", [{k: v for k, v in a.items() if k != "num"} for a in main.rjson(main.DATA / f / "annotations.json", [])])
     with TestClient(main.app):  # startup gives objects saved before numbers existed theirs, in list order
         assert nums() == [("candle", k) for k in range(1, 6)]
+    # YOLO outlines: an object in two pieces is one line (one object), the pieces joined like Ultralytics' converter does
+    two = c.post(saved_url, json=dict(type="candle", mode="manual", polygons=[[[5, 5], [40, 5], [40, 40], [5, 40]], [[60, 5], [95, 5], [95, 40], [60, 40]]])).json()
+    assert len(two["polygons"]) == 2
+    z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{f}/export?format=yolo-seg").content))
+    rows = [r for n in z.namelist() if n.startswith("labels/") for r in z.read(n).decode().splitlines()]
+    assert len(rows) == len(c.get(saved_url).json())  # one row per saved object, not per piece
     # instructions: saved with the project, capped at 5000 characters
     c.post(f"/api/projects/{f}/instructions", json=dict(text="candle: include the wick" + "x" * 6000))
     ins = c.get(f"/api/projects/{f}").json()["instructions"]
