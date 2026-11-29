@@ -90,6 +90,21 @@ Rule, written before the run: switch the app to another rule only if it raises I
 
 "Largest" fixes large objects but grabs whatever surrounds a small one (better than "score" on 22 objects, worse on 39); "near" changes little (better on 6, worse on 2). **By the rule: no switch; "score" stays.** Prediction: right for "score", "largest" on large objects and best of 3; wrong for "near" (predicted to pass) and for how far "largest" drops small objects (0.28, not 0.45). After 5 clicks every rule ends at 0.84–0.85: the choice only matters for the first click, where Bigger / Smaller (Tab) already lets the person step to the whole object. The gap to best of 3 (0.14) shows room for a rule that knows the object's size, not tested.
 
+## Follow-up 2: is the learning loop's weak result the cut-off or too little training? (prediction written before the run)
+
+Asked 2026-11-29: "is the learning loop really viable?"; chose "Quick check first". The 32-image model from D2 (labels "feline", "canine"; still on disk) proposes on the same 10 unseen photos, now with every confidence kept; scored as in D at the app's cut-off (0.25) and lower ones (0.1, 0.05, 0.01). **Prediction:** partly the cut-off: at 0.05 it finds about 8 of 17 objects, but only about 30% of its proposals are right; at 0.01 it finds about 11 with mostly wrong proposals. If so, the objects are there but the model is unsure (too little training); if even 0.01 finds under 5, it has not learned the labels at all.
+
+**Result (2026-11-29, `results/loopconf.md`):**
+
+| Cut-off | Proposals right | Objects found | Found, label ignored |
+|---|---|---|---|
+| 0.25 (the app's) | 3/15 (20%) | 3/17 | 7/17 |
+| 0.1 | 4/32 (12%) | 4/17 | |
+| 0.05 | 4/45 (9%) | 4/17 | 10/17 |
+| 0.01 | 6/200 (3%) | 6/17 | |
+
+**The cut-off is not the problem:** lowering it adds wrong proposals far faster than right ones, and 11 of the 17 objects get no right proposal at any confidence. Ignoring the label, it finds 7 of 17 at the app's cut-off: the model has partly learned where the objects are, but mostly gives the wrong one of the two labels. Prediction wrong (4 found at 0.05, not 8). Reading: too little training for labels new to the model (30 epochs on about 25 photos is roughly 100 update steps); more epochs or more photos may help, not measured. For the report: the loop works end to end but is not yet a time-saver for new labels in the first few dozen images.
+
 ## How to run
 
 ```

@@ -647,6 +647,40 @@ def summary_rules(rows):
             + table(["Objects", "n"] + list(FIRST_RULES), out))
 
 
+# ---------- follow-up 2: the learning loop's cut-off ----------
+
+def loopconf(_args):
+    """D2's 32-image model on the 10 unseen photos with every confidence kept, scored at the app's cut-off and lower
+    (README, follow-up 2)."""
+    from ultralytics import YOLO
+    sets = json.loads((OUT / "sets.json").read_text("utf-8"))
+    d = next(p.parent for p in (OUT / "app_data" / "projects").glob("*/project.json")
+             if json.loads(p.read_text("utf-8"))["name"].startswith("Test D2"))
+    names, model = json.loads((d / "loop" / "meta.json").read_text("utf-8"))["names"], YOLO(str(d / "loop" / "model.pt"))
+    rename = {"cat": "feline", "dog": "canine"}
+    found = []  # per photo: (label, mask, score) of every proposal, and the true objects
+    for e in sets["D"]["test"]:
+        r = model.predict(str(OUT / "photos" / e["file"]), conf=0.001, imgsz=640, verbose=False, device="cpu")[0]
+        props = [] if r.masks is None else [(names[int(c)], fill([p], e["h"], e["w"]), float(s)) for c, p, s in
+                                            zip(r.boxes.cls.tolist(), r.masks.xy, r.boxes.conf.tolist()) if len(p) >= 3]
+        found.append((props, [(rename[o["label"]], fill(o["polys"], e["h"], e["w"])) for o in e["objects"]
+                              if o["label"] in LOOP_LABELS]))
+    rows = []
+    for cut in (0.25, 0.1, 0.05, 0.01):
+        n_prop = n_right = n_found = n_obj = 0
+        for props, gts in found:
+            kept = [p for p in props if p[2] >= cut]
+            taken, right = match(kept, gts)
+            n_prop, n_right, n_found, n_obj = n_prop + len(kept), n_right + sum(right), n_found + len(taken), n_obj + len(gts)
+        rows.append([cut, pct(n_right, n_prop), pct(n_found, n_obj)])
+    best = sorted((max((s for lab, m, s in props if lab == g and sim.iou(m, gm) >= 0.5), default=0) for props, gts in found
+                   for g, gm in gts), reverse=True)
+    text = (table(["Cut-off", "Proposals right", "Objects found"], rows)
+            + "\n\nHighest score of a correct proposal per true object: " + ", ".join(f"{s:.2f}" for s in best))
+    (HERE / "results" / "loopconf.md").write_text(text + "\n", "utf-8")
+    print(text)
+
+
 # ---------- main ----------
 
 RUNS = dict(A=(run_A, summary_A), BC=(run_BC, None), D=(run_D, summary_D),
@@ -708,9 +742,10 @@ if __name__ == "__main__":
     sub.add_parser("selftest")
     sub.add_parser("summarize")
     sub.add_parser("rules")
+    sub.add_parser("loopconf")
     r = sub.add_parser("run")
     r.add_argument("sets", nargs="+", choices=list("ABCDEF") + ["D2"])
     r.add_argument("--url", default="http://127.0.0.1:8010")
     a = p.parse_args()
-    {"build": build, "run": run, "rules": rules, "selftest": lambda _: selftest(),
+    {"build": build, "run": run, "rules": rules, "loopconf": loopconf, "selftest": lambda _: selftest(),
      "summarize": lambda _: summarize()}[a.cmd](a)
