@@ -647,6 +647,44 @@ function Instructions({ pid, p, setP, setError }) {
   );
 }
 
+// Checks before exporting, so problems show up before training, not after (the idea of a "dataset health" view):
+// labels too rare to learn, lopsided label counts, labels never used, images with objects that aren't marked done
+function Health({ p }) {
+  const counts = p.types.map((t) => [t, p.label_counts?.[t] || 0]);
+  const used = counts.filter(([, n]) => n > 0);
+  const rare = used.filter(([, n]) => n < 10);
+  const most = Math.max(0, ...used.map(([, n]) => n));
+  const least = Math.min(...used.map(([, n]) => n));
+  const unused = counts.filter(([, n]) => n === 0).map(([t]) => t);
+  const open = p.images.filter((i) => !i.done && i.annotations > 0).length;
+  const untouched = p.images.filter((i) => !i.done && !i.annotations).length;
+  const list = (l) => l.slice(0, 6).join(", ") + (l.length > 6 ? ` and ${l.length - 6} more` : "");
+  const items = [
+    rare.length > 0 && ["warn", `${list(rare.map(([t, n]) => `${t} (${n})`))}: fewer than 10 objects each, very few for a model to learn from`],
+    used.length > 1 && most >= 10 * least && ["warn", `Lopsided labels: ${most} objects of the most common, ${least} of the rarest (10× or more); a model trained on this favours the common ones`],
+    open > 0 && ["warn", `${plural(open, "image")} with objects ${open === 1 ? "isn't" : "aren't"} marked done: exported, but may still be missing objects`],
+    unused.length > 0 && ["info", `Never used: ${list(unused)} (still in the export's list of classes)`],
+    untouched > 0 && ["info", `${plural(untouched, "image")} nobody has looked at yet ${untouched === 1 ? "stays" : "stay"} out of the export`],
+  ].filter(Boolean);
+  if (!used.length) items.unshift(["warn", "No objects saved yet: the export would hold no annotations"]);
+  return (
+    <div className="panel health">
+      <h3>Before you export</h3>
+      {items.length ? (
+        <ul>
+          {items.map(([kind, text]) => (
+            <li key={text} className={kind}>
+              <span aria-hidden="true">{kind === "warn" ? "⚠" : "ℹ"}</span> {text}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ok">✓ Ready: every label has at least 10 objects, the counts are balanced, and every image with objects is marked done.</p>
+      )}
+    </div>
+  );
+}
+
 const FORMATS = [
   ["coco", "COCO", "Instance segmentation with polygons. Works with most training tools."],
   ["yolo-seg", "YOLO outlines", "Segmentation labels for Ultralytics YOLO, one line per object."],
@@ -875,6 +913,7 @@ function Project({ pid }) {
       {tab === "loop" && <Loop pid={pid} />}
       {tab === "export" && (
         <section>
+          <Health p={p} />
           <div className="formats">
             {FORMATS.map(([k, name, about]) => (
               <div key={k} className="panel">

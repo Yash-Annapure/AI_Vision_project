@@ -665,6 +665,74 @@ def longer(_args):
     loopconf(None, best, "longer100.md", f"100 epochs, trained in {(time.time() - t0) / 60:.1f} min on this laptop's CPU\n\n")
 
 
+def fewest_points(polys, h, w, bar):
+    """The fewest polygon points a perfect manual annotator needs for IoU >= bar with the true outline: the true
+    outline simplified (Douglas-Peucker) as far as it allows, the best of 80 tolerances. A piece reduced below 3
+    points is left out (it costs overlap instead). A lower bound for manual drawing: real hands place more."""
+    gt = fill(polys, h, w)
+    best = sum(len(p) for p in polys)
+    for eps in np.geomspace(0.2, max(h, w) / 4, 80):
+        simple = [s for p in polys if len(s := cv2.approxPolyDP(np.array(p, np.float32), eps, True)[:, 0]) >= 3]
+        if simple and sim.iou(fill(simple, h, w), gt) >= bar:
+            best = min(best, sum(len(s) for s in simple))
+    return best
+
+
+def counting(_args):
+    """Effort without a stopwatch (README, follow-up 5): per set-A object, the fewest manual polygon points for 85% and
+    90% overlap against the clicks the app needed (results/A.json; 20 when a bar was never reached)."""
+    sets = json.loads((OUT / "sets.json").read_text("utf-8"))
+    done = {r["file"]: r for r in json.loads((HERE / "results" / "A.json").read_text("utf-8"))}
+    rows = []
+    for e in sets["A"]:
+        o, r = e["objects"][0], done[e["file"]]
+        rows.append(dict(size=o["size"], v85=fewest_points(o["polys"], e["h"], e["w"], 0.85),
+                         v90=fewest_points(o["polys"], e["h"], e["w"], 0.90), c85=r["noc85"], c90=r["noc90"],
+                         reached85=max(r["iou"]) >= 0.85))
+    (HERE / "results" / "counting.json").write_text(json.dumps(rows, indent=1), "utf-8")
+    out = []
+    for g, rs in [("All", rows)] + [(s.capitalize(), [r for r in rows if r["size"] == s]) for s in ("small", "medium", "large")]:
+        mv, mc = st.mean(r["v85"] for r in rs), st.mean(r["c85"] for r in rs)
+        reached = [r for r in rs if r["reached85"]]
+        out.append([g, len(rs), f"{mv:.1f}", f"{st.median(r['v85'] for r in rs):g}", f"{mc:.1f}", f"{mv / mc:.1f}×",
+                    f"{st.mean(r['v85'] for r in reached) / st.mean(r['c85'] for r in reached):.1f}× ({len(reached)})",
+                    f"{st.mean(r['v90'] for r in rs):.1f} / {st.mean(r['c90'] for r in rs):.1f}"])
+    text = table(["Objects", "n", "Manual points for 85%, mean", "median", "App clicks for 85%, mean (20 if never)",
+                  "Fewer actions", "Fewer actions, objects the app got to 85% (n)", "For 90%: points / clicks"], out)
+    (HERE / "results" / "counting.md").write_text(text + "\n", "utf-8")
+    print(text)
+
+
+def recipe_args(n_train, epochs=30, max_batch=4, min_updates=300, warmup_updates=100):
+    """Small-data training settings (README, follow-up 4): an update after every batch (nbs = batch: Ultralytics
+    otherwise adds up gradients to 64 images first), at least min_updates updates, AdamW at a fixed 5e-5 with a warm-up
+    of about warmup_updates steps, the backbone frozen under 50 images."""
+    batch = max(1, min(max_batch, n_train // 2))
+    per_epoch = -(-n_train // batch)
+    epochs = max(epochs, -(-min_updates // per_epoch))
+    return dict(batch=batch, nbs=batch, epochs=epochs, optimizer="AdamW", lr0=5e-5, lrf=1.0, warmup_bias_lr=0.0,
+                warmup_epochs=round(min(warmup_updates / per_epoch, epochs / 3), 2), freeze=10 if n_train < 50 else None,
+                patience=epochs)
+
+
+def recipe(_args):
+    """D2's 32 images and split, the small-data settings instead of Ultralytics' automatic ones (README, follow-up 4)."""
+    from ultralytics import YOLO
+    sys.path.insert(0, str(ROOT / "app" / "backend"))
+    import ai
+    data = d2_folder() / "loop" / "data"
+    n_train = len(list((data / "images" / "train").iterdir()))
+    args, t0, out = recipe_args(n_train), time.time(), OUT / "recipe"
+    print("settings:", args, flush=True)
+    m = YOLO(str(ROOT / "weights" / ai.LOOP_MODEL))
+    m.add_callback("on_fit_epoch_end", lambda tr: (tr.epoch + 1) % 5 == 0 and print(f"epoch {tr.epoch + 1} of {tr.epochs}, {(time.time() - t0) / 60:.1f} min", flush=True))
+    m.train(data=str(data / "data.yaml"), imgsz=ai.LOOP_IMGSZ, workers=0, seed=0, device="cpu", project=str(out),
+            name="run", exist_ok=True, plots=False, verbose=False, **args)
+    minutes = (time.time() - t0) / 60
+    loopconf(None, out / "run" / "weights" / "best.pt", "recipe.md",
+             f"Small-data settings {args}, {n_train} training images, trained in {minutes:.1f} min on this laptop's CPU\n\n")
+
+
 def loopconf(_args, weights=None, out="loopconf.md", head=""):
     """D2's 32-image model (or `weights`) on the 10 unseen photos with every confidence kept, scored at the app's
     cut-off and lower, with and without the label (README, follow-ups 2 and 3)."""
@@ -761,9 +829,11 @@ if __name__ == "__main__":
     sub.add_parser("rules")
     sub.add_parser("loopconf")
     sub.add_parser("longer")
+    sub.add_parser("recipe")
+    sub.add_parser("counting")
     r = sub.add_parser("run")
     r.add_argument("sets", nargs="+", choices=list("ABCDEF") + ["D2"])
     r.add_argument("--url", default="http://127.0.0.1:8010")
     a = p.parse_args()
-    {"build": build, "run": run, "rules": rules, "loopconf": loopconf, "longer": longer, "selftest": lambda _: selftest(),
+    {"build": build, "run": run, "rules": rules, "loopconf": loopconf, "longer": longer, "recipe": recipe, "counting": counting, "selftest": lambda _: selftest(),
      "summarize": lambda _: summarize()}[a.cmd](a)

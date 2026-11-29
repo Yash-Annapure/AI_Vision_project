@@ -267,3 +267,10 @@ aside summary { cursor: pointer; }
 .saved.proposed .pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .saved.proposed .tag { margin-left: 0; white-space: nowrap; }
 .findpair { display: inline-flex; gap: 4px; align-items: center; } /* both Find buttons: the tour's first step points at the pair */
+/* Export tab: "Before you export" checks */
+.health { margin-bottom: 16px; }
+.health ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.health li { color: var(--muted); }
+.health li.warn span { color: #ffb020; }
+.health li.info span { color: var(--accent); }
+.health p.ok { margin: 6px 0 0; }

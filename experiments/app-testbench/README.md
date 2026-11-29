@@ -119,6 +119,23 @@ Asked 2026-11-29 after follow-up 2 ("sure run it but give me an estimate first",
 
 **By the rule: 4 of 17, so the limitation stands.** Three times the training gives one more object; the model gets more selective (37 proposals at 0.01 instead of 200) but not better at finding. Its own score on its 6 held-out photos rose from 0.55 to 0.79 mAP50 while the 10 unseen photos barely moved: with so few photos it fits the ones it has. Prediction wrong (8 of 17 expected). **For the report:** on labels new to its model, the learning loop doesn't become useful within the first 32 images, with 30 or 100 epochs on a CPU; what it would take (hundreds of images, a GPU, or another approach) is not measured.
 
+## Follow-up 4: does a small-data training recipe fix the learning loop? (prediction and rule written before the run)
+
+Asked 2026-11-30 after reading another team's project for the same course (ideas only, re-measured here): their controlled check found Ultralytics' automatic settings ruin a pretrained detector on a few dozen images, and a small fixed learning rate with an update after every batch keeps it. Checked on ours: Ultralytics adds up gradients until it has seen 64 images (its nominal batch size) before each update, so with about 26 training images in batches of 8 our 30-epoch run made **only about 15 updates** (100 epochs: about 50), at the automatic learning rate (AdamW, 0.0017). D2's 32 images, split and starting model again, with: batch 4 and an update after every batch, at least 300 updates (43 epochs), AdamW at a fixed 5·10⁻⁵ with about 100 warm-up steps, the backbone frozen (under 50 images). Scored like follow-ups 2 and 3. **Rule:** at least 9 of 17 objects found with the right label at the app's cut-off → adopt the recipe in the app and drop "experimental"; 5 or fewer → the limitation stands. **Prediction:** 10 of 17 found, 60% of proposals right; about 10 minutes of training.
+
+## Follow-up 5: effort without a stopwatch (counting actions)
+
+Idea from the same project: compare the clicks the app needs with the fewest polygon points a *perfect* manual annotator would need for the same overlap (the true outline simplified as far as it allows, Douglas-Peucker; a lower bound for real hands, so it favours manual drawing). On set A's 102 objects, against the clicks measured in set A (20 when a bar was never reached). *No prediction was written before this run (my slip); the result is reported as it came.* `results/counting.md`, `results/counting.json`.
+
+| Objects | Manual points for 85% (mean / median) | App clicks for 85% (mean) | Fewer actions | Only objects the app got to 85% (n) | For 90%: points / clicks |
+|---|---|---|---|---|---|
+| All | 8.9 / 7.5 | 6.6 | **1.4×** | 2.0× (87) | 10.9 / 12.2 |
+| Small | 7.2 / 6.5 | 10.8 | **0.7×** | 0.8× (25) | 8.8 / 18.4 |
+| Medium | 9.8 / 8 | 6.4 | 1.5× | 2.3× (29) | 12.1 / 12.4 |
+| Large | 9.8 / 9 | 2.6 | **3.8×** | 4.7× (33) | 11.9 / 5.8 |
+
+Even against a perfect hand, the app needs far fewer actions on large and medium objects (3.8× and 1.5×). On small objects it needs more (0.7×): they rarely reach 85% (COCO's hand-drawn polygons are coarse there) and hit the 20-click cap; at the stricter 90% bar the app needs more actions overall. An action is not a second: a click is a rough point, a polygon point must sit on the edge; for scale, COCO's polygon outlines took about 79 s per object (Lin et al., 2014, as derived by Cheng et al., CVPR 2022), extreme clicking about 7 s per box (Papadopoulos et al., ICCV 2017). The timed test measures seconds.
+
 ## How to run
 
 ```
