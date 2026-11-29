@@ -37,6 +37,25 @@ const Icon = ({ k }) => (
 );
 const lastProject = {}; // project data per id, kept between images: paging shows the next image at once, no Loading page
 const carried = { text: "" }; // a notice for the next image's screen (Done moves on, and the screen is a new one)
+// the shortcut list in the side panel (folded away; the keys themselves are handled in the keydown listener below)
+const KEYS = [
+  [["Enter"], "save"],
+  [["N"], "done, next image"],
+  [["1–9"], "pick a label"],
+  [["Tab"], "bigger outline"],
+  [["Shift", "Tab"], "smaller outline"],
+  [["Esc"], "clear this object"],
+  [["Ctrl", "Z"], "undo"],
+  [["C"], "click tool"],
+  [["B"], "box tool"],
+  [["E"], "eraser"],
+  [["[", "]"], "brush size"],
+  [["P"], "polygon tool"],
+  [["H"], "hand (move the image)"],
+  [["Space"], "hold and drag to pan"],
+  [["+", "−"], "zoom (or scroll)"],
+  [["F"], "fit the image"],
+];
 // the eraser's cursor: a ring the size of the brush (radius r screen px), white and black so it shows on any image
 const brushCursor = (r) =>
   `url("data:image/svg+xml,${encodeURIComponent(
@@ -814,7 +833,22 @@ export default function Annotator({ pid, iid }) {
           <section data-tour="label">
             <h3>Label</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
-            {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Missed a part? Click it. Too much (e.g. the rider with the bike)? Right-click it. Not the right part? Bigger / Smaller (Tab). Stray bits? Erase (E).</p>}
+            {ai && !shape && !pending.length && (
+              <ul className="howto">
+                <li>
+                  <b>Click</b> an object to outline it, or drag a <b>Box</b> <kbd>B</kbd> round thin or crowded ones
+                </li>
+                <li>
+                  Missed a part? <b>Click</b> it. Too much? <b>Right-click</b> it
+                </li>
+                <li>
+                  Wrong part? <kbd>Tab</kbd> bigger, <kbd>Shift</kbd>+<kbd>Tab</kbd> smaller
+                </li>
+                <li>
+                  Stray bits? <b>Erase</b> <kbd>E</kbd>
+                </li>
+              </ul>
+            )}
             {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo drops the last box</p>}
             {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
             <div className="types">
@@ -915,9 +949,21 @@ export default function Annotator({ pid, iid }) {
               </label>
             ))}
           </section>
-          <p className="muted small">
-            Scroll or + / − to zoom · F fit · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · H hand · C click · B box · E erase ([ ] brush size) · P polygon · 1–9 pick a label · Esc clear · N done, next image
-          </p>
+          <details className="keys">
+            <summary>Keyboard shortcuts</summary>
+            <dl>
+              {KEYS.map(([keys, what]) => (
+                <div key={what}>
+                  <dt>
+                    {keys.map((k, j) => (
+                      <kbd key={j}>{k}</kbd>
+                    ))}
+                  </dt>
+                  <dd>{what}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
         </aside>
       </div>
     </div>

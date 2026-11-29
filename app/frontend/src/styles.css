@@ -247,3 +247,16 @@ aside summary { cursor: pointer; }
 .driver-popover.tour .driver-popover-arrow-side-right { border-right-color: var(--surface2); }
 .driver-popover.tour .driver-popover-arrow-side-top { border-top-color: var(--surface2); }
 .driver-popover.tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--surface2); }
+
+/* the Label panel's how-to and the folded shortcut list: actions in bold, keys as key caps (like the tour) */
+.howto { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 7px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.howto li { padding-left: 12px; position: relative; }
+.howto li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.howto b { color: var(--text); font-weight: 600; white-space: nowrap; }
+.howto kbd, .keys kbd { color: var(--text); background: var(--surface2); font-size: 11px; padding: 1px 5px; margin: 0 1px; }
+.keys { margin-top: 4px; font-size: 12px; }
+.keys summary { color: var(--muted); }
+.keys dl { display: grid; gap: 5px; margin: 8px 0 0; }
+.keys dl div { display: flex; align-items: center; gap: 8px; }
+.keys dt { min-width: 92px; margin: 0; }
+.keys dd { margin: 0; color: var(--muted); }
