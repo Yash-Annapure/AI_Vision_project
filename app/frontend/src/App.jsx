@@ -464,6 +464,11 @@ function Loop({ pid }) {
           <p className="muted">
             Trains a detector (YOLO26) on the images you marked done; it then proposes outlines on the other images, which you accept or reject. Retrain as your labels grow.
           </p>
+          {/* measured in experiments/app-testbench (D, D2, follow-ups 2 and 3) */}
+          <p className="muted small">
+            Works best on everyday objects (car, dog, person…), which it already knows a little; for new kinds of labels it needs many more images before its proposals
+            help (in our test: 4 of 17 objects after 32 images).
+          </p>
         </div>
         <button className="primary" onClick={train} disabled={!s || busy || s.ready_images < s.min}>
           {s?.meta ? "Retrain" : "Train"} on {s?.ready_images ?? 0} image{s?.ready_images === 1 ? "" : "s"}
