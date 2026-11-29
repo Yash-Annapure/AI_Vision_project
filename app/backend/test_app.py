@@ -72,6 +72,27 @@ with TestClient(main.app) as c:
     assert [i["name"] for i in up["images"]][-1] == "trip/day2/ok.png" and len(up["images"]) == 4
     c.post(f"/api/projects/{u['id']}/types/rename", json=dict(old="a", new="a"))
     assert c.get(f"/api/projects/{u['id']}").json()["types"] == ["a", "b"]  # renaming onto itself keeps the label
+    # a click on a separate object starts a new one (the first waits for its label, like boxes); Undo right after brings
+    # the first back to refine; Shift+click (add) keeps a separate piece in the same object (a car behind a tree)
+    from PIL import ImageDraw
+    pic = main.Image.new("RGB", (400, 300), "white")
+    ImageDraw.Draw(pic).rectangle([40, 100, 130, 190], fill="black")
+    ImageDraw.Draw(pic).rectangle([260, 100, 350, 190], fill="black")
+    two = io.BytesIO()
+    pic.save(two, "PNG")
+    t2 = c.post("/api/projects", json=dict(name="two objects", types=["square"])).json()["id"]
+    i2 = c.post(f"/api/projects/{t2}/images", files=[("files", ("two.png", two.getvalue(), "image/png"))]).json()["images"][0]["id"]
+    ol = f"/api/projects/{t2}/images/{i2}/outline"
+    xs = lambda polys: [p[0] for poly in polys for p in poly]  # noqa: E731
+    c.post(f"{ol}/click", json=dict(x=85, y=145))
+    nxt = c.post(f"{ol}/click", json=dict(x=305, y=145)).json()
+    assert nxt["queued"] and max(xs(nxt["queued"]["polygons"])) < 200 and min(xs(nxt["polygons"])) > 200, nxt
+    back = c.post(f"{ol}/undo", json=dict(restore=nxt["queued"]["id"])).json()
+    assert back["restored"] and max(xs(back["polygons"])) < 200 and back["points"] == [[85, 145, True]], back
+    same = c.post(f"{ol}/click", json=dict(x=305, y=145, add=True)).json()
+    assert not same.get("queued") and min(xs(same["polygons"])) < 200 < max(xs(same["polygons"])), same
+    c.delete(f"/api/projects/{t2}")
+    main.current.clear()
     # the sample project: 5 street photos with labels and instructions, ready to try
     s = c.post("/api/projects/sample").json()
     assert s["name"] == "Sample: street scenes" and len(s["images"]) == 5 and "car" in s["types"] and s["instructions"]

@@ -28,6 +28,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -473,6 +474,7 @@ class Click(BaseModel):
     x: float
     y: float
     positive: bool = True
+    add: bool = False  # Shift+click: always the object being outlined, even a separate piece of it
 
 
 class Box(BaseModel):
@@ -512,6 +514,7 @@ def end_outline(pid, iid):
     if current.get("key") == (pid, iid):
         current["outline"] = None
         current.pop("emb", None)
+        current.pop("parked", None)  # objects waiting for their label are saved or dropped with it
 
 
 @app.post("/api/projects/{pid}/images/{iid}/open")
@@ -548,18 +551,42 @@ def shown(o, t0):
                 smaller=smaller, bigger=bigger, ms=int(1000 * (time.time() - t0)))
 
 
+def separate(mask, before, xy):
+    """Whether the outline's piece at the click stands apart from the object outlined before it (not touching it,
+    3 px of slack): then the click was on another object, not on a missed part of this one."""
+    _, lab = cv2.connectedComponents(mask.astype(np.uint8), connectivity=8)
+    if lab[xy[1], xy[0]] == 0:
+        return False  # the click isn't inside the new outline: nothing to tell
+    piece = (lab == lab[xy[1], xy[0]]).astype(np.uint8)
+    return not (cv2.dilate(piece, np.ones((7, 7), np.uint8)).astype(bool) & before).any()
+
+
 @app.post("/api/projects/{pid}/images/{iid}/outline/click")
 def click(pid: str, iid: str, c: Click):
+    """A click on the object being outlined (left: add, right: remove). A left click that lands on a separate object
+    (its piece doesn't touch the current outline) starts a new object instead: the current one is parked and goes
+    back to the page to wait for its label (like boxes: draw many, label once), and Undo right after brings it back.
+    Shift+click (add) always keeps adding to the current object, e.g. the other half of a car behind a tree. Asked
+    2026-11-29, after 8 clicks on 8 phones became one object of 8 pieces."""
     i, _ = image(pid, iid)
     if not (0 <= c.x < i["width"] and 0 <= c.y < i["height"]):
         raise HTTPException(400, "the click is outside the image")
-    t0, o = time.time(), outline(pid, iid)
+    t0, o, xy = time.time(), outline(pid, iid), (int(c.x), int(c.y))
+    before = o.final() if o.mask is not None else None
     try:
-        o.click((int(c.x), int(c.y)), c.positive)
+        o.click(xy, c.positive)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    log(pid, event="click", image=iid, positive=c.positive)
-    return shown(o, t0)
+    queued = None
+    if c.positive and not c.add and before is not None and not before[xy[1], xy[0]] and separate(o.final(), before, xy):
+        o.undo()  # the first object exactly as it was
+        key = uuid.uuid4().hex[:8]
+        current.setdefault("parked", {})[key] = o
+        queued = dict(id=key, polygons=ai.polygons(o.final()))
+        o = outline(pid, iid, new=True)
+        o.click(xy, True)
+    log(pid, event="click", image=iid, positive=c.positive, add=c.add, new_object=bool(queued))
+    return dict(shown(o, t0), queued=queued)
 
 
 @app.post("/api/projects/{pid}/images/{iid}/outline/box")
@@ -580,8 +607,16 @@ def step(pid: str, iid: str, body: dict):
 
 
 @app.post("/api/projects/{pid}/images/{iid}/outline/undo")
-def undo(pid: str, iid: str):
-    t0, o = time.time(), outline(pid, iid)
+def undo(pid: str, iid: str, body: dict | None = None):
+    """Undo the last click, box or step. With restore (a parked object's id, right after a click started a new
+    object): that object comes back as the one being outlined, clicks and all."""
+    t0, key = time.time(), (body or {}).get("restore")
+    if key and key in current.get("parked", {}):
+        o = current["outline"] = current["parked"].pop(key)
+        current.pop("emb", None)
+        log(pid, event="undo", image=iid, restored=True)
+        return dict(shown(o, t0), restored=True, points=[[x, y, bool(p)] for (x, y), p in zip(o.pts, o.lbl)])
+    o = outline(pid, iid)
     o.undo()
     log(pid, event="undo", image=iid)
     return shown(o, t0)

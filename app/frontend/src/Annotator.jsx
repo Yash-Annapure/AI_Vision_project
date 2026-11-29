@@ -12,7 +12,7 @@ const MAX_ZOOM = 40; // 40 screen px per image pixel: pixel-level work on tiny d
 // tools in the dock: [key, name, shortcut, what the options bar says, needs AI]
 const TOOLS = [
   ["hand", "Hand", "H", "Drag to move the image · scroll to zoom · Space pans with any tool"],
-  ["click", "Click", "C", "Left click adds · right click removes", true],
+  ["click", "Click", "C", "Click an object · click the next one for another · Shift+click adds a separate piece · right click removes", true],
   ["box", "Box", "B", "Drag a box · click adds a missed part · a new box over it redraws it", true],
   ["erase", "Erase", "E", "Paint over outlines to remove those parts", true],
   ["polygon", "Polygon", "P", "Click points · click the first point to close"],
@@ -46,6 +46,8 @@ const KEYS = [
   [["Shift", "Tab"], "smaller outline"],
   [["Esc"], "clear this object"],
   [["Ctrl", "Z"], "undo"],
+  [["Shift", "click"], "add a separate piece to this object"],
+  [["Alt", "click"], "remove (like right click)"],
   [["C"], "click tool"],
   [["B"], "box tool"],
   [["E"], "eraser"],
@@ -268,11 +270,21 @@ export default function Annotator({ pid, iid }) {
     t.current.total++;
   };
 
-  const addClick = (xy, positive) =>
+  // a click on a separate object starts a new one (the server tells: its outline doesn't touch the current one); the
+  // current one then waits for the label like a box does, and Undo right after brings it back. add (Shift+click):
+  // always the current object, e.g. the other half of a car behind a tree.
+  const addClick = (xy, positive, add = false) =>
     call(positive ? "Outlining…" : "Removing…", async () => {
-      const r = await api.post(`${base}/outline/click`, { x: xy[0], y: xy[1], positive });
+      const r = await api.post(`${base}/outline/click`, { x: xy[0], y: xy[1], positive, add });
       countClick();
-      setOutline((o) => ({ ...r, clicks: [...o.clicks, { x: xy[0], y: xy[1], positive }] }));
+      const c = { x: xy[0], y: xy[1], positive };
+      if (r.queued) {
+        const waiting = r.queued.polygons;
+        waiting.parked = r.queued.id; // what Undo asks the server to bring back
+        setPending((p) => [...p, waiting]);
+        setOutline({ ...r, clicks: [c] });
+        tell("New object: the previous one waits for the label (one Save labels them all). Shift+click adds to the same object instead");
+      } else setOutline((o) => ({ ...r, clicks: [...o.clicks, c] }));
       suggest();
     });
 
@@ -349,6 +361,16 @@ export default function Annotator({ pid, iid }) {
       setClosed(false);
       return setPoly((p) => p.slice(0, -1));
     }
+    const last = pending[pending.length - 1];
+    if (outline.clicks.length === 1 && !outline.box && last?.parked)
+      // the click that started this object: back to the previous one, to keep refining it
+      return call("Undoing…", async () => {
+        const r = await api.post(`${base}/outline/undo`, { restore: last.parked });
+        if (!r.restored) return;
+        setPending((p) => p.slice(0, -1));
+        setOutline({ ...r, clicks: r.points.map(([x, y, positive]) => ({ x, y, positive })) });
+        suggest();
+      });
     if (!busyObject && pending.length) return setPending((p) => p.slice(0, -1)); // nothing on the current object: drop the last box
     // a delete or eraser stroke on saved objects is undone only while its notice shows (an undo window, like "Undo
     // send"): Undo past the start of the object being drawn must not bring back objects deleted minutes ago
@@ -572,7 +594,7 @@ export default function Annotator({ pid, iid }) {
     const xy = toImg(e);
     if (xy[0] < 0 || xy[1] < 0 || xy[0] >= img.width || xy[1] >= img.height) return;
     if (tool === "box" && e.button === 0) setDrag({ box: true, a: xy, b: xy, alt: e.altKey });
-    else if ((tool === "click" || tool === "box") && (e.button === 0 || e.button === 2)) addClick(xy, e.button === 0 && !e.altKey);
+    else if ((tool === "click" || tool === "box") && (e.button === 0 || e.button === 2)) addClick(xy, e.button === 0 && !e.altKey, e.shiftKey);
     else if (tool === "erase" && e.button === 0) setDrag({ erase: true, pts: [xy] });
     else if (tool === "polygon" && e.button === 0) {
       if (closed) {
@@ -836,10 +858,13 @@ export default function Annotator({ pid, iid }) {
             {ai && !shape && !pending.length && (
               <ul className="howto">
                 <li>
-                  <b>Click</b> an object to outline it, or drag a <b>Box</b> <kbd>B</kbd> round thin or crowded ones
+                  <b>Click</b> an object to outline it, then the next: each becomes its own object, one <b>Save</b> labels them all
                 </li>
                 <li>
-                  Missed a part? <b>Click</b> it. Too much? <b>Right-click</b> it
+                  Missed a part? <b>Click</b> it (<kbd>Shift</kbd>+click if it's a separate piece). Too much? <b>Right-click</b> it
+                </li>
+                <li>
+                  Thin or crowded objects: drag a <b>Box</b> <kbd>B</kbd>
                 </li>
                 <li>
                   Wrong part? <kbd>Tab</kbd> bigger, <kbd>Shift</kbd>+<kbd>Tab</kbd> smaller
@@ -849,7 +874,7 @@ export default function Annotator({ pid, iid }) {
                 </li>
               </ul>
             )}
-            {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo drops the last box</p>}
+            {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo steps back one</p>}
             {ai && sugg?.new_type && <p className="note">Maybe a new label: far from every saved label. Pick one from the list or add a new label.</p>}
             <div className="types">
               {types.map((name, j) => {

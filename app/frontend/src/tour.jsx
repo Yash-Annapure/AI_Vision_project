@@ -29,7 +29,7 @@ export const TOURS = {
     name: "the annotation screen",
     steps: [
       ["[data-tour=find]", "1 · Find my labels first", "On everyday objects it finds most of the medium and large ones from your label names alone (about 7 in 10 in our tests). Accept ✓ or reject ✗ each one. It doesn't find small defects."],
-      ["[data-tour=dock]", "2 · Outline what's left", "<b>Click</b> an object and the AI outlines it. Missed a part? Click it. Too much? <b>Right-click</b> it. Only part of a big object? <b>Tab</b> for bigger. Thin or crowded objects: <b>Box</b> (B). Stray bits: <b>Erase</b> (E)."],
+      ["[data-tour=dock]", "2 · Outline what's left", "<b>Click</b> an object and the AI outlines it; click the next one and it becomes its own object (one Save labels them all). Missed a part? Click it (<b>Shift</b>+click for a separate piece). Too much? <b>Right-click</b> it. Only part of a big object? <b>Tab</b> for bigger. Thin or crowded objects: <b>Box</b> (B). Stray bits: <b>Erase</b> (E)."],
       ["[data-tour=label]", "3 · Label and save", "The best-matching label comes first (right about 85% of the time once you've saved a few). Press its number (1–9), then <b>Enter</b> to save."],
       ["[data-tour=done]", "4 · Done when all are saved", "<b>N</b> marks the image done and opens the next. Only done images go into the export and teach the learning loop, so save every object first; the app won't let you leave with one unsaved."],
     ],
