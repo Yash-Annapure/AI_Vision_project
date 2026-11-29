@@ -648,8 +648,10 @@ export default function Annotator({ pid, iid }) {
   if (!project) return <div className="page">{error || "Loading…"}</div>;
   if (!img) return <div className="page">No such image. <a href={`#/p/${pid}`}>Back</a></div>;
   const k = filters.sharpness;
-  // a name that isn't a label yet (a Find everything suggestion) is grey, not the first label's colour
-  const color = (name) => (project.types.includes(name) ? typeColor(project.types, name) : "#9aa3b2");
+  // every name its own colour: the labels first, then each name suggested by Find everything that isn't a label yet,
+  // in the order they appear (person and shorts used to share the first label's colour)
+  const named = [...project.types, ...new Set(proposed.map((p) => p.label).filter((n) => !project.types.includes(n)))];
+  const color = (name) => typeColor(named, name);
   const position = project.images.findIndex((i) => i.id === iid) + 1;
   return (
     <div className="annotator">

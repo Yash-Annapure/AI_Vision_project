@@ -23,6 +23,12 @@ export const api = {
 export const imageUrl = (pid, iid) => `/api/projects/${pid}/images/${iid}/file`;
 export const goodUrl = (pid, name) => `/api/projects/${pid}/good/${name}`;
 
-// Fixed colour per type position, so a type keeps its colour across photos.
-const COLORS = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#bfef45", "#9a6324", "#469990"];
-export const typeColor = (types, t) => COLORS[Math.max(0, types.indexOf(t)) % COLORS.length];
+// Fixed colour per type position, so a type keeps its colour across photos, and no two types share one: Sasha
+// Trubetskoy's distinct colours (the first 10 as before; the very dark navy and black left out for the dark screen),
+// then hues spaced by the golden angle for the 20th label on.
+const COLORS = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#bfef45", "#9a6324", "#469990",
+  "#ffe119", "#fabed4", "#dcbeff", "#aaffc3", "#ffd8b1", "#fffac8", "#808000", "#a9a9a9", "#800000"];
+export const typeColor = (types, t) => {
+  const i = Math.max(0, types.indexOf(t));
+  return i < COLORS.length ? COLORS[i] : `hsl(${Math.round((i * 137.508) % 360)} 75% 60%)`;
+};
