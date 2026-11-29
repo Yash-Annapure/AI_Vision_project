@@ -41,6 +41,20 @@ with TestClient(main.app) as c:
         [t.start() for t in ts]
         [t.join() for t in ts]
         assert len({id(v) for v in got}) == 1
+    # uploads: a damaged image and an unsupported format are skipped and named in the answer; the good file keeps its name
+    u = c.post("/api/projects", json=dict(name="upload test", types=["a", "a", " b "])).json()
+    assert u["types"] == ["a", "b"]  # duplicate labels dropped, names trimmed
+    ok_png = io.BytesIO()
+    main.Image.new("RGB", (40, 30), "white").save(ok_png, "PNG")
+    up = c.post(f"/api/projects/{u['id']}/images", files=[("files", ("broken.jpg", b"not an image", "image/jpeg")),
+                                                          ("files", ("pic.webp", b"RIFF", "image/webp")),
+                                                          ("files", ("ok.png", ok_png.getvalue(), "image/png"))]).json()
+    assert up["skipped"] == ["broken.jpg", "pic.webp"] and [i["name"] for i in up["images"]] == ["ok.png"]
+    oid = up["images"][0]["id"]
+    assert c.post(f"/api/projects/{u['id']}/images/{oid}/outline/click", json=dict(x=500, y=5, positive=True)).status_code == 400
+    c.post(f"/api/projects/{u['id']}/types/rename", json=dict(old="a", new="a"))
+    assert c.get(f"/api/projects/{u['id']}").json()["types"] == ["a", "b"]  # renaming onto itself keeps the label
+    main.current.clear()  # back to the first project's image for the checks below
     name, gt = cases[0][2][0]
     xy, _ = run.deepest(gt)
     t0 = time.time()

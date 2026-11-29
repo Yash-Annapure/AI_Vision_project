@@ -2,7 +2,7 @@
 
 SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact outlines and labels, where AI models help while you work. Any images, your own labels per project, export to COCO or YOLO, split 70/20/10 into train / valid / test.
 
-> **Status (2026-11-27):** the app runs locally and is tested end to end (`app/backend/test_app.py`). Still to come before the deadline (30 November 2026): the one-command start (`docker compose up`), the cross-domain check, the timed manual-vs-assisted test, the report and the demo video. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
+> **Status (2026-11-29):** the app runs locally and with `docker compose up`, and is tested end to end (`app/backend/test_app.py`). Still to come before the deadline (30 November 2026): the cross-domain check, the timed manual-vs-assisted test, the report and the demo video. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
 
 ## What the AI does
 
@@ -11,7 +11,7 @@ SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact
 | **Outline** | Clicks on an object, or drags a box | Turns the click into an exact outline; zooms in on small objects; **Bigger / Smaller** (Tab) steps between a part and the whole object; later clicks refine; **Erase** (E) paints out parts of the outline in progress or of saved objects, like paint (Undo restores); for whole-object projects loose specks are dropped automatically | SAM 2.1 tiny (Meta) |
 | **Label** | Picks a label, or confirms the pre-selected one | Suggests the label from the person's own saved examples (no training; learns with every save); shows how often each suggestion was right; pre-selects a label only while it has been reliable; notes "maybe a new label?" for objects unlike any saved label | DINOv2 ViT-S/14 (Meta) |
 | **Find my labels** | Presses the button on an image; accepts or rejects what it finds | Looks for objects matching the project's label names from the first image on, before anything is labelled; each one outlined by SAM. Works on everyday objects, not on small defects (`experiments/proposals-look`) | Grounding DINO tiny (IDEA-Research) |
-| **Learning loop** | Clicks "Train on my labels" once at least 8 images are marked done with objects; accepts or rejects proposals | Trains a detector on the project's saved labels in the background; proposes outlines with labels on the other images | YOLO26n-seg (Ultralytics) |
+| **Learning loop** | Clicks "Train" in the project's Learning loop tab once at least 8 images are marked done with objects; accepts or rejects proposals | Trains a detector on the project's saved labels in the background; proposes outlines with labels on the other images | YOLO26n-seg (Ultralytics) |
 | **Inspection (optional)** | Uploads images of normal items | Highlights areas that look different, shows the most similar normal image | PatchCore (WideResNet-50 features) |
 
 With AI assistance switched off, the same app offers manual polygon drawing only, so manual and assisted labelling can be compared with nothing else changed. Every action is logged for that comparison.

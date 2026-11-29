@@ -420,13 +420,15 @@ function Project({ pid }) {
     const t = setTimeout(load, 3000);
     return () => clearTimeout(t);
   }, [p]);
+  // the server decides what it can read; files it skips (other formats, damaged files) are named, not silently dropped
   const upload = async (url, files, what) => {
-    const imgs = [...files].filter((f) => f.type.startsWith("image/"));
-    if (!imgs.length) return setError("Those files aren't images (JPG or PNG)");
-    setBusy(`Uploading ${imgs.length} ${what}…`);
+    if (!files.length) return;
+    setBusy(`Uploading ${files.length} ${what}…`);
     setError("");
     try {
-      setP(await api.upload(url, imgs));
+      const r = await api.upload(url, files);
+      setP(r);
+      if (r.skipped?.length) setError(`Skipped ${r.skipped.length} file${r.skipped.length > 1 ? "s" : ""} that ${r.skipped.length > 1 ? "aren't" : "isn't"} a readable JPG, PNG, BMP or TIFF: ${r.skipped.join(", ")}`);
     } catch (e) {
       setError(e.message);
     }
@@ -529,7 +531,7 @@ function Project({ pid }) {
               <button className="link" onClick={() => picker.current?.click()}>
                 browse
               </button>
-              <div className="muted small">JPG or PNG; photos with a rotation tag are turned upright</div>
+              <div className="muted small">JPG, PNG, BMP or TIFF; photos with a rotation tag are turned upright</div>
             </div>
           </div>
           {p.images.length > 0 && (
@@ -576,7 +578,8 @@ function Project({ pid }) {
             ))}
           </div>
           <p className="muted small">
-            Every export includes the images that were annotated or marked done, a 70 / 20 / 10 train / valid / test split, and your labeling instructions.
+            Every export includes the images that were annotated or marked done (images nobody has looked at stay out), split 70 / 20 / 10 into train / valid / test by
+            count (small sets can end up with no valid or test images; the README in the zip lists the counts), and your labeling instructions.
           </p>
         </section>
       )}

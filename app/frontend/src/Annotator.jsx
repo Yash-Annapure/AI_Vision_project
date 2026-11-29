@@ -357,7 +357,7 @@ export default function Annotator({ pid, iid }) {
             polygons: closed ? [poly] : null,
             suggested: top && top.score != null ? top.type : null,
             preselected: sugg?.preselect || null,
-            mode: ai ? "ai" : "manual",
+            mode: ai && !closed ? "ai" : "manual", // a polygon drawn by hand is manual even with AI on (the comparison reads this)
             clicks: t.current.clicks,
             seconds: secs,
           })
@@ -384,12 +384,16 @@ export default function Annotator({ pid, iid }) {
     const list = project?.images || [];
     return list[list.findIndex((i) => i.id === iid) + step];
   };
+  // leaving the image with an object still being outlined (or boxes waiting for their label) would drop it silently, and
+  // "Done" would mark the image complete, so the learning loop would learn the unsaved object as background
+  const unsaved = shape || pending.length > 0 || poly.length > 0;
+  const leave = (fn) => (unsaved ? setError("Save the object you're outlining first (Enter), or clear it (Esc)") : fn());
   const done = () =>
-    call("…", async () => {
+    leave(() => call("…", async () => {
       await api.post(`${base}/done`, { seconds: (Date.now() - t.current.opened) / 1000, mode: ai ? "ai" : "manual", clicks: t.current.total });
       const n = neighbour(1);
       go(pid, n?.id);
-    });
+    }));
 
   // a proposal accepted as it is (one click); its label counts as pre-selected, so changing it later is logged. One for
   // an object already saved is refused by the server (an AI guess never overwrites a person's outline): it just leaves.
@@ -456,7 +460,8 @@ export default function Annotator({ pid, iid }) {
     setNewType("");
   };
 
-  const types = ai && sugg ? sugg.ranked.map((r) => r.type) : project?.types || [];
+  // the suggestion's ranking first, then any label it doesn't know yet (added since it was made)
+  const types = ai && sugg ? [...sugg.ranked.map((r) => r.type), ...(project?.types || []).filter((t) => !sugg.ranked.some((r) => r.type === t))] : project?.types || [];
   const choose = (name) => {
     setType(name);
     picked.current = true;
@@ -566,7 +571,9 @@ export default function Annotator({ pid, iid }) {
         </filter>
       </svg>
       <header>
-        <a href={`#/p/${pid}`}>← {project.name}</a>
+        <a href={`#/p/${pid}`} onClick={(e) => unsaved && (e.preventDefault(), leave())}>
+          ← {project.name}
+        </a>
         <span className="muted">
           Image {position} of {project.images.length} · {img.name}
         </span>
@@ -589,7 +596,7 @@ export default function Annotator({ pid, iid }) {
             ))}
         </span>
         <div className="tools">
-          {neighbour(-1) && <button onClick={() => go(pid, neighbour(-1).id)}>Previous</button>}
+          {neighbour(-1) && <button onClick={() => leave(() => go(pid, neighbour(-1).id))}>Previous</button>}
           <button className="primary" onClick={done} title="Done with this image (N)">
             Done, next image
           </button>
@@ -871,7 +878,7 @@ export default function Annotator({ pid, iid }) {
             ))}
           </section>
           <p className="muted small">
-            Scroll or + / − to zoom · F fit · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · H hand · C click · B box · E erase ([ ] brush size) · P polygon · 1–9 pick a label · Esc clear · N next image
+            Scroll or + / − to zoom · F fit · drag with the middle button or Space to pan · Tab / Shift+Tab bigger / smaller · H hand · C click · B box · E erase ([ ] brush size) · P polygon · 1–9 pick a label · Esc clear · N done, next image
           </p>
         </aside>
       </div>

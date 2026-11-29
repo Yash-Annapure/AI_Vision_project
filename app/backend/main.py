@@ -101,12 +101,17 @@ def rgb(path):
 
 
 def store(upload, folder):
-    """Save an uploaded image under a new id; returns (file name, width, height) or None if it isn't an image.
-    Photos with a rotation tag are turned upright first, so masks line up with what the person sees."""
+    """Save an uploaded image under a new id; returns (file name, width, height) or None if it isn't an image we can
+    read (wrong type, or a damaged file: skipped instead of failing the whole upload). Photos with a rotation tag are
+    turned upright first, so masks line up with what the person sees."""
     ext, data = Path(upload.filename or "").suffix.lower(), upload.file.read()
     if ext not in EXT:
         return None
-    im, name = Image.open(io.BytesIO(data)), uuid.uuid4().hex[:10]
+    try:
+        im, name = Image.open(io.BytesIO(data)), uuid.uuid4().hex[:10]
+        im.load()  # decode now: a damaged file fails here, not later in the middle of annotating
+    except Exception:  # PIL raises several kinds for bad files
+        return None
     if im.getexif().get(274, 1) == 1:
         (folder / f"{name}{ext}").write_bytes(data)
         return f"{name}{ext}", *im.size
@@ -167,7 +172,7 @@ def create(p: NewProject):
     pid = uuid.uuid4().hex[:8]
     for sub in ("images", "good", "masks", "emb"):
         (DATA / pid / sub).mkdir(parents=True)
-    proj = dict(id=pid, name=p.name.strip() or "Untitled", types=[t.strip() for t in p.types if t.strip()],
+    proj = dict(id=pid, name=p.name.strip() or "Untitled", types=list(dict.fromkeys(t.strip() for t in p.types if t.strip())),
                 detail=p.detail if p.detail in ai.FIRST else "whole", created=time.time())
     wjson(DATA / pid / "project.json", proj)
     return proj
@@ -234,6 +239,8 @@ def rename_type(pid: str, body: dict):
         proj = rjson(d / "project.json", {})
         if old not in proj["types"] or not new:
             raise HTTPException(400, "unknown label or empty new name")
+        if new == old:  # nothing to do (a merge onto itself used to drop the label from the project)
+            return proj
         merge = new in proj["types"]
         proj["types"] = [t for t in proj["types"] if t != old] if merge else [new if t == old else t for t in proj["types"]]
         anns = rjson(d / "annotations.json", [])
@@ -271,16 +278,17 @@ def delete_type(pid: str, name: str):
 @app.post("/api/projects/{pid}/images")
 def upload(pid: str, files: list[UploadFile] = File(...)):
     d = pdir(pid)
-    new = [s for s in (store(f, d / "images") for f in files) if s]
+    stored = [(f, store(f, d / "images")) for f in files]  # each file with its own result: names can't shift
+    new = [(f, s) for f, s in stored if s]
     with FILES:
         imgs = rjson(d / "images.json", [])
         imgs += [dict(id=Path(n).stem, file=n, name=f.filename, width=w, height=h, done=False, score=None)
-                 for (n, w, h), f in zip(new, [f for f in files if Path(f.filename or "").suffix.lower() in EXT])]
+                 for f, (n, w, h) in new]
         wjson(d / "images.json", imgs)
     if pointer(pid):
         threading.Thread(target=score_all, args=(pid,), daemon=True).start()
-    log(pid, event="upload", images=len(new))
-    return project(pid)
+    log(pid, event="upload", images=len(new), skipped=len(stored) - len(new))
+    return dict(project(pid), skipped=[f.filename for f, s in stored if not s])
 
 
 @app.get("/api/projects/{pid}/images/{iid}/file")
@@ -346,11 +354,11 @@ def score_all(pid, again=False):
 @app.post("/api/projects/{pid}/good")
 def upload_good(pid: str, files: list[UploadFile] = File(...)):
     d = pdir(pid)
-    n = sum(store(f, d / "good") is not None for f in files)
+    stored = [(f, store(f, d / "good")) for f in files]
     if not str(status.get(pid, "")).startswith("building"):
         threading.Thread(target=build, args=(pid,), daemon=True).start()
-    log(pid, event="upload_good", images=n)
-    return project(pid)
+    log(pid, event="upload_good", images=sum(bool(s) for _, s in stored))
+    return dict(project(pid), skipped=[f.filename for f, s in stored if not s])
 
 
 @app.get("/api/projects/{pid}/good/{name}")
@@ -452,6 +460,9 @@ def shown(o, t0):
 
 @app.post("/api/projects/{pid}/images/{iid}/outline/click")
 def click(pid: str, iid: str, c: Click):
+    i, _ = image(pid, iid)
+    if not (0 <= c.x < i["width"] and 0 <= c.y < i["height"]):
+        raise HTTPException(400, "the click is outside the image")
     t0, o = time.time(), outline(pid, iid)
     try:
         o.click((int(c.x), int(c.y)), c.positive)
