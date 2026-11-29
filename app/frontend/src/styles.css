@@ -266,3 +266,4 @@ aside summary { cursor: pointer; }
 .saved.proposed { gap: 6px; }
 .saved.proposed .pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .saved.proposed .tag { margin-left: 0; white-space: nowrap; }
+.findpair { display: inline-flex; gap: 4px; align-items: center; } /* both Find buttons: the tour's first step points at the pair */

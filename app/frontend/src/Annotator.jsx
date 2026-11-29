@@ -362,7 +362,7 @@ export default function Annotator({ pid, iid }) {
       return setPoly((p) => p.slice(0, -1));
     }
     const last = pending[pending.length - 1];
-    if (outline.clicks.length === 1 && !outline.box && last?.parked)
+    if (outline.steps === 1 && last?.parked) // steps, not clicks: a Tab or an eraser stroke after that click is undone first
       // the click that started this object: back to the previous one, to keep refining it
       return call("Undoing…", async () => {
         const r = await api.post(`${base}/outline/undo`, { restore: last.parked });
@@ -525,7 +525,7 @@ export default function Annotator({ pid, iid }) {
         const fresh = r.proposals.filter((p) => !kept.some((q) => q.label === p.label && overlap(bounds(q.polygons), bounds(p.polygons)) > 0.5));
         return [...kept, ...fresh];
       });
-      if (!r.proposals.length) setError("Nothing recognised on this image.");
+      if (!r.proposals.length) setError("Nothing new found on this image (objects already saved are left out).");
       else tell(`Found ${r.proposals.length}: accept ✓ or reject ✕ each in Proposed (new names become labels when accepted)`);
     });
 
@@ -648,7 +648,8 @@ export default function Annotator({ pid, iid }) {
   if (!project) return <div className="page">{error || "Loading…"}</div>;
   if (!img) return <div className="page">No such image. <a href={`#/p/${pid}`}>Back</a></div>;
   const k = filters.sharpness;
-  const color = (name) => typeColor(project.types, name);
+  // a name that isn't a label yet (a Find everything suggestion) is grey, not the first label's colour
+  const color = (name) => (project.types.includes(name) ? typeColor(project.types, name) : "#9aa3b2");
   const position = project.images.findIndex((i) => i.id === iid) + 1;
   return (
     <div className="annotator">
@@ -816,15 +817,17 @@ export default function Annotator({ pid, iid }) {
             <Icon k="clear" />
           </button>
           {ai && <span className="vsep" />}
-          {ai && project.types.length > 0 && (
-            <button className="ib wide ai" onClick={findLabels} disabled={!!busy} data-tip="Look for objects matching your label names" data-tour="find">
-              <Icon k="ai" /> Find my labels
-            </button>
-          )}
           {ai && (
-            <button className="ib wide ai" onClick={findEverything} disabled={!!busy} data-tip="Look for objects of any kind; new names become labels when you accept them" data-tour="everything">
-              <Icon k="ai" /> Find everything
-            </button>
+            <span className="findpair" data-tour="find">
+              {project.types.length > 0 && (
+                <button className="ib wide ai" onClick={findLabels} disabled={!!busy} data-tip="Look for objects matching your label names">
+                  <Icon k="ai" /> Find my labels
+                </button>
+              )}
+              <button className="ib wide ai" onClick={findEverything} disabled={!!busy} data-tip="Look for objects of any kind; new names become labels when you accept them" data-tour="everything">
+                <Icon k="ai" /> Find everything
+              </button>
+            </span>
           )}
         </div>
         <div className="zoom" role="toolbar" aria-label="Zoom">

@@ -87,6 +87,7 @@ with TestClient(main.app) as c:
     c.post(f"{ol}/click", json=dict(x=85, y=145))
     nxt = c.post(f"{ol}/click", json=dict(x=305, y=145)).json()
     assert nxt["queued"] and max(xs(nxt["queued"]["polygons"])) < 200 and min(xs(nxt["polygons"])) > 200, nxt
+    assert nxt["steps"] == 1  # only the click that started it: the page's Undo restores the first object only then
     back = c.post(f"{ol}/undo", json=dict(restore=nxt["queued"]["id"])).json()
     assert back["restored"] and max(xs(back["polygons"])) < 200 and back["points"] == [[85, 145, True]], back
     same = c.post(f"{ol}/click", json=dict(x=305, y=145, add=True)).json()

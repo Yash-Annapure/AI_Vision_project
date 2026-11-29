@@ -549,6 +549,7 @@ find_used = set()  # ponytail: projects where Find my labels was pressed since t
 def shown(o, t0):
     smaller, bigger = o.can()
     return dict(polygons=ai.polygons(o.final()) if o.mask is not None else [], clicks=len(o.pts), box=o.box,
+                steps=len(o.history),  # undo steps: 1 = only the click that started it (the page's restore needs this)
                 smaller=smaller, bigger=bigger, ms=int(1000 * (time.time() - t0)))
 
 
@@ -581,6 +582,7 @@ def click(pid: str, iid: str, c: Click):
     queued = None
     if c.positive and not c.add and before is not None and not before[xy[1], xy[0]] and separate(o.final(), before, xy):
         o.undo()  # the first object exactly as it was
+        o.parked_win = o.view.win  # its window: the next object may zoom elsewhere, and its readings belong to this one
         key = uuid.uuid4().hex[:8]
         current.setdefault("parked", {})[key] = o
         queued = dict(id=key, polygons=ai.polygons(o.final()))
@@ -614,6 +616,9 @@ def undo(pid: str, iid: str, body: dict | None = None):
     t0, key = time.time(), (body or {}).get("restore")
     if key and key in current.get("parked", {}):
         o = current["outline"] = current["parked"].pop(key)
+        if o.parked_win is not None:
+            with ai.LOCK:
+                o.view.look(o.parked_win)  # back to its own window (cached reading: no model pass)
         current.pop("emb", None)
         log(pid, event="undo", image=iid, restored=True)
         return dict(shown(o, t0), restored=True, points=[[x, y, bool(p)] for (x, y), p in zip(o.pts, o.lbl)])

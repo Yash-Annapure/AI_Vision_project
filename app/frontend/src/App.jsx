@@ -46,7 +46,12 @@ function useDialog() {
   useEffect(() => {
     if (!ref.current.open) ref.current.showModal();
   }, []);
-  return [ref, { ref, className: "modal", onMouseDown: (e) => e.target === e.currentTarget && e.currentTarget.close() }];
+  // closes on a click on the backdrop: outside the dialog's box (a click in a gap between its parts is still inside)
+  const outside = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  return [ref, { ref, className: "modal", onMouseDown: (e) => e.target === e.currentTarget && outside(e) && e.currentTarget.close() }];
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

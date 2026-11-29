@@ -11,7 +11,7 @@ export const TOURS = {
   projects: {
     name: "the Projects page",
     steps: [
-      ["[data-tour=new]", "Start a project", "Name it and add your labels as plain everyday words (car, bicycle, scratch): <b>Find my labels</b> searches each photo for those words. Then pick <b>Whole objects</b> or <b>Small details</b>: it decides what a first click outlines."],
+      ["[data-tour=new]", "Start a project", "Name it and add your labels as plain everyday words (car, bicycle, scratch): <b>Find my labels</b> searches each photo for those words, and <b>Find everything</b> suggests more labels as you go. Then pick <b>Whole objects</b> or <b>Small details</b>: it decides what a first click outlines."],
       ["[data-tour=sample]", "Or try the sample", "Five street photos with labels and instructions, ready to annotate: the quickest way to see what the AI does."],
       ["[data-tour=cardmenu]", "Each project's menu", "Rename it, <b>back it up</b> (one .zip with everything) or delete it. <b>Import backup</b>, top right, brings a backup back."],
     ],
