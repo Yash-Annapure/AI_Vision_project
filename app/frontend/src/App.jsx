@@ -516,16 +516,14 @@ function Loop({ pid }) {
     <div className="panel">
       <div className="split">
         <div>
-          <h3>
-            Learning loop <span className="tag">experimental</span>
-          </h3>
+          <h3>Learning loop</h3>
           <p className="muted">
             Trains a detector (YOLO26) on the images you marked done; it then proposes outlines on the other images, which you accept or reject. Retrain as your labels grow.
           </p>
-          {/* measured in experiments/app-testbench (D, D2, follow-ups 2 and 3) */}
+          {/* measured in experiments/app-testbench (follow-up 4: the small-data training settings) */}
           <p className="muted small">
-            Works best on everyday objects (car, dog, person…), which it already knows a little; for new kinds of labels it needs many more images before its proposals
-            help (in our test: 4 of 17 objects after 32 images).
+            In our test, with labels new to the model, it found 11 of 17 objects on unseen photos after 32 done images (training about 13 minutes on a laptop CPU, faster
+            with a GPU). Everyday objects it already knows a little come sooner.
           </p>
         </div>
         <button className="primary" onClick={train} disabled={!s || busy || s.ready_images < s.min}>
@@ -693,7 +691,7 @@ const FORMATS = [
 const TABS = [
   ["images", "Images"],
   ["labels", "Labels"],
-  ["loop", <>Learning loop <span className="tag">experimental</span></>],
+  ["loop", "Learning loop"],
   ["export", "Export"],
   ["settings", "Settings"],
 ];

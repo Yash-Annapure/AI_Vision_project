@@ -703,18 +703,6 @@ def counting(_args):
     print(text)
 
 
-def recipe_args(n_train, epochs=30, max_batch=4, min_updates=300, warmup_updates=100):
-    """Small-data training settings (README, follow-up 4): an update after every batch (nbs = batch: Ultralytics
-    otherwise adds up gradients to 64 images first), at least min_updates updates, AdamW at a fixed 5e-5 with a warm-up
-    of about warmup_updates steps, the backbone frozen under 50 images."""
-    batch = max(1, min(max_batch, n_train // 2))
-    per_epoch = -(-n_train // batch)
-    epochs = max(epochs, -(-min_updates // per_epoch))
-    return dict(batch=batch, nbs=batch, epochs=epochs, optimizer="AdamW", lr0=5e-5, lrf=1.0, warmup_bias_lr=0.0,
-                warmup_epochs=round(min(warmup_updates / per_epoch, epochs / 3), 2), freeze=10 if n_train < 50 else None,
-                patience=epochs)
-
-
 def recipe(_args):
     """D2's 32 images and split, the small-data settings instead of Ultralytics' automatic ones (README, follow-up 4)."""
     from ultralytics import YOLO
@@ -722,7 +710,7 @@ def recipe(_args):
     import ai
     data = d2_folder() / "loop" / "data"
     n_train = len(list((data / "images" / "train").iterdir()))
-    args, t0, out = recipe_args(n_train), time.time(), OUT / "recipe"
+    args, t0, out = ai.loop_args(n_train), time.time(), OUT / "recipe"  # the app's own settings
     print("settings:", args, flush=True)
     m = YOLO(str(ROOT / "weights" / ai.LOOP_MODEL))
     m.add_callback("on_fit_epoch_end", lambda tr: (tr.epoch + 1) % 5 == 0 and print(f"epoch {tr.epoch + 1} of {tr.epochs}, {(time.time() - t0) / 60:.1f} min", flush=True))

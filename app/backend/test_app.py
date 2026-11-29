@@ -252,7 +252,7 @@ with TestClient(main.app) as c:
     log = [json.loads(x)["event"] for x in (Path(os.environ["DATA_DIR"]) / "projects" / pid / "log.jsonl").open()]
     assert {"click", "box", "undo", "step", "suggest", "save", "done", "export", "rename_label"} <= set(log)
     # learning loop: 10 photos labelled with VisA's outlines, a short training run (2 epochs), proposals
-    ai.LOOP_EPOCHS = 2
+    ai.LOOP_EPOCHS, ai.LOOP_MIN_UPDATES, ai.LOOP_WARMUP_UPDATES = 2, 0, 0  # a short run: 2 epochs
     q = c.post("/api/projects", json=dict(name="loop test")).json()["id"]
     up = c.post(f"/api/projects/{q}/images", files=[("files", (p.name, p.read_bytes(), "image/jpeg"))
                                                      for _, p, _ in cases[:10]]).json()["images"]

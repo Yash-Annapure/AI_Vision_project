@@ -449,17 +449,39 @@ def box_iou(a, b):
 LOOP_MODEL, LOOP_EPOCHS, LOOP_IMGSZ, LOOP_CONF = "yolo26n-seg.pt", 30, 640, 0.25
 
 
+LOOP_MIN_UPDATES, LOOP_WARMUP_UPDATES = 300, 100  # the test sets both to 0 for a short run
+
+
+def loop_args(n_train, epochs=None, min_updates=None, warmup_updates=None):
+    """Training settings for a few dozen images (app-testbench, follow-up 4). Ultralytics' own adds up gradients until
+    it has seen 64 images before each update and picks AdamW at about 1.7e-3: on 26 images that was about 15 updates in
+    30 epochs, and a label new to the model was found 3 times in 17. Here: an update after every batch, at least 300
+    updates (more epochs for small sets), AdamW at a fixed 5e-5 with about 100 warm-up steps, the backbone frozen under
+    50 images: 11 of 17 found, 61% of proposals right. (Idea from another team's project for the same course,
+    re-measured here.)"""
+    epochs = LOOP_EPOCHS if epochs is None else epochs
+    min_updates = LOOP_MIN_UPDATES if min_updates is None else min_updates
+    warmup_updates = LOOP_WARMUP_UPDATES if warmup_updates is None else warmup_updates
+    batch = max(1, min(16 if DEVICE == "cuda" else 4, n_train // 2))
+    per_epoch = -(-n_train // batch)
+    epochs = max(epochs, -(-min_updates // per_epoch))
+    return dict(batch=batch, nbs=batch, epochs=epochs, optimizer="AdamW", lr0=5e-5, lrf=1.0, warmup_bias_lr=0.0,
+                warmup_epochs=round(min(warmup_updates / per_epoch, epochs / 3), 2),
+                freeze=10 if n_train < 50 else None, patience=epochs)
+
+
 def train_detector(data_yaml, out_dir, on_epoch=None):
     """YOLO26n-seg (Ultralytics, AGPL-3.0; RF-DETR, Apache 2.0, would be the commercial swap) fine-tuned on the
-    project's saved labels, starting from its COCO weights. Returns (best weights, mask mAP50 on the held-out images)."""
+    project's saved labels, starting from its COCO weights, with loop_args. Returns (best weights, mask mAP50 on the
+    held-out images)."""
     from ultralytics import YOLO
     run.WEIGHTS.mkdir(exist_ok=True)
     m = YOLO(str(run.WEIGHTS / LOOP_MODEL))  # downloads the 6.4 MB starting weights once
     if on_epoch:
         m.add_callback("on_fit_epoch_end", lambda tr: on_epoch(tr.epoch + 1, tr.epochs))
-    m.train(data=str(data_yaml), epochs=LOOP_EPOCHS, imgsz=LOOP_IMGSZ, batch=8, workers=0, seed=0,
-            device=0 if DEVICE == "cuda" else "cpu", project=str(out_dir), name="run", exist_ok=True, plots=False,
-            verbose=False)
+    n_train = len(list((Path(data_yaml).parent / "images" / "train").iterdir()))
+    m.train(data=str(data_yaml), imgsz=LOOP_IMGSZ, workers=0, seed=0, device=0 if DEVICE == "cuda" else "cpu",
+            project=str(out_dir), name="run", exist_ok=True, plots=False, verbose=False, **loop_args(n_train))
     v = (m.trainer.metrics or {}).get("metrics/mAP50(M)")
     return Path(m.trainer.best), (None if v is None or v != v else float(v))  # None, not NaN: NaN isn't valid JSON
 

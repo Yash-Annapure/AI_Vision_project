@@ -905,7 +905,7 @@ TRAIN_CHILD = """import json, sys
 from pathlib import Path
 import ai
 data, out = Path(sys.argv[1]), Path(sys.argv[2])
-ai.LOOP_EPOCHS = int(sys.argv[3])
+ai.LOOP_EPOCHS, ai.LOOP_MIN_UPDATES, ai.LOOP_WARMUP_UPDATES = (int(a) for a in sys.argv[3:6])
 best, map50 = ai.train_detector(data, out, lambda e, n: (out / "progress.txt").write_text(f"{e} {n}"))
 (out / "result.json").write_text(json.dumps([str(best), map50]))
 """
@@ -919,7 +919,7 @@ def train_apart(pid, data_yaml, out):
         (out / f).unlink(missing_ok=True)
     with open(out / "train.log", "w", encoding="utf-8") as logf:
         p = subprocess.Popen([sys.executable, "-X", "faulthandler", "-c", TRAIN_CHILD, str(data_yaml), str(out),
-                              str(ai.LOOP_EPOCHS)], cwd=Path(__file__).parent, stdout=logf, stderr=subprocess.STDOUT)
+                              str(ai.LOOP_EPOCHS), str(ai.LOOP_MIN_UPDATES), str(ai.LOOP_WARMUP_UPDATES)], cwd=Path(__file__).parent, stdout=logf, stderr=subprocess.STDOUT)
         while p.poll() is None:
             time.sleep(1)
             done_of = (out / "progress.txt").read_text().split() if (out / "progress.txt").exists() else []

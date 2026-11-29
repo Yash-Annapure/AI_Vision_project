@@ -123,6 +123,17 @@ Asked 2026-11-29 after follow-up 2 ("sure run it but give me an estimate first",
 
 Asked 2026-11-30 after reading another team's project for the same course (ideas only, re-measured here): their controlled check found Ultralytics' automatic settings ruin a pretrained detector on a few dozen images, and a small fixed learning rate with an update after every batch keeps it. Checked on ours: Ultralytics adds up gradients until it has seen 64 images (its nominal batch size) before each update, so with about 26 training images in batches of 8 our 30-epoch run made **only about 15 updates** (100 epochs: about 50), at the automatic learning rate (AdamW, 0.0017). D2's 32 images, split and starting model again, with: batch 4 and an update after every batch, at least 300 updates (43 epochs), AdamW at a fixed 5·10⁻⁵ with about 100 warm-up steps, the backbone frozen (under 50 images). Scored like follow-ups 2 and 3. **Rule:** at least 9 of 17 objects found with the right label at the app's cut-off → adopt the recipe in the app and drop "experimental"; 5 or fewer → the limitation stands. **Prediction:** 10 of 17 found, 60% of proposals right; about 10 minutes of training.
 
+**Result (2026-11-30, `results/recipe.md`):** trained in 13.4 minutes (43 epochs of 7 updates each).
+
+| At the app's cut-off (0.25) | Ultralytics' automatic settings, 30 epochs / 100 epochs | Small-data settings |
+|---|---|---|
+| Objects found with the right label | 3 / 17, 4 / 17 | **11 / 17 (65%)** |
+| Proposals right | 20%, 27% | **61%** (11 of 18) |
+| Found, label ignored | 7 / 17, 6 / 17 | 14 / 17 |
+| Found at cut-off 0.05 | 4 / 17, 5 / 17 | 15 / 17 (33% of proposals right) |
+
+**By the rule: adopted.** The learning loop's weakness was its training settings (about 15 updates at a high learning rate), not the approach. Prediction right (10 of 17 and 60% predicted; 11 of 17 and 61%). The app now trains with these settings (`ai.loop_args`; the test bench calls the same function), and the learning loop is no longer marked experimental. Not re-measured with the new settings: 8 and 16 images, and labels COCO knows.
+
 ## Follow-up 5: effort without a stopwatch (counting actions)
 
 Idea from the same project: compare the clicks the app needs with the fewest polygon points a *perfect* manual annotator would need for the same overlap (the true outline simplified as far as it allows, Douglas-Peucker; a lower bound for real hands, so it favours manual drawing). On set A's 102 objects, against the clicks measured in set A (20 when a bar was never reached). *No prediction was written before this run (my slip); the result is reported as it came.* `results/counting.md`, `results/counting.json`.
