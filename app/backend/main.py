@@ -379,12 +379,20 @@ class Box(BaseModel):
     replace: bool = False  # a redrawn box over the same object: replaces its box (Undo brings the old one back)
 
 
-def view(pid, iid):
-    """SAM's view of the image being worked on; one image at a time, because SAM holds one image's reading."""
-    if current.get("key") != (pid, iid):
-        current.clear()
-        current.update(key=(pid, iid), view=ai.CachedView(ai.model("sam"), rgb(image(pid, iid)[1])), outline=None)
-    return current["view"]
+VIEWS = threading.Lock()  # always taken before ai.LOCK (never inside it), so the two can't wait on each other
+
+
+def view(pid, iid, only_if_last=False):
+    """SAM's view of the image being worked on; one image at a time, because SAM holds one image's reading. Made once
+    per image under a lock: the read-ahead on open and the first click used to both make it, and the later one wiped
+    the outline the click had just started. only_if_last (the read-ahead): None if the person has paged on."""
+    with VIEWS:
+        if only_if_last and opened["last"] != (pid, iid):
+            return None
+        if current.get("key") != (pid, iid):
+            current.clear()
+            current.update(key=(pid, iid), view=ai.CachedView(ai.model("sam"), rgb(image(pid, iid)[1])), outline=None)
+        return current["view"]
 
 
 def outline(pid, iid, new=False):
@@ -410,15 +418,24 @@ def open_image(pid: str, iid: str):
     opened["last"] = (pid, iid)
 
     def ahead():
+        v = view(pid, iid, only_if_last=True)
+        if v is None:
+            return
         with ai.LOCK:  # one reading at a time; by the time this one's turn comes, the person may have moved on
-            if opened["last"] == (pid, iid):
-                view(pid, iid).read_whole()
+            if opened["last"] != (pid, iid):
+                return
+            v.read_whole()
+        # Find my labels runs ahead too, in projects where it was pressed: the press then shows ready results
+        proj = rjson(DATA / pid / "project.json", {})
+        if pid in find_used and proj.get("types") and opened["last"] == (pid, iid):
+            ai.find(v, proj["types"], proj.get("detail", "whole") == "whole")
 
     threading.Thread(target=ahead, daemon=True).start()
     return dict(ok=True)
 
 
 opened = {"last": None}  # the image opened most recently: the only one worth reading ahead
+find_used = set()  # ponytail: projects where Find my labels was pressed since the server started; persist if it matters
 
 
 def shown(o, t0):
@@ -768,10 +785,12 @@ def find(pid: str, iid: str):
     labels, tidy = proj["types"], proj.get("detail", "whole") == "whole"
     if not labels:
         raise HTTPException(400, "add labels first: the AI looks for their names")
-    saved = saved_masks(pid, iid)
-    out = [dict(label=t, polygons=ai.polygons(m), score=round(s, 3), mode="found") for t, m, s in ai.find(view(pid, iid), labels, tidy)
+    find_used.add(pid)
+    v, saved = view(pid, iid), saved_masks(pid, iid)
+    ready = (tuple(labels), tidy) in v.found  # found ahead when the image opened (or by an earlier press)
+    out = [dict(label=t, polygons=ai.polygons(m), score=round(s, 3), mode="found") for t, m, s in ai.find(v, labels, tidy)
            if m.any() and not any(ai.run.iou(m, sm) > 0.5 for sm in saved)]
-    log(pid, event="find", image=iid, shown=len(out), seconds=round(time.time() - t0, 1))
+    log(pid, event="find", image=iid, shown=len(out), seconds=round(time.time() - t0, 1), ready=ready)
     return dict(proposals=out)
 
 

@@ -101,6 +101,7 @@ class CachedView(zoom.View):
     def __init__(self, pred, rgb):
         super().__init__(pred, rgb)
         self.cache = {}
+        self.found = {}  # (labels, tidy) -> Find my labels' result on this image (find)
 
     def look(self, win):
         """Make SAM's (shared) predictor hold this window's reading: kept from before, or read now (one pass). The
@@ -328,24 +329,36 @@ def to_label(word, labels):
     return hits[0] if len(hits) == 1 else None
 
 
+FIND_LOCK = threading.Lock()  # the detector has its own lock: a click while Find runs (ahead) shares the CPU, not the wait
+
+
 def find(view, labels, tidy=True):
-    """Objects found from the project's label names (experiments/proposals-look): Grounding DINO boxes, each turned
-    into an outline by SAM as a box prompt on the whole-image reading (already read ahead when the image opened, so
-    each outline is one quick mask, no new reading); specks dropped if tidy (whole objects). Grounding DINO loads on
-    first use only. [(label, mask, score)]"""
-    with LOCK:
+    """Objects found from the project's label names (experiments/proposals-look): Grounding DINO boxes (never upscaled:
+    small photos ran at 3.3x the work), all turned into outlines by one SAM call with the boxes as prompts on the
+    whole-image reading (already read ahead when the image opened); specks dropped if tidy (whole objects). The result
+    stays on the view, so a press after the run ahead on open (main.open_image), or a second press, costs nothing.
+    Grounding DINO loads on first use only. [(label, mask, score)]"""
+    key = (tuple(labels), tidy)
+    with FIND_LOCK:  # a press during the run ahead waits for it, then takes its result
+        if key in view.found:
+            return view.found[key]
         if "names" not in _models:
-            _models["names"] = proposals.Proposer(DEVICE)  # about 0.7 GB, downloaded on first use
+            _models["names"] = proposals.Proposer(DEVICE, native=True)  # about 0.7 GB, downloaded on first use
         boxes = [b for i in range(0, len(labels), FIND_CHUNK) for b in _models["names"](view.rgb, labels[i:i + FIND_CHUNK])]
-        win, out = view.win, []
-        view.look((0, 0, view.W, view.H))
-        for word, box, score in boxes:
-            label = to_label(word, labels)
-            if label is not None:
-                masks, _, _ = view.predict([], [], multi=False, box=tuple(int(round(v)) for v in box))
-                out.append((label, clean(masks[0]) if tidy else masks[0], score))
-        if win is not None:
-            view.look(win)  # back to the window of an outline in progress (cached: no pass)
+        keep = [(t, b, s) for w, b, s in boxes if (t := to_label(w, labels)) is not None]
+        out = []
+        if keep:
+            bx = np.array([[round(v) for v in b] for _, b, _ in keep], np.float32)
+            bx[:, 0::2], bx[:, 1::2] = bx[:, 0::2].clip(0, view.W), bx[:, 1::2].clip(0, view.H)
+            with LOCK:
+                win = view.win
+                view.look((0, 0, view.W, view.H))
+                masks, _, _ = view.pred.predict(box=bx, multimask_output=False)  # one decoder call for every box
+                if win is not None:
+                    view.look(win)  # back to the window of an outline in progress (cached: no pass)
+            masks = masks.reshape(len(keep), view.H, view.W) > 0
+            out = [(t, clean(m) if tidy else m, s) for (t, _, s), m in zip(keep, masks)]
+        view.found[key] = out
     return out
 
 

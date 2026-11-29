@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -31,6 +32,15 @@ with TestClient(main.app) as c:
     assert len(proj["images"]) == 3
     iid = proj["images"][0]["id"]
     assert c.post(f"/api/projects/{pid}/images/{iid}/open").json()["ok"]  # whole image read ahead in the background
+    # the read-ahead and a first click ask for the image's view at the same moment: made once, never twice (the second
+    # one used to wipe the outline the click had just started)
+    for _ in range(5):
+        main.current.clear()
+        go, got = threading.Barrier(4), []
+        ts = [threading.Thread(target=lambda: (go.wait(), got.append(main.view(pid, iid)))) for _ in range(4)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        assert len({id(v) for v in got}) == 1
     name, gt = cases[0][2][0]
     xy, _ = run.deepest(gt)
     t0 = time.time()
@@ -165,6 +175,22 @@ with TestClient(main.app) as c:
     again = c.post(f"/api/projects/{f}/images/{fi}/find").json()["proposals"]
     print(f"find again: {time.time() - t0:.1f} s, {len(again)} found")
     assert len(again) == len(found) - 1  # the saved one isn't proposed again
+    # Find runs ahead when an image opens (in projects where it was pressed), so the next press shows ready results
+    main.current.clear()  # as if the image were opened fresh
+    c.post(f"/api/projects/{f}/images/{fi}/open")
+    for _ in range(240):
+        if main.current.get("view") is not None and main.current["view"].found:
+            break
+        time.sleep(0.5)
+    t0 = time.time()
+    ahead = c.post(f"/api/projects/{f}/images/{fi}/find").json()["proposals"]
+    dt = time.time() - t0
+    print(f"find after the run ahead on open: {dt:.2f} s, {len(ahead)} found")
+    assert len(ahead) == len(again) and dt < 1
+    tiny = io.BytesIO()  # a thumbnail-sized photo: Find must not crash (the detector needs a minimum input size)
+    main.Image.new("RGB", (90, 60), "gray").save(tiny, "PNG")
+    ti = c.post(f"/api/projects/{f}/images", files=[("files", ("tiny.png", tiny.getvalue(), "image/png"))]).json()["images"][-1]["id"]
+    assert c.post(f"/api/projects/{f}/images/{ti}/find").status_code == 200
     # first-click setting: the same click on a candle, whole objects (default) vs small details
     ys, xs = ai.fill(again[0]["polygons"], 2000, 2000).nonzero()  # 2000 px canvas: larger than a VisA photo
     at, areas = dict(x=int(xs.mean() - (xs.max() - xs.min()) / 4), y=int(ys.mean()), positive=True), {}  # the body, not the wick

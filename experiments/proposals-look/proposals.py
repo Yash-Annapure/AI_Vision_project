@@ -70,17 +70,23 @@ def visa_pick(products=("pcb4", "macaroni1", "capsules", "candle", "cashew", "ch
 class Proposer:
     """Grounding DINO: boxes for label names. Labels go in lower case, joined by '. ' (the model's prompt format)."""
 
-    def __init__(self, device):
+    def __init__(self, device, native=False):
+        """native: never upscale (the app). The processor resizes every photo to a short side of 800 px, so a 588x404
+        photo ran at 1200x800, 3.3x the work for the same boxes (app/find-speed study: 8.4 -> 2.5 s per press, the same
+        objects found against people's labels). This experiment's own results were made without it."""
         from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
         self.proc = AutoProcessor.from_pretrained(MODEL)
         self.model = AutoModelForZeroShotObjectDetection.from_pretrained(MODEL).to(device).eval()
-        self.device = device
+        self.device, self.native = device, native
 
     def __call__(self, rgb, labels):
         import torch
         from PIL import Image
         img = Image.fromarray(rgb)
-        inputs = self.proc(images=img, text=". ".join(l.lower() for l in labels) + ".", return_tensors="pt")
+        # at least 320 px: the detector picks its top 900 candidate regions, and a tiny photo (64 px) has fewer (crash)
+        s = min(800, max(320, min(rgb.shape[:2]))) if self.native else 800
+        inputs = self.proc(images=img, text=". ".join(l.lower() for l in labels) + ".", return_tensors="pt",
+                           size={"shortest_edge": s, "longest_edge": round(1333 * s / 800)})
         with torch.inference_mode():
             out = self.model(**inputs.to(self.device))
         kw = dict(text_threshold=TEXT_THR, target_sizes=[img.size[::-1]])
