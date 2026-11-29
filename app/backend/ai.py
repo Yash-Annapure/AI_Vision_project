@@ -1,7 +1,10 @@
 """The three AI layers, wrapped for the app. Each wraps the experiments' own code, so the app runs exactly what was
 evaluated (experiments/*/README.md, decisions in docs/app_notes.md):
-  layer 1 outline  SAM 2.1 tiny, always zoomed: the window grows 256 -> 512 px -> whole photo around the first click,
-                   the most confident of the 3 first-click masks is kept (the smallest in 'small details' projects); a positive click outside the window cuts a new
+  layer 1 outline  SAM 2.1 tiny, zoomed onto small objects: 'whole objects' projects look at the whole photo first and
+                   zoom (one window, at most 512 px) only around an object under 0.3% of the photo, keeping SAM's most
+                   confident mask;
+                   'small details' projects grow the window 256 -> 512 px -> whole photo around the first click and keep
+                   the smallest of the 3 first-click masks (tuned on defects); a positive click outside the window cuts a new
                    window around mask + positive clicks (one mask); a dragged box sets the window and stays as a fence;
                    right after the first click the person can step to SAM's bigger / smaller candidates
   layer 2 pointer  optional, for inspection projects: PatchCore tiled, a memory of normal-image patches per project;
@@ -133,6 +136,9 @@ class CachedView(zoom.View):
 
 
 FIRST = {"whole": "score", "small": "smallest"}  # project setting -> which of SAM's 3 first-click masks is kept
+# zoom helps only objects under 0.3% of the photo (layer1-zoom README, "Small": a clear gain up to 0.3%, no measurable
+# gain above it); whole-object projects zoom only then, since the whole-image mask tells the size first
+ZOOM_BELOW = 0.003
 
 
 class Outline:
@@ -191,13 +197,27 @@ class Outline:
             self._save()
             self.pts.append(xy)
             self.lbl.append(int(positive))
-            if self.mask is None:  # first click: growing window (zoom v2 + growth cap), the project's first-mask rule
+            if self.mask is None and self.rule == "score":
+                # first click, whole objects: the whole image (read when it opened); a zoomed window (layer1-zoom's box
+                # rule, at most 512 px) only when the object is small enough for zoom to help. Measured on my 16 saved
+                # everyday objects (2026-11-29): median first click 2.00 s -> 0.07 s, mean IoU 0.71 -> 0.81 (the old
+                # growing window cut cars into parts: 0.59 -> 0.99)
+                self.view.look((0, 0, W, H))
+                masks, scores, lo = self.view.predict(self.pts, self.lbl)
+                first = masks[run.pick(masks, scores, self.rule)]
+                win = zoom.box_window(first, self.pts, W, H)
+                if (first.sum() < ZOOM_BELOW * W * H and max(win[2] - win[0], win[3] - win[1]) <= 2 * zoom.SIDE_MIN
+                        and win != (0, 0, W, H)):
+                    self.view.look(win)
+                    masks, scores, lo = self.view.predict(self.pts, self.lbl)
+            elif self.mask is None:  # first click, small details: growing window (zoom v2 + growth cap), tuned on defects
                 for side in (zoom.SIDE_MIN, 2 * zoom.SIDE_MIN, None):
                     self.view.look(zoom.square(xy[0], xy[1], side, W, H) if side else (0, 0, W, H))
                     masks, scores, lo = self.view.predict(self.pts, self.lbl)
-                    k = run.pick(masks, scores, self.rule)
-                    if self.view.win == (0, 0, W, H) or zoom.has_margin(masks[k], self.view.win, W, H):
+                    if self.view.win == (0, 0, W, H) or zoom.has_margin(masks[run.pick(masks, scores, self.rule)], self.view.win, W, H):
                         break
+            if self.mask is None:  # first click: keep the project's first mask, SAM's 3 candidates stay for Bigger / Smaller
+                k = run.pick(masks, scores, self.rule)
                 i = self._first(masks, lo, k)
                 self.mask, self.prev = self.cands[0][i], self.cands[1][i:i + 1]
                 return
