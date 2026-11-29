@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, imageUrl, typeColor } from "./api.js";
 import Annotator from "./Annotator.jsx";
 
@@ -8,6 +8,7 @@ const route = () => {
   return p === "p" ? { pid, iid } : {};
 };
 export const go = (pid, iid) => (window.location.hash = pid ? `#/p/${pid}${iid ? `/${iid}` : ""}` : "#/");
+export const aiMode = (pid) => localStorage.getItem(`ai:${pid}`) !== "off";
 
 export default function App() {
   const [{ pid, iid }, setRoute] = useState(route());
@@ -17,68 +18,232 @@ export default function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   if (pid && iid) return <Annotator key={iid} pid={pid} iid={iid} />;
-  if (pid) return <Project pid={pid} />;
-  return <Projects />;
+  return <Shell>{pid ? <Project pid={pid} /> : <Projects />}</Shell>;
 }
 
-function Projects() {
-  const [list, setList] = useState([]);
-  const [name, setName] = useState("");
-  const [types, setTypes] = useState("");
-  const [detail, setDetail] = useState("whole");
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api.get("/projects").then(setList).catch((e) => setError(e.message));
-  }, []);
-  const create = async (e) => {
-    e.preventDefault();
-    const p = await api.post("/projects", { name, types: types.split(","), detail });
-    go(p.id);
-  };
+const Plus = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+// the app frame on every page but the annotation screen: brand bar, then the page
+function Shell({ children }) {
   return (
-    <div className="page">
-      <h1>AI-assisted annotation</h1>
-      <p className="muted">Any images, your own labels. Outline an object with a click; the AI learns your labels from what you save.</p>
-      {error && <p className="error">{error}</p>}
-      <div className="cards">
-        {list.map((p) => (
-          <a key={p.id} className="card" href={`#/p/${p.id}`}>
-            <b>{p.name}</b>
-            <span className="muted">
-              {p.images} images · {p.types.length} labels
-            </span>
-          </a>
-        ))}
+    <div className="shell">
+      <div className="topbar">
+        <a className="brand" href="#/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+            <path d="M8.5 15.5l2-6 4.5 1.5 1 4.5z" fill="currentColor" fillOpacity=".2" />
+          </svg>
+          AI Annotation
+        </a>
       </div>
-      <form className="panel" onSubmit={create}>
-        <h2>New project</h2>
-        <label>
-          Project name
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. street scenes, cell images, pcb4" required />
-        </label>
-        <label>
-          Labels (comma separated; you can add, rename and delete them later)
-          <input value={types} onChange={(e) => setTypes(e.target.value)} placeholder="e.g. car, person, bicycle" />
-        </label>
-        <Detail value={detail} onChange={setDetail} />
-        <button>Create</button>
-      </form>
+      <main className="main">{children}</main>
     </div>
   );
 }
 
-// what a first click outlines; a project setting, changeable later
-const Detail = ({ value, onChange }) => (
-  <label>
-    A first click outlines
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="whole">Whole objects (cars, people, animals, products)</option>
-      <option value="small">Small details (defects, scratches, specks)</option>
-    </select>
-  </label>
-);
+function Projects() {
+  const [list, setList] = useState(null);
+  const [q, setQ] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api.get("/projects").then(setList).catch((e) => setError(e.message));
+  }, []);
+  const shown = (list || []).filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <>
+      <div className="head">
+        <div className="grow">
+          <h1>Projects</h1>
+          <p className="sub">Any images, your own labels. Click an object and the AI outlines it; it learns your labels from what you save.</p>
+        </div>
+        {list?.length > 0 && (
+          <label className="search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects" aria-label="Search projects" />
+          </label>
+        )}
+        <button className="primary" onClick={() => setCreating(true)}>
+          <Plus /> New project
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {list?.length === 0 && (
+        <div className="empty">
+          <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <rect x="10" y="12" width="100" height="66" rx="8" opacity=".35" />
+            <path d="M28 62l18-20 14 12 12-10 20 18" opacity=".6" />
+            <circle cx="84" cy="32" r="7" opacity=".6" />
+            <path d="M48 30l6-10 16 4 2 14z" fill="currentColor" fillOpacity=".15" />
+          </svg>
+          <h2>Start your first project</h2>
+          <p className="sub">Name it, add the labels you want (car, person, scratch…), upload images, and start clicking.</p>
+          <button className="primary" onClick={() => setCreating(true)}>
+            Create a project
+          </button>
+        </div>
+      )}
+      {list?.length > 0 && (
+        <div className="cards">
+          {shown.map((p) => (
+            <a key={p.id} className="card" href={`#/p/${p.id}`}>
+              <div className="mosaic">
+                {[0, 1, 2, 3].map((k) => (p.thumbs?.[k] ? <img key={k} src={imageUrl(p.id, p.thumbs[k])} loading="lazy" alt="" /> : <span key={k} />))}
+              </div>
+              <div className="body">
+                <h3>{p.name}</h3>
+                <div className="chips">
+                  {p.types.slice(0, 5).map((t) => (
+                    <span key={t} className="chip">
+                      <span className="dot" style={{ background: typeColor(p.types, t) }} />
+                      {t}
+                    </span>
+                  ))}
+                  {p.types.length > 5 && <span className="chip">+{p.types.length - 5}</span>}
+                  {!p.types.length && <span className="muted small">No labels yet</span>}
+                </div>
+                <div className="meta">
+                  <span>
+                    {p.images} image{p.images === 1 ? "" : "s"} · {p.annotations} object{p.annotations === 1 ? "" : "s"}
+                  </span>
+                  <span>
+                    {p.done} / {p.images} done
+                  </span>
+                </div>
+                <div className="bar">
+                  <i style={{ width: `${p.images ? (100 * p.done) / p.images : 0}%` }} />
+                </div>
+              </div>
+            </a>
+          ))}
+          {!q && (
+            <button className="newcard" onClick={() => setCreating(true)}>
+              <span className="plus">
+                <Plus />
+              </span>
+              <b>New project</b>
+              <span className="muted small">Your images, your labels</span>
+            </button>
+          )}
+          {q && !shown.length && <p className="muted">No project matches “{q}”.</p>}
+        </div>
+      )}
+      {creating && <NewProject onClose={() => setCreating(false)} />}
+    </>
+  );
+}
 
-export const aiMode = (pid) => localStorage.getItem(`ai:${pid}`) !== "off";
+// what a first click outlines; a project setting, changeable later in the project's settings
+const DETAILS = [
+  ["whole", "Whole objects", "cars, people, animals, products", <path key="w" d="M3 15l2-5 3-2h7l3 2 3 5v3H3z M7.5 19.8a1.8 1.8 0 1 0 0-3.6a1.8 1.8 0 1 0 0 3.6 M16.5 19.8a1.8 1.8 0 1 0 0-3.6a1.8 1.8 0 1 0 0 3.6" />],
+  ["small", "Small details", "defects, scratches, specks", <path key="s" d="M10 16a6 6 0 1 0 0-12a6 6 0 1 0 0 12z M14.5 14.5L20 20 M8 9l1.5 2 2-3" />],
+];
+function DetailChoice({ value, onChange }) {
+  return (
+    <div className="choices" role="radiogroup" aria-label="A first click outlines">
+      {DETAILS.map(([k, name, hint, icon]) => (
+        <button key={k} type="button" role="radio" aria-checked={value === k} className={`choice ${value === k ? "on" : ""}`} onClick={() => onChange(k)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            {icon}
+          </svg>
+          <b>{name}</b>
+          <span>{hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function NewProject({ onClose }) {
+  const [name, setName] = useState("");
+  const [labels, setLabels] = useState([]);
+  const [draft, setDraft] = useState("");
+  const [detail, setDetail] = useState("whole");
+  const [error, setError] = useState("");
+  const addLabel = () => {
+    const t = draft.trim().replace(/,$/, "").trim();
+    if (t && !labels.includes(t)) setLabels((l) => [...l, t]);
+    setDraft("");
+  };
+  const create = async (e) => {
+    e.preventDefault();
+    try {
+      const p = await api.post("/projects", { name, types: draft.trim() ? [...labels, draft.trim()] : labels, detail });
+      go(p.id);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form className="modal" role="dialog" aria-modal="true" aria-label="New project" onSubmit={create}>
+        <header>
+          <h2>New project</h2>
+          <p className="sub">You can change the labels and settings later.</p>
+        </header>
+        <div className="content">
+          <label className="field">
+            <span>Project name</span>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Street scenes" required autoFocus />
+          </label>
+          <div className="field">
+            <span>
+              Labels <small>· press Enter after each</small>
+            </span>
+            <div className="chipbox">
+              {labels.map((t, k) => (
+                <span key={t} className="chip">
+                  <span className="dot" style={{ background: typeColor(labels, t) }} />
+                  {t}
+                  <button type="button" className="x" aria-label={`Remove ${t}`} onClick={() => setLabels(labels.filter((_, j) => j !== k))}>
+                    ×
+                  </button>
+                </span>
+              ))}
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === ",") {
+                    if (draft.trim()) {
+                      e.preventDefault();
+                      addLabel();
+                    }
+                  } else if (e.key === "Backspace" && !draft && labels.length) setLabels(labels.slice(0, -1));
+                }}
+                placeholder={labels.length ? "Add another…" : "car, person, bicycle…"}
+                aria-label="Add a label"
+              />
+            </div>
+          </div>
+          <div className="field">
+            <span>What will you annotate?</span>
+            <DetailChoice value={detail} onChange={setDetail} />
+          </div>
+          {error && <p className="error">{error}</p>}
+        </div>
+        <footer>
+          <button type="button" className="ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="primary">Create project</button>
+        </footer>
+      </form>
+    </div>
+  );
+}
 
 // Learning loop: a detector (YOLO26) trained on the project's saved labels proposes outlines on the other images.
 function Loop({ pid }) {
@@ -97,22 +262,27 @@ function Loop({ pid }) {
   const train = () => api.post(`/projects/${pid}/loop/train`).then(setS).catch((e) => setError(e.message));
   return (
     <div className="panel">
-      <h2>Learning loop</h2>
-      <p className="muted">
-        Trains a detector (YOLO26) on the images you have marked done; it then proposes outlines on the other images, which you accept or reject. Retrain as your labels grow.
-      </p>
+      <div className="split">
+        <div>
+          <h3>Learning loop</h3>
+          <p className="muted">
+            Trains a detector (YOLO26) on the images you marked done; it then proposes outlines on the other images, which you accept or reject. Retrain as your labels grow.
+          </p>
+        </div>
+        <button className="primary" onClick={train} disabled={!s || busy || s.ready_images < s.min}>
+          {s?.meta ? "Retrain" : "Train"} on {s?.ready_images ?? 0} image{s?.ready_images === 1 ? "" : "s"}
+        </button>
+      </div>
       {s && (
-        <p>
+        <p className="muted small">
           <b>{s.status}</b>
+          {s.ready_images < s.min && !busy && ` · needs at least ${s.min} images marked done with objects (${s.ready_images} so far)`}
           {s.meta &&
             ` · last trained on ${s.meta.images} done images (${s.meta.objects} objects) in ${s.meta.seconds} s; mask mAP50 on ${s.meta.held_out} held-out images: ${
               s.meta.map50 == null ? "n/a" : s.meta.map50.toFixed(2)
             }${s.meta.held_out < 10 ? " (few images: a rough number)" : ""}`}
         </p>
       )}
-      <button onClick={train} disabled={!s || busy || s.ready_images < s.min}>
-        {s?.meta ? "Retrain" : "Train"} on my labels ({s?.ready_images ?? 0} images marked done with objects{s && s.ready_images < s.min ? `, ${s.min} needed` : ""})
-      </button>
       {error && <p className="error">{error}</p>}
     </div>
   );
@@ -141,44 +311,57 @@ function Labels({ pid, p, setP, setError }) {
     }
     setEditing(null);
   };
+  const most = Math.max(1, ...p.types.map((t) => p.label_counts?.[t] || 0));
   return (
     <div className="panel">
-      <h2>Labels</h2>
       {!p.types.length && <p className="muted">No labels yet: add some here, or while annotating.</p>}
-      {p.types.map((t) => (
-        <div key={t} className="label-row">
-          <span className="swatch" style={{ background: typeColor(p.types, t) }} />
-          {editing === t ? (
-            <form onSubmit={rename}>
-              <input
-                autoFocus
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
-                title="Enter to rename, Esc to cancel"
-              />
-            </form>
-          ) : (
-            <span className="label-name">{t}</span>
-          )}
-          <span className="muted">{p.label_counts?.[t] || 0}</span>
-          <button
-            title="Rename (renaming onto another label merges them)"
-            aria-label={`Rename ${t}`}
-            onClick={() => {
-              setEditing(t);
-              setNewName(t);
-            }}
-          >
-            ✎
-          </button>
-          <button title="Delete (only if unused)" aria-label={`Delete ${t}`} onClick={() => apply(api.del(`/projects/${pid}/types/${encodeURIComponent(t)}`))}>
-            ✕
-          </button>
-        </div>
-      ))}
-      <form onSubmit={add}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New label…" />
+      <div className="rows">
+        {p.types.map((t) => (
+          <div key={t} className="r">
+            <span className="dot big" style={{ background: typeColor(p.types, t) }} />
+            {editing === t ? (
+              <form onSubmit={rename} className="name">
+                <input
+                  className="input"
+                  autoFocus
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onBlur={() => setEditing(null)}
+                  onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
+                  aria-label={`New name for ${t}`}
+                  title="Enter to rename, Esc to cancel; renaming onto another label merges them"
+                />
+              </form>
+            ) : (
+              <span className="name">{t}</span>
+            )}
+            <span className="count">
+              {p.label_counts?.[t] || 0} object{(p.label_counts?.[t] || 0) === 1 ? "" : "s"}
+            </span>
+            <div className="bar minibar">
+              <i style={{ width: `${(100 * (p.label_counts?.[t] || 0)) / most}%`, background: typeColor(p.types, t) }} />
+            </div>
+            <button
+              className="icon"
+              title="Rename (renaming onto another label merges them)"
+              aria-label={`Rename ${t}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setEditing(t);
+                setNewName(t);
+              }}
+            >
+              ✎
+            </button>
+            <button className="icon" title="Delete (only if unused)" aria-label={`Delete ${t}`} onClick={() => apply(api.del(`/projects/${pid}/types/${encodeURIComponent(t)}`))}>
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+      <form onSubmit={add} className="addrow">
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="New label…" aria-label="New label" />
+        <button className="ghost">Add</button>
       </form>
     </div>
   );
@@ -195,35 +378,55 @@ function Instructions({ pid, p, setP, setError }) {
       .catch((e) => setError(e.message));
   return (
     <div className="panel">
-      <h2>Instructions</h2>
-      <p className="muted">
-        For the people annotating: what counts as each label and how to handle unclear cases. The AI only reads the label names, not these rules: apply them when you accept or reject
-        its proposals. Shown while annotating and included in exports; saved when you click outside the box.
+      <h3>Instructions</h3>
+      <p className="muted small">
+        For the people annotating: what counts as each label and how to handle unclear cases. The AI only reads the label names, not these rules: apply them when you accept or reject its
+        proposals. Shown while annotating and included in exports; saved when you click outside the box.
       </p>
-      <textarea rows={4} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} onBlur={save} placeholder="e.g. car: include the mirrors; skip cars less than half visible" />
+      <textarea className="input" rows={5} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} onBlur={save} placeholder="e.g. car: include the mirrors; skip cars less than half visible" />
     </div>
   );
 }
 
+const FORMATS = [
+  ["coco", "COCO", "Instance segmentation with polygons. Works with most training tools."],
+  ["yolo-seg", "YOLO outlines", "Segmentation labels for Ultralytics YOLO, one line per object."],
+  ["yolo-det", "YOLO boxes", "Detection labels: one box per object."],
+];
+const TABS = [
+  ["images", "Images"],
+  ["labels", "Labels"],
+  ["loop", "Learning loop"],
+  ["export", "Export"],
+  ["settings", "Settings"],
+];
+
 function Project({ pid }) {
   const [p, setP] = useState(null);
   const [ai, setAi] = useState(aiMode(pid));
+  const [tab, setTab] = useState("images");
+  const [filter, setFilter] = useState("all");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [over, setOver] = useState(false); // files dragged over the drop zone
+  const picker = useRef(null);
   const load = () => api.get(`/projects/${pid}`).then(setP).catch((e) => setError(e.message));
   useEffect(() => {
     load();
   }, [pid]);
   useEffect(() => {
-    // poll while layer 2 is building
+    // poll while the inspection module (layer 2) is building
     if (!p?.layer2?.startsWith("building")) return;
     const t = setTimeout(load, 3000);
     return () => clearTimeout(t);
   }, [p]);
   const upload = async (url, files, what) => {
-    setBusy(`Uploading ${files.length} ${what}…`);
+    const imgs = [...files].filter((f) => f.type.startsWith("image/"));
+    if (!imgs.length) return setError("Those files aren't images (JPG or PNG)");
+    setBusy(`Uploading ${imgs.length} ${what}…`);
+    setError("");
     try {
-      setP(await api.upload(url, files));
+      setP(await api.upload(url, imgs));
     } catch (e) {
       setError(e.message);
     }
@@ -233,81 +436,186 @@ function Project({ pid }) {
     localStorage.setItem(`ai:${pid}`, ai ? "off" : "on");
     setAi(!ai);
   };
-  if (!p) return <div className="page">{error || "Loading…"}</div>;
+  if (!p) return <p className="muted">{error || "Loading…"}</p>;
   const done = p.images.filter((i) => i.done).length;
   const next = p.images.find((i) => !i.done) || p.images[0];
+  const pct = p.images.length ? Math.round((100 * done) / p.images.length) : 0;
+  const shown = p.images.filter((i) => filter === "all" || (filter === "done") === !!i.done);
   return (
-    <div className="page">
-      <a href="#/">← Projects</a>
-      <h1>{p.name}</h1>
-      {error && <p className="error">{error}</p>}
-      <div className="row">
-        <div className="panel">
-          <h2>Images</h2>
-          <p className="muted">
-            {p.images.length} images · {done} done · {p.annotations} objects annotated
-          </p>
-          <label className="button">
-            Upload images
-            <input type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/images`, e.target.files, "images")} />
-          </label>
-          {next && (
-            <button onClick={() => go(pid, next.id)} className="primary">
-              {done ? "Continue annotating" : "Start annotating"}
+    <>
+      <div className="crumb">
+        <a href="#/">Projects</a> / {p.name}
+      </div>
+      <div className="hero">
+        <svg className="ring" viewBox="0 0 36 36" role="img" aria-label={`${pct}% of images done`}>
+          <circle cx="18" cy="18" r="15" fill="none" stroke="var(--surface2)" strokeWidth="3.5" />
+          <circle cx="18" cy="18" r="15" fill="none" stroke="var(--ok)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(94.25 * pct) / 100} 94.25`} transform="rotate(-90 18 18)" />
+          <text x="18" y="20.5" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="currentColor">
+            {pct}%
+          </text>
+        </svg>
+        <div className="grow">
+          <h1>{p.name}</h1>
+          <div className="stats">
+            <div>
+              <b>{p.images.length}</b>
+              <span>images</span>
+            </div>
+            <div>
+              <b>
+                {done} / {p.images.length}
+              </b>
+              <span>done</span>
+            </div>
+            <div>
+              <b>{p.annotations}</b>
+              <span>objects</span>
+            </div>
+            <div>
+              <b>{p.types.length}</b>
+              <span>labels</span>
+            </div>
+            <div>
+              <b>{ai ? "On" : "Off"}</b>
+              <span>AI assistance</span>
+            </div>
+          </div>
+        </div>
+        <div className="actions">
+          {next ? (
+            <button className="primary" onClick={() => go(pid, next.id)}>
+              {done ? "Continue annotating" : "Start annotating"} →
+            </button>
+          ) : (
+            <button className="primary" onClick={() => picker.current?.click()}>
+              Upload images to start
             </button>
           )}
-          <div className="exports">
-            Export with images:
-            <a className="button" href={`/api/projects/${pid}/export?format=coco`} title="COCO instance segmentation (polygons)">
-              COCO
-            </a>
-            <a className="button" href={`/api/projects/${pid}/export?format=yolo-seg`} title="YOLO segmentation labels (outlines)">
-              YOLO outlines
-            </a>
-            <a className="button" href={`/api/projects/${pid}/export?format=yolo-det`} title="YOLO detection labels (boxes)">
-              YOLO boxes
-            </a>
-          </div>
-          <h2 className="gap">AI assistance</h2>
-          <label className="switch">
-            <input type="checkbox" checked={ai} onChange={toggleAi} /> {ai ? "On: outline by clicking, label suggestions" : "Off: manual drawing only (for comparison)"}
-          </label>
-          {ai && (
-            <Detail
-              value={p.detail || "whole"}
-              onChange={(d) => api.post(`/projects/${pid}/detail`, { detail: d }).then((x) => setP((y) => ({ ...y, detail: x.detail }))).catch((e) => setError(e.message))}
-            />
-          )}
+          <button className="ghost" onClick={() => picker.current?.click()}>
+            Upload images
+          </button>
+          <input ref={picker} type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/images`, e.target.files, "images")} />
         </div>
-        <Labels pid={pid} p={p} setP={setP} setError={setError} />
       </div>
-      <Instructions pid={pid} p={p} setP={setP} setError={setError} />
-      <Loop pid={pid} />
-      <details className="panel">
-        <summary>
-          Optional: inspection mode (highlight unusual areas) · <b>{p.layer2}</b>
-        </summary>
-        <p className="muted">
-          For inspection projects (products, parts, surfaces): upload 10 or more images of normal, defect-free items, and the app highlights areas of each image that look different from them, with the most
-          similar normal image for comparison. {p.good} normal images so far.
-        </p>
-        <label className="button">
-          Upload normal images
-          <input type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/good`, e.target.files, "normal images")} />
-        </label>
-      </details>
-      {busy && <p>{busy}</p>}
-      <div className="grid">
-        {p.images.map((i) => (
-          <a key={i.id} className={`thumb ${i.done ? "done" : ""}`} href={`#/p/${pid}/${i.id}`} title={i.name}>
-            <img src={imageUrl(pid, i.id)} loading="lazy" alt={i.name} />
-            <span>
-              {i.flagged ? "● " : ""}
-              {i.annotations ? `${i.annotations} object${i.annotations > 1 ? "s" : ""}` : i.done ? "nothing to annotate" : ""}
-            </span>
-          </a>
+      {(error || busy) && <p className={error ? "error" : "muted"}>{error || busy}</p>}
+      <div className="tabs" role="tablist">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>
+            {label}
+          </button>
         ))}
       </div>
-    </div>
+      {tab === "images" && (
+        <section>
+          <div
+            className={`drop ${over ? "over" : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              upload(`/projects/${pid}/images`, e.dataTransfer.files, "images");
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M12 16V4M7 9l5-5 5 5" />
+              <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+            </svg>
+            <div>
+              <b>Drop images here</b> or{" "}
+              <button className="link" onClick={() => picker.current?.click()}>
+                browse
+              </button>
+              <div className="muted small">JPG or PNG; photos with a rotation tag are turned upright</div>
+            </div>
+          </div>
+          {p.images.length > 0 && (
+            <div className="filters">
+              {[
+                ["all", "All", p.images.length],
+                ["todo", "To do", p.images.length - done],
+                ["done", "Done", done],
+              ].map(([k, label, n]) => (
+                <button key={k} className={`pill ${filter === k ? "on" : ""}`} onClick={() => setFilter(k)}>
+                  {label} {n}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="thumbs">
+            {shown.map((i) => (
+              <a key={i.id} className="thumb" href={`#/p/${pid}/${i.id}`} title={i.name}>
+                <img src={imageUrl(pid, i.id)} loading="lazy" alt={i.name} />
+                <span className={`badge ${i.done ? "done" : ""}`}>
+                  {i.flagged ? "● " : ""}
+                  {i.done ? "✓ " : ""}
+                  {i.annotations ? `${i.annotations} object${i.annotations > 1 ? "s" : ""}` : i.done ? "nothing to annotate" : "to do"}
+                </span>
+              </a>
+            ))}
+          </div>
+          {p.images.length > 0 && !shown.length && <p className="muted">No images here.</p>}
+        </section>
+      )}
+      {tab === "labels" && <Labels pid={pid} p={p} setP={setP} setError={setError} />}
+      {tab === "loop" && <Loop pid={pid} />}
+      {tab === "export" && (
+        <section>
+          <div className="formats">
+            {FORMATS.map(([k, name, about]) => (
+              <div key={k} className="panel">
+                <h3>{name}</h3>
+                <p className="muted">{about}</p>
+                <a className="ghost" href={`/api/projects/${pid}/export?format=${k}`}>
+                  Download .zip
+                </a>
+              </div>
+            ))}
+          </div>
+          <p className="muted small">
+            Every export includes the images that were annotated or marked done, a 70 / 20 / 10 train / valid / test split, and your labeling instructions.
+          </p>
+        </section>
+      )}
+      {tab === "settings" && (
+        <section className="two">
+          <Instructions pid={pid} p={p} setP={setP} setError={setError} />
+          <div className="panel stack">
+            <div className="split">
+              <div>
+                <h3>AI assistance</h3>
+                <p className="muted small">{ai ? "On: outline by clicking, label suggestions, Find my labels" : "Off: manual drawing only (for comparison)"}</p>
+              </div>
+              <button className={`toggle ${ai ? "on" : ""}`} role="switch" aria-checked={ai} aria-label="AI assistance" onClick={toggleAi} />
+            </div>
+            {ai && (
+              <div>
+                <h3>A first click outlines</h3>
+                <DetailChoice
+                  value={p.detail || "whole"}
+                  onChange={(d) => api.post(`/projects/${pid}/detail`, { detail: d }).then((x) => setP((y) => ({ ...y, detail: x.detail }))).catch((e) => setError(e.message))}
+                />
+              </div>
+            )}
+            <details>
+              <summary>
+                <b>Inspection mode</b> <span className="muted small">(optional) · {p.layer2}</span>
+              </summary>
+              <p className="muted small">
+                For inspection projects (products, parts, surfaces): upload 10 or more images of normal, defect-free items, and the app highlights areas of each image that look different
+                from them, with the most similar normal image for comparison. {p.good} normal images so far.
+              </p>
+              <label className="ghost">
+                Upload normal images
+                <input type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/good`, e.target.files, "normal images")} />
+              </label>
+            </details>
+          </div>
+        </section>
+      )}
+    </>
   );
 }

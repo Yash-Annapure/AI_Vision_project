@@ -151,9 +151,15 @@ class NewProject(BaseModel):
 
 @app.get("/api/projects")
 def projects():
+    """The projects for the home page: counts for each card and the first 4 image ids for its cover."""
     DATA.mkdir(parents=True, exist_ok=True)
-    return [dict(rjson(d / "project.json", {}), images=len(rjson(d / "images.json", [])))
-            for d in sorted(DATA.iterdir()) if (d / "project.json").is_file()]
+    out = []
+    for d in sorted(DATA.iterdir()):
+        if (d / "project.json").is_file():
+            imgs = rjson(d / "images.json", [])
+            out.append(dict(rjson(d / "project.json", {}), images=len(imgs), done=sum(bool(i.get("done")) for i in imgs),
+                            annotations=len(rjson(d / "annotations.json", [])), thumbs=[i["id"] for i in imgs[:4]]))
+    return out
 
 
 @app.post("/api/projects")
