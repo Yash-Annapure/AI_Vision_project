@@ -20,14 +20,23 @@ With AI assistance switched off, the same app offers manual polygon drawing only
 
 The professor clarified on 2026-11-27 that the tool must be general-purpose (any image domain, user-defined labels, AI that helps on new image types and classes). The app was designed and measured on industrial defects (VisA: tiny, faint objects, the hardest case for click-to-outline), and it assumes no dataset: labels come from the person, and both main models are general-purpose. What changed with the pivot, and what is still open, is in `docs/app_notes.md`, together with what each experiment still tells us for any images: the methods (simulated clicks, the replayed work queue, decision rules) and most design choices (zoom for small objects, the box as a fence, learning labels from the person's saves) hold; the numbers and two defaults (the first-mask rule, the new-label threshold) were set on defects and get a cross-domain check.
 
-## Run it (local, until the Docker setup is in)
+## Run it
 
-Python 3.11+ and Node 22:
+With Docker (CPU):
+
+```
+docker compose up --build
+```
+
+Open http://localhost:8000. Projects stay in `app_data/` and model weights in `weights/` on your disk (mounted into the container), so they survive restarts and match a local run.
+
+Locally, with Python 3.11+ and Node 22 (versions pinned in `app/requirements.txt`):
 
 ```
 python -m venv .venv
-.venv/Scripts/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu   # Linux/Mac: .venv/bin/pip
-.venv/Scripts/pip install sam2==1.1.0 timm opencv-python pillow numpy scipy pandas fastapi "uvicorn[standard]" python-multipart ultralytics transformers
+.venv/Scripts/pip install setuptools wheel   # Linux/Mac: .venv/bin/pip
+.venv/Scripts/pip install torch==2.15.0+cpu torchvision==0.29.2+cpu --index-url https://download.pytorch.org/whl/cpu
+.venv/Scripts/pip install --no-build-isolation -r app/requirements.txt   # sam2 builds against the torch above
 cd app/frontend && npm install && npm run build && cd ../..
 cd app/backend && ../../.venv/Scripts/python -m uvicorn main:app --port 8000
 ```

@@ -1,0 +1,18 @@
+# kept out of the image: data, weights and app data come in as volumes (docker-compose.yml); the rest isn't needed to run
+.git
+.venv
+.cache
+data
+weights
+app_data
+**/node_modules
+app/frontend/dist
+**/__pycache__
+**/*.ipynb
+**/*.png
+**/*.jpg
+docs
+*.pdf
+report_notes.md
+.vibe-wise
+.superpowers

@@ -1,0 +1,12 @@
+# docker compose up   ->   http://localhost:8000
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app_data:/app/app_data             # projects, images and annotations stay on disk between runs
+      - ./weights:/app/weights               # SAM 2.1 and YOLO weights, downloaded once on first use
+      - hf-cache:/root/.cache/huggingface    # DINOv2, WideResNet-50, Grounding DINO, downloaded once on first use
+volumes:
+  hf-cache:
