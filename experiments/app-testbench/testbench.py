@@ -588,15 +588,74 @@ def summary_F(rows):
                   "Browser vs AI pixels (mean difference, 0–255)", "Verdict"], out)
 
 
+# ---------- follow-up: the first-click mask for whole objects ----------
+
+FIRST_RULES = ("score", "largest", "near", "best of 3")
+
+
+def rules(_args):
+    """Set A again, offline, through the app's own Outline (its whole-object path with zoom) and the same simulated
+    clicks; only the choice among SAM's 3 first-click masks changes (README, follow-up)."""
+    sys.path.insert(0, str(ROOT / "app" / "backend"))
+    import ai
+    sets, now, rows = json.loads((OUT / "sets.json").read_text("utf-8")), {}, []
+    keep = ai.run.pick
+
+    def pick(masks, scores, rule, gt=None):  # the Outline asks with rule "score"; the rule under test answers
+        area = masks.reshape(len(masks), -1).sum(1)
+        if now["rule"] == "largest":
+            return int(np.argmax(area))
+        if now["rule"] == "near":
+            return int(np.argmax(np.where(scores >= scores.max() - 0.1, area, -1)))
+        if now["rule"] == "best of 3":
+            assert masks.shape[1:] == now["gt"].shape  # full-photo masks
+            return int(np.argmax([sim.iou(m, now["gt"]) for m in masks]))
+        return keep(masks, scores, rule)
+
+    ai.run.pick, sam = pick, ai.model("sam")
+    for n, e in enumerate(sets["A"], 1):
+        o = e["objects"][0]
+        gt = fill(o["polys"], e["h"], e["w"])
+        view = ai.CachedView(sam, np.array(Image.open(OUT / "photos" / e["file"]).convert("RGB")))
+        view.read_whole()
+        row = dict(file=e["file"], size=o["size"])
+        for rule in FIRST_RULES:
+            now.update(rule=rule, gt=gt)
+            out, (xy, positive), ious = ai.Outline(view, "whole"), (sim.deepest(gt)[0], 1), []
+            while True:
+                out.click(xy, bool(positive))
+                m = fill(ai.polygons(out.final()), *gt.shape)  # what the app shows and saves
+                ious.append(sim.iou(m, gt))
+                if len(ious) >= sim.MAX_CLICKS or (ious[-1] >= 0.9 and len(ious) >= 5) or not (m ^ gt).any():
+                    break
+                xy, positive = sim.next_click(m, gt)
+            ious += [ious[-1]] * (5 - len(ious))
+            row[rule] = dict(iou=[round(v, 4) for v in ious], noc85=sim.noc(ious, 0.85))
+        rows.append(row)
+        print(f"rules {n}/{len(sets['A'])} {o['size']:6} " + "  ".join(f"{r} {row[r]['iou'][0]:.2f}" for r in FIRST_RULES),
+              flush=True)
+    (HERE / "results" / "rules.json").write_text(json.dumps(rows, indent=1), "utf-8")
+    summarize()
+
+
+def summary_rules(rows):
+    out = []
+    for g, rs in [("All", rows)] + [(s.capitalize(), [r for r in rows if r["size"] == s]) for s in ("small", "medium", "large")]:
+        out.append([g, len(rs)] + [f"{st.mean(r[k]['iou'][0] for r in rs):.2f} / {st.mean(r[k]['iou'][4] for r in rs):.2f} / "
+                                   f"{st.median(r[k]['noc85'] for r in rs):g}" for k in FIRST_RULES])
+    return ("Each cell: IoU after 1 click / after 5 clicks / median clicks to 85%.\n\n"
+            + table(["Objects", "n"] + list(FIRST_RULES), out))
+
+
 # ---------- main ----------
 
 RUNS = dict(A=(run_A, summary_A), BC=(run_BC, None), D=(run_D, summary_D),
             D2=(lambda api, sets: run_D(api, sets, "Test D2: learning loop, new label names",
                                         {"cat": "feline", "dog": "canine"}), summary_D),
-            E=(run_E, summary_E), F=(run_F, summary_F))
+            E=(run_E, summary_E), F=(run_F, summary_F), rules=(None, summary_rules))
 TITLES = dict(A="A. Click and box", B="B. Find my labels", C="C. Label suggestion", D="D. Learning loop, end to end",
               D2="D2. Learning loop, labels COCO doesn't know (feline, canine)", E="E. Export round trip",
-              F="F. Odd files")
+              F="F. Odd files", rules="Follow-up: which first-click mask for whole objects (set A, offline)")
 
 
 def run(args):
@@ -648,8 +707,10 @@ if __name__ == "__main__":
     sub.add_parser("build")
     sub.add_parser("selftest")
     sub.add_parser("summarize")
+    sub.add_parser("rules")
     r = sub.add_parser("run")
     r.add_argument("sets", nargs="+", choices=list("ABCDEF") + ["D2"])
     r.add_argument("--url", default="http://127.0.0.1:8010")
     a = p.parse_args()
-    {"build": build, "run": run, "selftest": lambda _: selftest(), "summarize": lambda _: summarize()}[a.cmd](a)
+    {"build": build, "run": run, "rules": rules, "selftest": lambda _: selftest(),
+     "summarize": lambda _: summarize()}[a.cmd](a)

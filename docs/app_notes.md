@@ -38,9 +38,9 @@ All experiments ran on VisA (industrial defects). Their *methods* and most *desi
 
 **Adjustment plan (proposed; each step gets its rule and prediction before it runs):**
 
-1. **Cross-domain check on everyday images** (COCO: a few hundred objects across many labels; the click scripts in `experiments/layer1-*` and the queue in `experiments/layer3-*` take any image, mask and label, so only a small loader is new): layer 1 clicks to an outline, and layer 3 suggestions on the replayed queue.
-2. **Layer 1 default** from that check: smallest or most confident first mask, possibly a per-project setting.
-3. **New-label threshold:** keep 0.659 if it transfers, otherwise calibrate it per project.
+1. **Cross-domain check on everyday images:** done 2026-11-29 as `experiments/app-testbench` (COCO val2017, every feature through the app's own API).
+2. **Layer 1 default** from that check: whole-object projects already use the most confident first mask and small-detail projects the smallest (built 2026-11-29). The check found large everyday objects often get a part on the first click (15 of 34). Compared on the same 102 objects (app-testbench, follow-up): "the largest of the 3" lifts large objects 0.58 → 0.78 after 1 click but drops small ones 0.56 → 0.28; "the largest within 0.1 confidence" changes little (0.61 → 0.62). By the rule written first, "most confident" stays; after 5 clicks every rule reaches 0.84–0.85.
+3. **New-label threshold:** it does not transfer: on everyday photos the note appears on 66% of ordinary objects (0.34 would fit them, 0.659 fits defects). Decided 2026-11-29: "Leave it, report it" (a limitation; per-project calibration is future work).
 4. **Open-vocabulary detector** as the general counterpart of layer 2: built as "Find my labels" (above).
 5. **Report framing:** a general platform with two test cases: industrial defects in depth, everyday images as the generalization check, with failure cases per label in both.
 
@@ -63,7 +63,7 @@ All experiments ran on VisA (industrial defects). Their *methods* and most *desi
 - **Learns from every save, no training:** each project keeps one average per label; saving updates it at once; the closest average is suggested. Centring and nearest-single-example were tested and not adopted (`experiments/layer3-variants/`). Built.
 - **What the person sees:** the project's labels sorted by closeness; next to the closest one its track record ("right 7 of last 10" or "no track record yet", decided 2026-11-26). Built.
 - **Pre-selected per label, only when reliable** ("pre-select per type", decided 2026-11-16): a label is pre-selected only while its own suggestions were kept at least 70% of the time. Built with Claude's default: over its last 10 suggestions, at least 5 needed. **Open: that default (10 / 5) was never confirmed by me.**
-- **"Maybe a new label?"** (decided 2026-11-26): an object whose closeness to the nearest label average is below 0.659 gets a note and is never pre-selected. On held-out products it caught 58% of first-of-label objects while flagging 4% of known ones; the other 42% still get a wrong suggestion without a note (limitation). Built.
+- **"Maybe a new label?"** (decided 2026-11-26): an object whose closeness to the nearest label average is below 0.659 gets a note and is never pre-selected. On held-out products it caught 58% of first-of-label objects while flagging 4% of known ones; the other 42% still get a wrong suggestion without a note (limitation). Built. **On everyday photos (app-testbench, 2026-11-29) it appears on 66% of ordinary objects**, since one label's everyday objects vary far more than one defect type, and it then blocks pre-selection; left as it is and reported (decided 2026-11-29).
 - **Checked inside the app** (pcb4 replay, all 472 defects): reproduces the experiment (89.0% vs 89.3% shown suggestions right; 74.0% vs 76.2% per label, one order); pre-selected labels right 95.5%, 96.0% with the new-label note on (4 of 6 first-of-label defects flagged, 2.2% known ones flagged).
 - **A label nobody has saved yet can't be suggested:** the person picks or adds it (1–6% of a product's defects in the replayed queue, almost all in the first 20 images).
 

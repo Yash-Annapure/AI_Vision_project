@@ -97,3 +97,14 @@ Ultralytics' own dataset check on the unzipped YOLO export, started from another
 | empty.jpg | skipped (named) | – | – | – | – | – | as expected |
 | notes.png | skipped (named) | – | – | – | – | – | as expected |
 
+## Follow-up: which first-click mask for whole objects (set A, offline)
+
+Each cell: IoU after 1 click / after 5 clicks / median clicks to 85%.
+
+| Objects | n | score | largest | near | best of 3 |
+|---|---|---|---|---|---|
+| All | 102 | 0.61 / 0.85 / 3 | 0.51 / 0.84 / 4 | 0.62 / 0.84 / 3 | 0.75 / 0.85 / 3 |
+| Small | 34 | 0.56 / 0.79 / 10 | 0.28 / 0.78 / 8.5 | 0.57 / 0.79 / 10 | 0.68 / 0.79 / 9 |
+| Medium | 34 | 0.68 / 0.84 / 3 | 0.48 / 0.84 / 3.5 | 0.69 / 0.85 / 3 | 0.77 / 0.85 / 2.5 |
+| Large | 34 | 0.58 / 0.91 / 2 | 0.78 / 0.90 / 1 | 0.60 / 0.90 / 2 | 0.79 / 0.90 / 1 |
+

@@ -1,6 +1,6 @@
 # App test bench: every AI feature on everyday photos, plus odd files
 
-Status: **run 2026-11-29 (sets and predictions written before the runs); three bugs fixed, two defaults open.**
+Status: **run 2026-11-29 (sets and predictions written before the runs); three bugs fixed; the first-click rule kept after a follow-up; the new-label note and the learning loop on new labels reported as limitations.**
 
 ## Question
 
@@ -56,11 +56,39 @@ Full tables in `results.md`; per object, photo and file in `results/*.json`. IoU
 1. **TIFF showed no image, and 16-bit images reached the AI pure white** (F). Edge and Chrome can't show TIFF; PIL clips 16-bit values to 255. Before the fix: browser 0×0 for both TIFFs; the AI's picture differed from the person's by 133 of 255 on average (a click scored IoU 0.09). Now TIFF and 16-bit uploads are stored as 8-bit PNG, scaled the way browsers show them.
 2. **The YOLO export's `data.yaml` pointed at the folder training is started from** (E). With `path: .`, Ultralytics looked for `images/valid` in its own working folder and refused the dataset; without the line it reads the folders next to `data.yaml`. Checked both ways on the same export.
 3. **A training crash closed the whole app** (D, first run). Windows logged an access violation inside polars (`_polars_runtime.pyd`), which Ultralytics uses to read its `results.csv` after each epoch; once only, at the first epoch of the second training in the same server process, not reproduced in a standalone process. Training now runs in a process of its own: a crash fails that training ("training stopped unexpectedly", log in `loop/train.log`) and the app keeps running. Test: a training process that dies leaves the app answering, and training again works. Cost: about 10 s of start-up per training.
-4. **The "new label" default does not carry over from defects** (C). Ordinary objects sit at a median closeness of 0.605 to their own label's average; the VisA threshold is 0.659, so two in three get the note, which also blocks pre-selection. Set the VisA way (at most 5 in 100 false notes) on these objects it would be 0.34. **Open: the fix is a choice** (one fixed number cannot serve both kinds of image).
-5. **First click on large objects picks a part** (A). 15 of 34 large objects score under 0.5 after the first click (a clock's face, a stop sign's lettering); the second click fixes 12 of them. The first-mask rule (SAM's highest score) was set on defects; this is its cross-domain check. **Open:** whether to test another rule for whole-object projects.
+4. **The "new label" default does not carry over from defects** (C). Ordinary objects sit at a median closeness of 0.605 to their own label's average; the VisA threshold is 0.659, so two in three get the note, which also blocks pre-selection. Set the VisA way (at most 5 in 100 false notes) on these objects it would be 0.34. One fixed number cannot serve both kinds of image; **decided: left as it is and reported** (Decisions below).
+5. **First click on large objects picks a part** (A). 15 of 34 large objects score under 0.5 after the first click (a clock's face, a stop sign's lettering); the second click fixes 12 of them. The first-mask rule (SAM's highest score) was set on defects; this is its cross-domain check. **Tested in the follow-up below: no other rule does better overall, so it stays.**
 6. **The learning loop learns a new label only weakly on these settings** (D2). D's good numbers come from COCO: with the labels "cat" and "dog", Ultralytics starts the model from COCO's own cat and dog knowledge. With names COCO doesn't know, 30 epochs on up to 32 photos find 3 of 17 objects. **For the report:** the loop works end to end, but its proposals help only on labels close to what the model was pretrained on, unless it trains longer or on more photos.
 
 Not a problem: the odd file at 64 px scores lower (0.78) because the photo is 64 px wide; the test client's first attempt at D failed on a dropped connection (uvicorn closes idle connections after 5 s), fixed with one retry in `testbench.py`.
+
+## Decisions (mine, 2026-11-29)
+
+- **"Maybe a new label?" (finding 4): "Leave it, report it".** No change; a limitation in the report.
+- **Learning loop on new labels (finding 6): "Report as a limitation".**
+- **First click on large objects (finding 5): "Test rules first".** Below.
+
+## Follow-up: which first-click mask for whole objects? (prediction written before the run)
+
+Set A's 102 objects again, offline, through the app's own outline code (`ai.Outline`, its whole-object path with zoom), the same simulated clicks; only the choice among SAM's 3 first-click masks changes:
+
+- **score** (now): SAM's most confident mask.
+- **largest:** the biggest of the 3.
+- **near:** the biggest whose confidence is within 0.1 of the most confident (prefer the whole object when SAM is about as sure).
+- **best of 3:** the one closest to the true outline (peeks at the answer: the most any rule could get).
+
+Rule, written before the run: switch the app to another rule only if it raises IoU after 1 click over all objects by at least 0.05 without lowering small objects by more than 0.02. **Prediction:** "score" reproduces set A (0.61 after 1 click); "largest" lifts large objects to about 0.80 but drops small ones to about 0.45 (it grabs the table under the bottle); "near" lifts large objects to about 0.75 and keeps small ones at 0.55, about 0.66 overall, and passes the rule; best of 3 about 0.75.
+
+**Result (2026-11-29, `results.md`, `results/rules.json`):** "score" offline gives set A's number exactly (0.607 after 1 click, as through the API), so the offline path is the app's.
+
+| IoU after 1 click (all / small / medium / large) | after 5 clicks (all) |
+|---|---|
+| score (now): 0.61 / 0.56 / 0.68 / 0.58 | 0.85 |
+| largest: 0.51 / **0.28** / 0.48 / **0.78** | 0.84 |
+| near: 0.62 / 0.57 / 0.69 / 0.60 | 0.84 |
+| best of 3 (peeks): 0.75 / 0.68 / 0.77 / 0.79 | 0.85 |
+
+"Largest" fixes large objects but grabs whatever surrounds a small one (better than "score" on 22 objects, worse on 39); "near" changes little (better on 6, worse on 2). **By the rule: no switch; "score" stays.** Prediction: right for "score", "largest" on large objects and best of 3; wrong for "near" (predicted to pass) and for how far "largest" drops small objects (0.28, not 0.45). After 5 clicks every rule ends at 0.84–0.85: the choice only matters for the first click, where Bigger / Smaller (Tab) already lets the person step to the whole object. The gap to best of 3 (0.14) shows room for a rule that knows the object's size, not tested.
 
 ## How to run
 
