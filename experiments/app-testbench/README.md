@@ -105,6 +105,20 @@ Asked 2026-11-29: "is the learning loop really viable?"; chose "Quick check firs
 
 **The cut-off is not the problem:** lowering it adds wrong proposals far faster than right ones, and 11 of the 17 objects get no right proposal at any confidence. Ignoring the label, it finds 7 of 17 at the app's cut-off: the model has partly learned where the objects are, but mostly gives the wrong one of the two labels. Prediction wrong (4 found at 0.05, not 8). Reading: too little training for labels new to the model (30 epochs on about 25 photos is roughly 100 update steps); more epochs or more photos may help, not measured. For the report: the loop works end to end but is not yet a time-saver for new labels in the first few dozen images.
 
+## Follow-up 3: does longer training fix it? (prediction and rule written before the run)
+
+Asked 2026-11-29 after follow-up 2 ("sure run it but give me an estimate first", then "yes"). D2's 32 images, the same split and the app's training code (`ai.train_detector`), **100 epochs instead of 30**, into a separate folder; scored like follow-up 2 on the same 10 unseen photos. **Rule:** at least 9 of 17 objects found with the right label at the app's cut-off (0.25) → propose that the app trains longer when it has few images (with the time cost); 5 or fewer → the limitation stands; in between → "more training helps somewhat". **Prediction:** about 22 minutes of training; 8 of 17 found with the right label, about 55% of proposals right, 11 of 17 found with the label ignored ("helps somewhat").
+
+**Result (2026-11-29, `results/longer100.md`):** trained in 22.9 minutes (prediction right).
+
+| Cut-off | 30 epochs: proposals right / found / found, label ignored | 100 epochs: the same |
+|---|---|---|
+| 0.25 (the app's) | 3/15 (20%) / 3/17 / 7/17 | 4/15 (27%) / **4/17** / 6/17 |
+| 0.05 | 4/45 (9%) / 4/17 / 10/17 | 5/22 (23%) / 5/17 / 8/17 |
+| 0.01 | 6/200 (3%) / 6/17 / – | 6/37 (16%) / 6/17 / 11/17 |
+
+**By the rule: 4 of 17, so the limitation stands.** Three times the training gives one more object; the model gets more selective (37 proposals at 0.01 instead of 200) but not better at finding. Its own score on its 6 held-out photos rose from 0.55 to 0.79 mAP50 while the 10 unseen photos barely moved: with so few photos it fits the ones it has. Prediction wrong (8 of 17 expected). **For the report:** on labels new to its model, the learning loop doesn't become useful within the first 32 images, with 30 or 100 epochs on a CPU; what it would take (hundreds of images, a GPU, or another approach) is not measured.
+
 ## How to run
 
 ```

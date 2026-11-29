@@ -649,14 +649,29 @@ def summary_rules(rows):
 
 # ---------- follow-up 2: the learning loop's cut-off ----------
 
-def loopconf(_args):
-    """D2's 32-image model on the 10 unseen photos with every confidence kept, scored at the app's cut-off and lower
-    (README, follow-up 2)."""
+def d2_folder():
+    return next(p.parent for p in (OUT / "app_data" / "projects").glob("*/project.json")
+                if json.loads(p.read_text("utf-8"))["name"].startswith("Test D2"))
+
+
+def longer(_args):
+    """D2's 32 images and split, the app's training code, 100 epochs instead of 30 (README, follow-up 3)."""
+    sys.path.insert(0, str(ROOT / "app" / "backend"))
+    import ai
+    ai.LOOP_EPOCHS, out, t0 = 100, OUT / "longer100", time.time()
+    best, map50 = ai.train_detector(d2_folder() / "loop" / "data" / "data.yaml", out,
+                                    lambda e, n: e % 10 == 0 and print(f"epoch {e} of {n}, {(time.time() - t0) / 60:.1f} min", flush=True))
+    print(f"trained in {(time.time() - t0) / 60:.1f} min, mAP50 on its held-out photos {map50}")
+    loopconf(None, best, "longer100.md", f"100 epochs, trained in {(time.time() - t0) / 60:.1f} min on this laptop's CPU\n\n")
+
+
+def loopconf(_args, weights=None, out="loopconf.md", head=""):
+    """D2's 32-image model (or `weights`) on the 10 unseen photos with every confidence kept, scored at the app's
+    cut-off and lower, with and without the label (README, follow-ups 2 and 3)."""
     from ultralytics import YOLO
-    sets = json.loads((OUT / "sets.json").read_text("utf-8"))
-    d = next(p.parent for p in (OUT / "app_data" / "projects").glob("*/project.json")
-             if json.loads(p.read_text("utf-8"))["name"].startswith("Test D2"))
-    names, model = json.loads((d / "loop" / "meta.json").read_text("utf-8"))["names"], YOLO(str(d / "loop" / "model.pt"))
+    sets, d = json.loads((OUT / "sets.json").read_text("utf-8")), d2_folder()
+    names = json.loads((d / "loop" / "meta.json").read_text("utf-8"))["names"]
+    model = YOLO(str(weights or d / "loop" / "model.pt"))
     rename = {"cat": "feline", "dog": "canine"}
     found = []  # per photo: (label, mask, score) of every proposal, and the true objects
     for e in sets["D"]["test"]:
@@ -667,17 +682,19 @@ def loopconf(_args):
                               if o["label"] in LOOP_LABELS]))
     rows = []
     for cut in (0.25, 0.1, 0.05, 0.01):
-        n_prop = n_right = n_found = n_obj = 0
+        n_prop = n_right = n_found = n_obj = n_any = 0
         for props, gts in found:
             kept = [p for p in props if p[2] >= cut]
             taken, right = match(kept, gts)
+            anywhere, _ = match([("x", m, s) for _, m, s in kept], [("x", g) for _, g in gts])  # label ignored
             n_prop, n_right, n_found, n_obj = n_prop + len(kept), n_right + sum(right), n_found + len(taken), n_obj + len(gts)
-        rows.append([cut, pct(n_right, n_prop), pct(n_found, n_obj)])
+            n_any += len(anywhere)
+        rows.append([cut, pct(n_right, n_prop), pct(n_found, n_obj), pct(n_any, n_obj)])
     best = sorted((max((s for lab, m, s in props if lab == g and sim.iou(m, gm) >= 0.5), default=0) for props, gts in found
                    for g, gm in gts), reverse=True)
-    text = (table(["Cut-off", "Proposals right", "Objects found"], rows)
+    text = (head + table(["Cut-off", "Proposals right", "Objects found", "Found, label ignored"], rows)
             + "\n\nHighest score of a correct proposal per true object: " + ", ".join(f"{s:.2f}" for s in best))
-    (HERE / "results" / "loopconf.md").write_text(text + "\n", "utf-8")
+    (HERE / "results" / out).write_text(text + "\n", "utf-8")
     print(text)
 
 
@@ -743,9 +760,10 @@ if __name__ == "__main__":
     sub.add_parser("summarize")
     sub.add_parser("rules")
     sub.add_parser("loopconf")
+    sub.add_parser("longer")
     r = sub.add_parser("run")
     r.add_argument("sets", nargs="+", choices=list("ABCDEF") + ["D2"])
     r.add_argument("--url", default="http://127.0.0.1:8010")
     a = p.parse_args()
-    {"build": build, "run": run, "rules": rules, "loopconf": loopconf, "selftest": lambda _: selftest(),
+    {"build": build, "run": run, "rules": rules, "loopconf": loopconf, "longer": longer, "selftest": lambda _: selftest(),
      "summarize": lambda _: summarize()}[a.cmd](a)
