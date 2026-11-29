@@ -35,6 +35,7 @@ const Icon = ({ k }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[k] }} />
 );
 const lastProject = {}; // project data per id, kept between images: paging shows the next image at once, no Loading page
+const carried = { text: "" }; // a notice for the next image's screen (Done moves on, and the screen is a new one)
 // the eraser's cursor: a ring the size of the brush (radius r screen px), white and black so it shows on any image
 const brushCursor = (r) =>
   `url("data:image/svg+xml,${encodeURIComponent(
@@ -128,6 +129,10 @@ export default function Annotator({ pid, iid }) {
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(null), 8000);
   };
+  useEffect(() => {
+    if (carried.text) tell(carried.text); // "Image 3 done and saved", said on the next image's screen
+    carried.text = "";
+  }, []);
   const [newType, setNewType] = useState("");
   const [proposed, setProposed] = useState([]); // outlines from the learning loop or found from label names, to accept or reject
   const [pending, setPending] = useState([]); // earlier outlines waiting for the label: draw many boxes, label once
@@ -368,6 +373,7 @@ export default function Annotator({ pid, iid }) {
       keepSaved(saved);
       const redrawn = saved.filter((a) => a.redrawn);
       if (redrawn.length) tell(`Redrawn ${redrawn.map((a) => `${a.type} ${a.num}`).join(", ")}: the new outline replaced the saved one`, true);
+      else tell(`✓ Saved ${saved.map((a) => `${a.type} ${a.num}`).join(", ")}`); // it is on disk now: nothing to save by hand
       if (!project.types.includes(type)) setProject((p) => ({ ...p, types: [...p.types, type] }));
       reset();
     });
@@ -410,6 +416,7 @@ export default function Annotator({ pid, iid }) {
       await api.post(`${base}/done`, { seconds: (Date.now() - t.current.opened) / 1000, mode: ai ? "ai" : "manual", clicks: t.current.total });
       mark(true); // carried to the next image's screen, so Previous shows this one as done at once
       const n = neighbour(1);
+      carried.text = n ? `✓ Image ${position} done and saved` : "";
       go(pid, n?.id);
     }));
   // Done pressed by mistake: back to To do (and out of the learning loop's training set until it's done again)

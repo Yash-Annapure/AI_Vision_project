@@ -14,11 +14,13 @@ import json
 import mimetypes
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import uuid
 import zipfile
 import zlib
@@ -976,12 +978,26 @@ def yolo(pid, fmt, imgs):
     return files
 
 
+SHARE = {"train": 7, "valid": 2, "test": 1}  # tenths: Roboflow's suggested 70/20/10 (whole numbers, so ties are exact)
+
+
 def split(imgs):
-    """train / valid / test, 70/20/10 by count (Roboflow's suggested default). Images are ordered by a checksum of
-    their id, so the same images always give the same split."""
-    order = sorted(imgs, key=lambda i: zlib.crc32(i["id"].encode()))
-    nt, nv = round(len(order) * 0.1), round(len(order) * 0.2)
-    return {i["id"]: "test" if k < nt else "valid" if k < nt + nv else "train" for k, i in enumerate(order)}
+    """train / valid / test, 70/20/10 by count. An image keeps the part it was first exported in (its "split",
+    stored at export): images added later never move an earlier one, so nothing a model trained on can turn up in a
+    later export's test part (Roboflow freezes the split in a version for this reason). New images, in the order of a
+    checksum of their id (so the same images always give the same split), each go to the part furthest below its share."""
+    part = {i["id"]: i["split"] for i in imgs if i.get("split") in SHARE}
+    for i in sorted((i for i in imgs if i["id"] not in part), key=lambda i: zlib.crc32(i["id"].encode())):
+        n = len(part) + 1
+        part[i["id"]] = max(SHARE, key=lambda s: SHARE[s] * n - 10 * sum(v == s for v in part.values()))  # ties: train first
+    return part
+
+
+def attachment(name):
+    """Content-Disposition for a download named after the project: an ASCII stand-in plus the real name in UTF-8
+    (RFC 6266); a header may only hold Latin-1, so a name like 写真 used to fail the download."""
+    plain = "".join(ch if ch.isascii() and ch.isprintable() and ch not in '"\\' else "_" for ch in name)
+    return {"Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{urllib.parse.quote(name)}"}
 
 
 @app.get("/api/projects/{pid}/export")
@@ -1007,6 +1023,12 @@ def export(pid: str, format: str = "coco"):
             "yolo-seg": "YOLO segmentation labels (labels/<part>/*.txt: class, then the outline's points, 0-1; data.yaml)",
             "yolo-det": "YOLO detection labels (labels/<part>/*.txt: class, box centre x y, width, height, 0-1; data.yaml)"}
     part = split(imgs)
+    if any(i.get("split") != part[i["id"]] for i in imgs):  # newly placed images keep their part from now on
+        with FILES:
+            every = rjson(d / "images.json", [])
+            for i in every:
+                i["split"] = part.get(i["id"], i.get("split"))
+            wjson(d / "images.json", every)
     count = {s: sum(v == s for v in part.values()) for s in ("train", "valid", "test")}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -1033,14 +1055,79 @@ def export(pid: str, format: str = "coco"):
                    "Only images that were annotated or marked done are included; an image without objects means the "
                    "person checked it and found none.\n"
                    f"Split: {count['train']} train, {count['valid']} valid, {count['test']} test images (70/20/10 by "
-                   "count; the same images always give the same split).\n"
+                   "count; each image keeps its part from the first export it was in, so later exports never move "
+                   "an image between train, valid and test).\n"
                    + (f"Labeling instructions:\n{proj['instructions']}\n" if proj.get("instructions") else "") +
                    "Outlines are outer outlines: holes inside an object are filled; COCO area is the object's own pixel "
                    "count.\nIf the images come from VisA (Zou et al., ECCV 2022), they are under CC BY 4.0: credit the "
                    "original authors; the annotations here were added or changed with this app.\n")
     log(pid, event="export", format=format, annotations=len(coco["annotations"]), split=count)
+    return Response(buf.getvalue(), media_type="application/zip", headers=attachment(f"{proj['name']}_{format}.zip"))
+
+
+# ---------- backup and restore ----------
+
+BACKUP_FILES = ("project.json", "images.json", "annotations.json", "log.jsonl")
+BACKUP_DIRS = ("images", "masks", "emb", "good")
+
+
+@app.get("/api/projects/{pid}/backup")
+def backup(pid: str):
+    """The whole project in one zip, to keep or to move to another computer (like CVAT's project backup): images,
+    outlines (masks), labels, instructions, settings, the features label suggestions learn from, and the activity
+    log. Left out, as they are rebuilt from the rest: the trained detector (Train again) and the inspection memory.
+    ponytail: built in memory like the export; stream it from a temporary file if projects reach gigabytes."""
+    d = pdir(pid)
+    with FILES:  # the json files as one consistent state; images and masks are only ever added under new names
+        parts = {f: (d / f).read_bytes() for f in BACKUP_FILES if (d / f).exists()}
+    proj = json.loads(parts["project.json"])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("backup.json", json.dumps(dict(app="ai-annotation", format=1, created=time.time(), name=proj["name"])))
+        for f, data in parts.items():
+            z.writestr(f, data)
+        for sub in BACKUP_DIRS:
+            for f in sorted((d / sub).iterdir()) if (d / sub).is_dir() else []:
+                z.write(f, f"{sub}/{f.name}", zipfile.ZIP_STORED if sub in ("images", "good") else zipfile.ZIP_DEFLATED)
+    log(pid, event="backup")
     return Response(buf.getvalue(), media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{proj["name"]}_{format}.zip"'})
+                    headers=attachment(f"{proj['name']}_backup_{time.strftime('%Y-%m-%d')}.zip"))
+
+
+def backup_member(name):
+    """Whether a file in an uploaded backup may be written: our own files only, each landing inside the project's
+    folder (a zip can name ../../somewhere, or C:something on Windows)."""
+    if name in BACKUP_FILES:
+        return True
+    sub, _, rest = name.partition("/")
+    return sub in BACKUP_DIRS and bool(re.fullmatch(r"[A-Za-z0-9_\-][A-Za-z0-9_.\-]*", rest))
+
+
+@app.post("/api/projects/restore")
+def restore(files: list[UploadFile] = File(...)):
+    """A backup made by this app, back as a new project (its own id; " (restored)" added to the name when a project
+    already has it). Refused unless it is one of our backups and every file in it is one of ours."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(files[0].file.read()))
+        meta = json.loads(z.read("backup.json"))
+        proj = json.loads(z.read("project.json"))
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        raise HTTPException(400, "this isn't a backup made by this app")
+    names = [n for n in z.namelist() if n != "backup.json" and not (n.endswith("/") and n[:-1] in BACKUP_DIRS)]
+    if meta.get("app") != "ai-annotation" or not isinstance(proj, dict) or not isinstance(proj.get("types"), list):
+        raise HTTPException(400, "this isn't a backup made by this app")
+    if not all(backup_member(n) for n in names):
+        raise HTTPException(400, "the backup holds files this app doesn't make; nothing was restored")
+    taken = {p["name"] for p in projects()}
+    pid, name = uuid.uuid4().hex[:8], str(proj.get("name") or "Restored project")
+    d = DATA / pid
+    for sub in ("images", "good", "masks", "emb"):
+        (d / sub).mkdir(parents=True)
+    for n in names:
+        (d / n).write_bytes(z.read(n))
+    wjson(d / "project.json", dict(proj, id=pid, name=f"{name} (restored)" if name in taken else name))
+    log(pid, event="restore", backup_created=meta.get("created"), files=len(names))
+    return rjson(d / "project.json", {})
 
 
 if DIST.is_dir():

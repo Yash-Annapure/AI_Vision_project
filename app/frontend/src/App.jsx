@@ -109,7 +109,7 @@ function DeleteProject({ project, images, objects, onClose, onDone }) {
       <div className="content">
         <p id="delete-what">
           {plural(images, "image")}, {plural(objects, "object")} and everything the app learned from them (label suggestions, the trained detector) are removed for good.
-          This can't be undone; export the project first to keep its annotations.
+          This can't be undone; back the project up first (Export tab, or Back up in its card's menu) to be able to bring it back.
         </p>
         {error && <p className="error">{error}</p>}
       </div>
@@ -227,9 +227,25 @@ function Projects() {
   const [renaming, setRenaming] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const restoring = useRef(null);
   useEffect(() => {
     api.get("/projects").then(setList).catch((e) => setError(e.message));
   }, []);
+  // a backup made with "Download backup" (Export tab) or "Back up" (card menu), back as a project
+  const restore = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = ""; // the same file can be picked again
+    if (!file) return;
+    setBusy(`Restoring ${file.name}…`);
+    setError("");
+    try {
+      go((await api.upload("/projects/restore", [file])).id);
+    } catch (err) {
+      setError(err.message);
+    }
+    setBusy("");
+  };
   const shown = (list || []).filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
@@ -247,10 +263,15 @@ function Projects() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects" aria-label="Search projects" />
           </label>
         )}
+        <button className="ghost" onClick={() => restoring.current?.click()} disabled={!!busy}>
+          Import backup
+        </button>
+        <input ref={restoring} type="file" accept=".zip,application/zip" hidden onChange={restore} />
         <button className="primary" onClick={() => setCreating(true)}>
           <Plus /> New project
         </button>
       </div>
+      {busy && <p className="muted">{busy}</p>}
       {error && <p className="error">{error}</p>}
       {list?.length === 0 && (
         <div className="empty">
@@ -291,16 +312,27 @@ function Projects() {
                   <span>
                     {p.images} image{p.images === 1 ? "" : "s"} · {p.annotations} object{p.annotations === 1 ? "" : "s"}
                   </span>
-                  <span>
-                    {p.done} / {p.images} done
-                  </span>
+                  {p.images > 0 && p.done === p.images ? (
+                    <span className="ok">✓ Complete</span>
+                  ) : (
+                    <span>
+                      {p.done} / {p.images} done
+                    </span>
+                  )}
                 </div>
                 <div className="bar">
                   <i style={{ width: `${p.images ? (100 * p.done) / p.images : 0}%` }} />
                 </div>
               </div>
             </a>
-            <CardMenu label={`Actions for ${p.name}`} items={[["Rename…", () => setRenaming(p)], ["Delete…", () => setDeleting(p), true]]} />
+            <CardMenu
+              label={`Actions for ${p.name}`}
+              items={[
+                ["Rename…", () => setRenaming(p)],
+                ["Back up", () => (window.location.href = `/api/projects/${p.id}/backup`)], // a download: the page stays
+                ["Delete…", () => setDeleting(p), true],
+              ]}
+            />
             </div>
           ))}
           {!q && (
@@ -672,6 +704,7 @@ function Project({ pid }) {
   };
   if (!p) return <p className="muted">{error || "Loading…"}</p>;
   const done = p.images.filter((i) => i.done).length;
+  const complete = p.images.length > 0 && done === p.images.length; // finished: the next step is the export
   const next = p.images.find((i) => !i.done) || p.images[0];
   const pct = p.images.length ? Math.round((100 * done) / p.images.length) : 0;
   const shown = p.images.filter((i) => filter === "all" || (filter === "done") === !!i.done);
@@ -714,9 +747,23 @@ function Project({ pid }) {
               <span>AI assistance</span>
             </div>
           </div>
+          <p className="muted small autosave">
+            {complete ? <b className="ok">✓ All {p.images.length} images done. </b> : null}
+            Saved automatically as you work: each object when you save it, each image when you mark it done. Nothing to save by hand
+            {complete ? "; export the dataset, or back up the whole project (Export tab)." : "."}
+          </p>
         </div>
         <div className="actions">
-          {next ? (
+          {complete ? (
+            <>
+              <button className="primary" onClick={() => setTab("export")}>
+                Export dataset →
+              </button>
+              <button className="ghost" onClick={() => go(pid, p.images[0].id)}>
+                Review images
+              </button>
+            </>
+          ) : next ? (
             <button className="primary" onClick={() => go(pid, next.id)}>
               {done ? "Continue annotating" : "Start annotating"} →
             </button>
@@ -816,8 +863,21 @@ function Project({ pid }) {
           </div>
           <p className="muted small">
             Every export includes the images that were annotated or marked done (images nobody has looked at stay out), split 70 / 20 / 10 into train / valid / test by
-            count (small sets can end up with no valid or test images; the README in the zip lists the counts), and your labeling instructions.
+            count (small sets can end up with no valid or test images; the README in the zip lists the counts), and your labeling instructions. Each image keeps its part
+            from the first export it was in, so exporting again after adding images never moves an image between train, valid and test.
           </p>
+          <div className="panel split backup">
+            <div>
+              <h3>Back up the whole project</h3>
+              <p className="muted small">
+                One .zip with everything (images, outlines, labels, instructions, settings, what label suggestions learned) to keep or move to another computer; bring it back
+                with “Import backup” on the Projects page. The trained detector isn't included: train again after restoring.
+              </p>
+            </div>
+            <a className="ghost" href={`/api/projects/${pid}/backup`}>
+              Download backup
+            </a>
+          </div>
         </section>
       )}
       {tab === "settings" && (
@@ -870,7 +930,7 @@ function Project({ pid }) {
           <div className="panel split">
             <div>
               <h3>Delete project</h3>
-              <p className="muted small">Removes its images, objects and everything learned from them. Export first to keep the annotations.</p>
+              <p className="muted small">Removes its images, objects and everything learned from them. Back it up first (Export tab) to be able to bring it back.</p>
             </div>
             <button className="danger" onClick={() => setDeleting(true)}>
               Delete…

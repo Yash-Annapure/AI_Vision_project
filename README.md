@@ -41,6 +41,8 @@ cd app/frontend && npm install && npm run build && cd ../..
 cd app/backend && ../../.venv/Scripts/python -m uvicorn main:app --port 8000
 ```
 
+Everything is saved as you work (each object on Save, each image on Done) under `app_data/`. A finished project is exported from its Export tab (COCO or YOLO, split 70/20/10; an image keeps its part across exports). To keep a whole project or move it to another computer: **Download backup** (Export tab, or Back up in the project card's menu) and **Import backup** on the Projects page.
+
 Open http://localhost:8000. Model weights download on first use (SAM 2.1 tiny to `weights/`, DINOv2 and WideResNet-50 through timm from Hugging Face; Grounding DINO, 658 MB, only the first time someone presses "Find my labels"). A GPU is used when present; everything runs on a CPU. Data is stored under `app_data/`.
 
 ## Repository

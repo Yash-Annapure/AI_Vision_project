@@ -151,6 +151,14 @@ with TestClient(main.app) as c:
     fake = [dict(id=k) for k in "abcdefghij"]  # split: 70/20/10 by count, the same whatever the order
     parts = main.split(fake)
     assert sorted(parts.values()) == ["test"] + ["train"] * 7 + ["valid"] * 2 and main.split(fake[::-1]) == parts
+    # each image keeps its part once exported: images added later never move an earlier one (no train/test leakage
+    # between exports, Roboflow's "move as few as possible"); the new ones fill whatever is short of 70/20/10
+    many = [dict(id=f"img{k}") for k in range(50)]
+    first = main.split(many)
+    second = main.split([dict(i, split=first[i["id"]]) for i in many] + [dict(id=f"new{k}") for k in range(10)])
+    assert all(second[i] == first[i] for i in first)
+    assert sorted(second.values()).count("train") == 42 and list(second.values()).count("test") == 6
+    assert all(i.get("split") for i in c.get(f"/api/projects/{pid}").json()["images"] if i["done"])  # kept on export
     assert {k["name"] for k in coco["categories"]} >= {name, "Missing"} and "Dirt" not in {k["name"] for k in coco["categories"]}
     for fmt in ("yolo-seg", "yolo-det"):  # one label file per image, values 0-1, classes from data.yaml
         z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{pid}/export?format={fmt}").content))
@@ -161,6 +169,35 @@ with TestClient(main.app) as c:
         assert all(0 <= float(v) <= 1 for r in rows for v in r[1:]) and all(r[0].isdigit() for r in rows)
         assert fmt == "yolo-seg" or all(len(r) == 5 for r in rows)
     assert c.get(f"/api/projects/{pid}/export?format=xml").status_code == 400
+    # backup and restore (like CVAT's Backup / Create from backup): one zip with everything, back as a new project
+    # with the same images, objects, outlines and labels, and the same export
+    bz = c.get(f"/api/projects/{pid}/backup")
+    assert bz.status_code == 200 and "backup" in bz.headers["content-disposition"]
+    back = c.post("/api/projects/restore", files=[("files", ("b.zip", bz.content, "application/zip"))]).json()
+    src, got = c.get(f"/api/projects/{pid}").json(), c.get(f"/api/projects/{back['id']}").json()
+    assert back["id"] != pid and back["name"] == src["name"] + " (restored)" and got["types"] == src["types"]
+    assert sorted(i["id"] for i in got["images"]) == sorted(i["id"] for i in src["images"]) and got["annotations"] == src["annotations"]
+    for a in c.get(f"/api/projects/{pid}/images/{iid}/annotations").json():
+        assert (main.DATA / back["id"] / "masks" / f"{a['id']}.png").read_bytes() == (main.DATA / pid / "masks" / f"{a['id']}.png").read_bytes()
+    exp = lambda p: json.loads(zipfile.ZipFile(io.BytesIO(c.get(f"/api/projects/{p}/export").content)).read("annotations/instances_train.json"))["annotations"]  # noqa: E731
+    assert exp(back["id"]) == exp(pid)
+    # refused: not a zip, not one of our backups, or a file that would land outside the project's folder
+    evil = io.BytesIO()
+    with zipfile.ZipFile(evil, "w") as zf:
+        zf.writestr("backup.json", json.dumps(dict(app="ai-annotation", format=1)))
+        zf.writestr("project.json", json.dumps(dict(name="x", types=[])))
+        zf.writestr("images/../../evil.txt", "x")
+    other = io.BytesIO()
+    with zipfile.ZipFile(other, "w") as zf:
+        zf.writestr("backup.json", json.dumps(dict(app="someone-else")))
+        zf.writestr("project.json", json.dumps(dict(name="x", types=[])))
+    for bad in (b"not a zip", evil.getvalue(), other.getvalue()):
+        assert c.post("/api/projects/restore", files=[("files", ("x.zip", bad, "application/zip"))]).status_code == 400
+    assert not list(Path(main.DATA).parent.rglob("evil.txt"))
+    # downloads named after a project with any characters (the header used to accept only Latin-1)
+    c.post(f"/api/projects/{back['id']}/name", json=dict(name='Straße "写真"'))
+    assert c.get(f"/api/projects/{back['id']}/export").status_code == 200 and c.get(f"/api/projects/{back['id']}/backup").status_code == 200
+    c.delete(f"/api/projects/{back['id']}")
     # layer 2: build from 10 photos standing in for good ones, then point on a photo
     good = [("files", (path.name, path.read_bytes(), "image/jpeg")) for _, path, _ in cases[2:12]]
     c.post(f"/api/projects/{pid}/good", files=good)
