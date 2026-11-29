@@ -9,11 +9,22 @@ const route = () => {
 };
 export const go = (pid, iid) => (window.location.hash = pid ? `#/p/${pid}${iid ? `/${iid}` : ""}` : "#/");
 export const aiMode = (pid) => localStorage.getItem(`ai:${pid}`) !== "off";
+// set by the annotation screen while an object is outlined but not saved: then the browser's Back / Forward is held
+// like the screen's own back link (the object would be dropped), and this says why
+export const guard = { unsaved: null };
 
 export default function App() {
   const [{ pid, iid }, setRoute] = useState(route());
   useEffect(() => {
-    const on = () => setRoute(route());
+    let here = window.location.hash;
+    const on = () => {
+      if (guard.unsaved) {
+        window.history.pushState(null, "", here || "#/"); // back where the person was; pushState fires no hashchange
+        return guard.unsaved();
+      }
+      here = window.location.hash;
+      setRoute(route());
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
@@ -26,6 +37,170 @@ const Plus = () => (
     <path d="M12 5v14M5 12h14" />
   </svg>
 );
+
+// A native modal dialog: the page behind can't be reached, Esc closes, focus returns to what opened it (the WAI-ARIA
+// APG dialog pattern, done by the browser). Spread `props` on a <dialog>; close with ref.current.close().
+function useDialog() {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!ref.current.open) ref.current.showModal();
+  }, []);
+  return [ref, { ref, className: "modal", onMouseDown: (e) => e.target === e.currentTarget && e.currentTarget.close() }];
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function RenameProject({ project, onClose, onDone }) {
+  const [ref, props] = useDialog();
+  const [name, setName] = useState(project.name);
+  const [error, setError] = useState("");
+  const save = (e) => {
+    e.preventDefault();
+    api
+      .post(`/projects/${project.id}/name`, { name })
+      .then((x) => {
+        onDone(x.name);
+        ref.current.close();
+      })
+      .catch((err) => setError(err.message));
+  };
+  return (
+    <dialog {...props} aria-labelledby="rename-title" onClose={onClose}>
+      <form onSubmit={save}>
+        <header>
+          <h2 id="rename-title">Rename project</h2>
+        </header>
+        <div className="content">
+          <label className="field">
+            <span>Project name</span>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
+          </label>
+          {error && <p className="error">{error}</p>}
+        </div>
+        <footer>
+          <button type="button" className="ghost" onClick={() => ref.current.close()}>
+            Cancel
+          </button>
+          <button className="primary">Rename</button>
+        </footer>
+      </form>
+    </dialog>
+  );
+}
+
+// Deleting can't be undone, so it is confirmed, naming exactly what goes (NN/g, confirmation dialogs); Cancel comes
+// first and gets the focus (APG: the least destructive action when undoing is impossible)
+function DeleteProject({ project, images, objects, onClose, onDone }) {
+  const [ref, props] = useDialog();
+  const [error, setError] = useState("");
+  const remove = () =>
+    api
+      .del(`/projects/${project.id}`)
+      .then(() => {
+        ref.current.close();
+        onDone();
+      })
+      .catch((err) => setError(err.message));
+  return (
+    <dialog {...props} role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-what" onClose={onClose}>
+      <header>
+        <h2 id="delete-title">Delete “{project.name}”?</h2>
+      </header>
+      <div className="content">
+        <p id="delete-what">
+          {plural(images, "image")}, {plural(objects, "object")} and everything the app learned from them (label suggestions, the trained detector) are removed for good.
+          This can't be undone; export the project first to keep its annotations.
+        </p>
+        {error && <p className="error">{error}</p>}
+      </div>
+      <footer>
+        <button type="button" className="ghost" onClick={() => ref.current.close()}>
+          Cancel
+        </button>
+        <button type="button" className="danger" onClick={remove}>
+          Delete project
+        </button>
+      </footer>
+    </dialog>
+  );
+}
+
+// ⋯ menu on a project card, the WAI-ARIA APG menu button: Enter / Space / ↓ open it on the first item, ↑ on the last;
+// arrows, Home and End move; Esc closes it and returns to the button; Tab or a click elsewhere closes it
+function CardMenu({ label, items }) {
+  const [open, setOpen] = useState(null); // null: closed; otherwise the item to focus first (-1 = the last)
+  const btn = useRef(null);
+  const menu = useRef(null);
+  const all = () => [...(menu.current?.querySelectorAll('[role="menuitem"]') || [])];
+  const move = (k) => {
+    const els = all();
+    els[(k + els.length) % els.length]?.focus();
+  };
+  useEffect(() => {
+    if (open === null) return;
+    move(open);
+    const away = (e) => !menu.current?.contains(e.target) && !btn.current?.contains(e.target) && setOpen(null);
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+  const close = () => {
+    setOpen(null);
+    btn.current?.focus();
+  };
+  const keys = (e) => {
+    const k = all().indexOf(document.activeElement);
+    const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: -1 }[e.key];
+    if (to !== undefined) {
+      e.preventDefault();
+      move(to);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    } else if (e.key === "Tab") setOpen(null);
+  };
+  return (
+    <div className="cardmenu">
+      <button
+        ref={btn}
+        className="menubtn"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open !== null}
+        onClick={() => setOpen(open === null ? 0 : null)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setOpen(e.key === "ArrowDown" ? 0 : -1);
+          }
+        }}
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      </button>
+      {open !== null && (
+        <div ref={menu} role="menu" aria-label={label} className="menu" onKeyDown={keys}>
+          {items.map(([text, run, danger]) => (
+            <button
+              key={text}
+              role="menuitem"
+              tabIndex={-1}
+              className={danger ? "danger" : ""}
+              onClick={() => {
+                close();
+                run();
+              }}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // the app frame on every page but the annotation screen: brand bar, then the page
 function Shell({ children }) {
@@ -49,6 +224,8 @@ function Projects() {
   const [list, setList] = useState(null);
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
     api.get("/projects").then(setList).catch((e) => setError(e.message));
@@ -93,7 +270,8 @@ function Projects() {
       {list?.length > 0 && (
         <div className="cards">
           {shown.map((p) => (
-            <a key={p.id} className="card" href={`#/p/${p.id}`}>
+            <div key={p.id} className="cardwrap">
+            <a className="card" href={`#/p/${p.id}`}>
               <div className="mosaic">
                 {[0, 1, 2, 3].map((k) => (p.thumbs?.[k] ? <img key={k} src={imageUrl(p.id, p.thumbs[k])} loading="lazy" alt="" /> : <span key={k} />))}
               </div>
@@ -122,6 +300,8 @@ function Projects() {
                 </div>
               </div>
             </a>
+            <CardMenu label={`Actions for ${p.name}`} items={[["Rename…", () => setRenaming(p)], ["Delete…", () => setDeleting(p), true]]} />
+            </div>
           ))}
           {!q && (
             <button className="newcard" onClick={() => setCreating(true)}>
@@ -136,6 +316,22 @@ function Projects() {
         </div>
       )}
       {creating && <NewProject onClose={() => setCreating(false)} />}
+      {renaming && (
+        <RenameProject
+          project={renaming}
+          onClose={() => setRenaming(null)}
+          onDone={(name) => setList((l) => l.map((x) => (x.id === renaming.id ? { ...x, name } : x)))}
+        />
+      )}
+      {deleting && (
+        <DeleteProject
+          project={deleting}
+          images={deleting.images}
+          objects={deleting.annotations}
+          onClose={() => setDeleting(null)}
+          onDone={() => setList((l) => l.filter((x) => x.id !== deleting.id))}
+        />
+      )}
     </>
   );
 }
@@ -409,11 +605,25 @@ function Project({ pid }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [over, setOver] = useState(false); // files dragged over the drop zone
+  const [name, setName] = useState(""); // the name field in Settings
+  const [deleting, setDeleting] = useState(false);
   const picker = useRef(null);
   const load = () => api.get(`/projects/${pid}`).then(setP).catch((e) => setError(e.message));
   useEffect(() => {
     load();
   }, [pid]);
+  useEffect(() => {
+    if (p) setName(p.name); // follows the saved name, not every refresh (one comes every 3 s while inspection builds)
+  }, [p?.name]);
+  // saved when the field is left (Enter leaves it too); an emptied field goes back to the saved name
+  const rename = () => {
+    if (!name.trim()) return setName(p.name);
+    if (name.trim() === p.name) return setName(p.name);
+    api
+      .post(`/projects/${pid}/name`, { name })
+      .then((x) => setP((y) => ({ ...y, name: x.name })))
+      .catch((e) => setError(e.message));
+  };
   useEffect(() => {
     // poll while the inspection module (layer 2) is building
     if (!p?.layer2?.startsWith("building")) return;
@@ -586,6 +796,19 @@ function Project({ pid }) {
       {tab === "settings" && (
         <section className="two">
           <Instructions pid={pid} p={p} setP={setP} setError={setError} />
+          <div className="stack">
+          <div className="panel">
+            <label className="field">
+              <span>Project name</span>
+              <input
+                className="input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={rename}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />
+            </label>
+          </div>
           <div className="panel stack">
             <div className="split">
               <div>
@@ -617,7 +840,20 @@ function Project({ pid }) {
               </label>
             </details>
           </div>
+          <div className="panel split">
+            <div>
+              <h3>Delete project</h3>
+              <p className="muted small">Removes its images, objects and everything learned from them. Export first to keep the annotations.</p>
+            </div>
+            <button className="danger" onClick={() => setDeleting(true)}>
+              Delete…
+            </button>
+          </div>
+          </div>
         </section>
+      )}
+      {deleting && (
+        <DeleteProject project={{ ...p, id: pid }} images={p.images.length} objects={p.annotations} onClose={() => setDeleting(false)} onDone={() => go()} />
       )}
     </>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, goodUrl, imageUrl, typeColor } from "./api.js";
-import { aiMode, go } from "./App.jsx";
+import { aiMode, go, guard } from "./App.jsx";
 
 const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
@@ -386,8 +386,24 @@ export default function Annotator({ pid, iid }) {
   };
   // leaving the image with an object still being outlined (or boxes waiting for their label) would drop it silently, and
   // "Done" would mark the image complete, so the learning loop would learn the unsaved object as background
-  const unsaved = shape || pending.length > 0 || poly.length > 0;
-  const leave = (fn) => (unsaved ? setError("Save the object you're outlining first (Enter), or clear it (Esc)") : fn());
+  const unsaved = !!shape || pending.length > 0 || poly.length > 0;
+  const leave = (fn) => (unsaved ? setError("Save the object you're outlining first (Enter), or clear it (Esc)") : fn?.());
+  // the same while closing or reloading the tab (the browser asks, in its own words: pages may no longer set the text)
+  // and on the browser's Back / Forward (App's guard). Only while something is unsaved: MDN advises listening for
+  // beforeunload only then (an always-on prompt would be a false alarm nearly every time)
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    guard.unsaved = () => leave();
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      guard.unsaved = null;
+      window.removeEventListener("beforeunload", ask);
+    };
+  }, [unsaved]);
   const done = () =>
     leave(() => call("…", async () => {
       await api.post(`${base}/done`, { seconds: (Date.now() - t.current.opened) / 1000, mode: ai ? "ai" : "manual", clicks: t.current.total });

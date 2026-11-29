@@ -209,6 +209,48 @@ def set_instructions(pid: str, body: dict):
     return proj
 
 
+@app.post("/api/projects/{pid}/name")
+def rename_project(pid: str, body: dict):
+    name = str(body.get("name", "")).strip()
+    if not name:
+        raise HTTPException(400, "give the project a name")
+    with FILES:
+        proj = rjson(pdir(pid) / "project.json", {})
+        proj["name"] = name[:200]
+        wjson(DATA / pid / "project.json", proj)
+    return proj
+
+
+@app.delete("/api/projects/{pid}")
+def delete_project(pid: str):
+    """Delete a project with everything in it (the page asks first, naming what goes). Refused while its detector
+    trains or its inspection module builds: those hold its files. The folder is moved out first, so the project
+    leaves the list at once even if a file below it can't be removed yet (leftovers stay in DATA_DIR/.deleted)."""
+    d = pdir(pid)
+    if str(loop_status.get(pid, "")).startswith(("training", "preparing")) or str(status.get(pid, "")).startswith("building"):
+        raise HTTPException(409, "the project is training or building: delete it when that has finished")
+    gone = DATA.parent / ".deleted" / f"{pid}-{uuid.uuid4().hex[:6]}"
+    gone.parent.mkdir(parents=True, exist_ok=True)
+    with VIEWS:
+        if current.get("key", ("",))[0] == pid:
+            current.clear()
+    with FILES:
+        try:
+            d.replace(gone)
+        except OSError:  # Windows: a file of it is open right now
+            raise HTTPException(409, "a file of the project is in use: try again in a moment")
+    shutil.rmtree(gone, ignore_errors=True)
+    for m in (loops, loop_status, pointers, status):
+        m.pop(pid, None)
+    for m in (glows, saved_undo, last_poly):
+        for k in [k for k in m if k[0] == pid]:
+            m.pop(k)
+    find_used.discard(pid)
+    if (opened["last"] or ("",))[0] == pid:
+        opened["last"] = None
+    return dict(ok=True)
+
+
 @app.get("/api/projects/{pid}")
 def project(pid: str):
     d = pdir(pid)

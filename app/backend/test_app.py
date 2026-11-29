@@ -63,6 +63,21 @@ with TestClient(main.app) as c:
         assert main.rgb(main.DATA / u["id"] / "images" / i["file"])[0, 0].tolist() == want, i
     c.post(f"/api/projects/{u['id']}/types/rename", json=dict(old="a", new="a"))
     assert c.get(f"/api/projects/{u['id']}").json()["types"] == ["a", "b"]  # renaming onto itself keeps the label
+    # rename a project (trimmed; an empty name refused), then delete it: gone from the list, the disk and the server's
+    # memory; refused while its learning loop trains (the training process holds its files)
+    assert c.post(f"/api/projects/{u['id']}/name", json=dict(name="  renamed ")).json()["name"] == "renamed"
+    assert c.post(f"/api/projects/{u['id']}/name", json=dict(name=" ")).status_code == 400
+    assert c.get(f"/api/projects/{u['id']}").json()["name"] == "renamed"
+    c.post(f"/api/projects/{u['id']}/images/{oid}/open")
+    time.sleep(1)
+    main.loop_status[u["id"]] = "training: epoch 1 of 30"
+    assert c.delete(f"/api/projects/{u['id']}").status_code == 409
+    main.loop_status.pop(u["id"])
+    main.saved_undo[(u["id"], oid)] = [[]]
+    assert c.delete(f"/api/projects/{u['id']}").json()["ok"]
+    assert u["id"] not in [x["id"] for x in c.get("/api/projects").json()] and not (main.DATA / u["id"]).exists()
+    assert c.get(f"/api/projects/{u['id']}").status_code == 404 and c.delete(f"/api/projects/{u['id']}").status_code == 404
+    assert (u["id"], oid) not in main.saved_undo and main.current.get("key", ("",))[0] != u["id"]
     main.current.clear()  # back to the first project's image for the checks below
     name, gt = cases[0][2][0]
     xy, _ = run.deepest(gt)
