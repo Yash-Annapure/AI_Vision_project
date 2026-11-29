@@ -460,7 +460,9 @@ function Loop({ pid }) {
     <div className="panel">
       <div className="split">
         <div>
-          <h3>Learning loop</h3>
+          <h3>
+            Learning loop <span className="tag">experimental</span>
+          </h3>
           <p className="muted">
             Trains a detector (YOLO26) on the images you marked done; it then proposes outlines on the other images, which you accept or reject. Retrain as your labels grow.
           </p>
@@ -597,7 +599,7 @@ const FORMATS = [
 const TABS = [
   ["images", "Images"],
   ["labels", "Labels"],
-  ["loop", "Learning loop"],
+  ["loop", <>Learning loop <span className="tag">experimental</span></>],
   ["export", "Export"],
   ["settings", "Settings"],
 ];
