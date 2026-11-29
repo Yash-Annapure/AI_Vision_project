@@ -8,6 +8,7 @@ log.jsonl (every action, for the quality checks and the manual-vs-assisted compa
 called a "type".
 """
 import base64
+import hashlib
 import io
 import json
 import mimetypes
@@ -102,12 +103,12 @@ def rgb(path):
     return np.array(Image.open(path).convert("RGB"))
 
 
-def store(upload, folder):
+def store(filename, data, folder):
     """Save an uploaded image under a new id; returns (file name, width, height) or None if it isn't an image we can
     read (wrong type, or a damaged file: skipped instead of failing the whole upload). Photos with a rotation tag are
     turned upright first, so masks line up with what the person sees. TIFF (browsers can't show it) and 16-bit images
     are stored as 8-bit PNG, so the person and the AI see the same picture (app-testbench, odd files)."""
-    ext, data = Path(upload.filename or "").suffix.lower(), upload.file.read()
+    ext = Path(filename or "").suffix.lower()
     if ext not in EXT:
         return None
     try:
@@ -326,18 +327,37 @@ def delete_type(pid: str, name: str):
 
 @app.post("/api/projects/{pid}/images")
 def upload(pid: str, files: list[UploadFile] = File(...)):
+    """Images, picked one by one or as a folder (then each is named by its path inside the folder). An image already in
+    the project (the same bytes under any name, also earlier in this upload) is left out and named, so uploading a
+    folder again adds only what is new."""
     d = pdir(pid)
-    stored = [(f, store(f, d / "images")) for f in files]  # each file with its own result: names can't shift
-    new = [(f, s) for f, s in stored if s]
+    with FILES:  # images from before hashes were kept get one from their stored file, once (converted ones, e.g.
+        imgs = rjson(d / "images.json", [])  # rotated or TIFF, then won't match their original: a known gap)
+        old = [i for i in imgs if "sha1" not in i and (d / "images" / i["file"]).exists()]
+        for i in old:
+            i["sha1"] = hashlib.sha1((d / "images" / i["file"]).read_bytes()).hexdigest()
+        if old:
+            wjson(d / "images.json", imgs)
+    seen, stored, twice = {i.get("sha1") for i in imgs}, [], []
+    for f in files:  # each file with its own result: names can't shift
+        data = f.file.read()
+        h = hashlib.sha1(data).hexdigest()
+        if h in seen:
+            twice.append(f.filename)
+            continue
+        s = store(f.filename, data, d / "images")
+        seen.add(h)
+        stored.append((f, s, h))
+    new = [(f, s, h) for f, s, h in stored if s]
     with FILES:
         imgs = rjson(d / "images.json", [])
-        imgs += [dict(id=Path(n).stem, file=n, name=f.filename, width=w, height=h, done=False, score=None)
-                 for f, (n, w, h) in new]
+        imgs += [dict(id=Path(n).stem, file=n, name=f.filename, width=w, height=ht, done=False, score=None, sha1=h)
+                 for f, (n, w, ht), h in new]
         wjson(d / "images.json", imgs)
     if pointer(pid):
         threading.Thread(target=score_all, args=(pid,), daemon=True).start()
-    log(pid, event="upload", images=len(new), skipped=len(stored) - len(new))
-    return dict(project(pid), skipped=[f.filename for f, s in stored if not s])
+    log(pid, event="upload", images=len(new), skipped=len(stored) - len(new), duplicates=len(twice))
+    return dict(project(pid), skipped=[f.filename for f, s, _ in stored if not s], duplicates=twice)
 
 
 @app.get("/api/projects/{pid}/images/{iid}/file")
@@ -403,7 +423,7 @@ def score_all(pid, again=False):
 @app.post("/api/projects/{pid}/good")
 def upload_good(pid: str, files: list[UploadFile] = File(...)):
     d = pdir(pid)
-    stored = [(f, store(f, d / "good")) for f in files]
+    stored = [(f, store(f.filename, f.file.read(), d / "good")) for f in files]
     if not str(status.get(pid, "")).startswith("building"):
         threading.Thread(target=build, args=(pid,), daemon=True).start()
     log(pid, event="upload_good", images=sum(bool(s) for _, s in stored))

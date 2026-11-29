@@ -15,7 +15,7 @@ export const api = {
   del: (url) => fetch(`/api${url}`, { method: "DELETE" }).then(json),
   upload: (url, files) => {
     const form = new FormData();
-    [...files].forEach((f) => form.append("files", f));
+    [...files].forEach((f) => form.append("files", f, f.webkitRelativePath || f.name)); // from a folder: its path inside it
     return fetch(`/api${url}`, { method: "POST", body: form }).then(json);
   },
 };

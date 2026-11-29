@@ -130,6 +130,8 @@ dialog.modal::backdrop { background: rgba(5, 7, 10, 0.6); }
 .stats b { display: block; font-size: 20px; }
 .stats span { color: var(--muted); font-size: 12px; }
 .hero .actions { display: grid; gap: 8px; }
+.pair { display: flex; gap: 8px; }
+.pair > * { flex: 1; white-space: nowrap; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 20px; overflow-x: auto; }
 .tab { margin: 0; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 10px 14px; font-weight: 600; }
 .tab:hover { color: var(--text); border-color: transparent; }

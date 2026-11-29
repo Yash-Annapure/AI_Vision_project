@@ -61,6 +61,15 @@ with TestClient(main.app) as c:
     for i, want in zip(up["images"][-2:], ([128, 128, 128], [10, 200, 30])):
         assert i["file"].endswith(".png"), i
         assert main.rgb(main.DATA / u["id"] / "images" / i["file"])[0, 0].tolist() == want, i
+    # a folder: each image keeps its path inside the folder as its name; an image already in the project (same bytes,
+    # under any name, also earlier in the same upload) is left out and named; the same name with other content uploads
+    black = io.BytesIO()
+    main.Image.new("RGB", (40, 30), "black").save(black, "PNG")
+    up = c.post(f"/api/projects/{u['id']}/images", files=[("files", ("trip/day1/ok.png", ok_png.getvalue(), "image/png")),
+                                                          ("files", ("trip/day2/ok.png", black.getvalue(), "image/png")),
+                                                          ("files", ("trip/copy.png", black.getvalue(), "image/png"))]).json()
+    assert up["duplicates"] == ["trip/day1/ok.png", "trip/copy.png"], up["duplicates"]
+    assert [i["name"] for i in up["images"]][-1] == "trip/day2/ok.png" and len(up["images"]) == 4
     c.post(f"/api/projects/{u['id']}/types/rename", json=dict(old="a", new="a"))
     assert c.get(f"/api/projects/{u['id']}").json()["types"] == ["a", "b"]  # renaming onto itself keeps the label
     # rename a project (trimmed; an empty name refused), then delete it: gone from the list, the disk and the server's

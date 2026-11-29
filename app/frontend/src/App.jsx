@@ -607,7 +607,9 @@ function Project({ pid }) {
   const [over, setOver] = useState(false); // files dragged over the drop zone
   const [name, setName] = useState(""); // the name field in Settings
   const [deleting, setDeleting] = useState(false);
+  const [note, setNote] = useState(""); // after an upload: images left out because they were already in the project
   const picker = useRef(null);
+  const folder = useRef(null);
   const load = () => api.get(`/projects/${pid}`).then(setP).catch((e) => setError(e.message));
   useEffect(() => {
     load();
@@ -630,19 +632,32 @@ function Project({ pid }) {
     const t = setTimeout(load, 3000);
     return () => clearTimeout(t);
   }, [p]);
-  // the server decides what it can read; files it skips (other formats, damaged files) are named, not silently dropped
+  // the server decides what it can read; files it skips (other formats, damaged files) are named, not silently dropped,
+  // and so are images already in the project (left out, so uploading a folder again adds only what is new)
   const upload = async (url, files, what) => {
     if (!files.length) return;
     setBusy(`Uploading ${files.length} ${what}…`);
     setError("");
+    setNote("");
+    const names = (l) => l.slice(0, 10).join(", ") + (l.length > 10 ? ` and ${l.length - 10} more` : ""); // a folder can hold many
     try {
       const r = await api.upload(url, files);
       setP(r);
-      if (r.skipped?.length) setError(`Skipped ${r.skipped.length} file${r.skipped.length > 1 ? "s" : ""} that ${r.skipped.length > 1 ? "aren't" : "isn't"} a readable JPG, PNG, BMP or TIFF: ${r.skipped.join(", ")}`);
+      if (r.duplicates?.length) setNote(`${plural(r.duplicates.length, "image")} already in the project, left out: ${names(r.duplicates)}`);
+      if (r.skipped?.length) setError(`Skipped ${r.skipped.length} file${r.skipped.length > 1 ? "s" : ""} that ${r.skipped.length > 1 ? "aren't" : "isn't"} a readable JPG, PNG, BMP or TIFF: ${names(r.skipped)}`);
     } catch (e) {
       setError(e.message);
     }
     setBusy("");
+  };
+  // from a file input; it is emptied afterwards, or picking the same folder again (to add what's new) would do nothing
+  // sorted by path in natural order (day1 before day2, frame_2 before frame_10): images queue in folder order, and of
+  // two identical files the first by name is kept (the browser's own order is arbitrary)
+  const picked = (url, what) => (e) => {
+    const path = (f) => f.webkitRelativePath || f.name;
+    const files = [...e.target.files].sort((a, b) => path(a).localeCompare(path(b), undefined, { numeric: true }));
+    e.target.value = "";
+    upload(url, files, what);
   };
   const toggleAi = () => {
     localStorage.setItem(`ai:${pid}`, ai ? "off" : "on");
@@ -703,13 +718,21 @@ function Project({ pid }) {
               Upload images to start
             </button>
           )}
-          <button className="ghost" onClick={() => picker.current?.click()}>
-            Upload images
-          </button>
-          <input ref={picker} type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/images`, e.target.files, "images")} />
+          <div className="pair">
+            <button className="ghost" onClick={() => picker.current?.click()}>
+              Upload images
+            </button>
+            <button className="ghost" onClick={() => folder.current?.click()}>
+              Upload folder
+            </button>
+          </div>
+          <input ref={picker} type="file" multiple accept="image/*" hidden onChange={picked(`/projects/${pid}/images`, "images")} />
+          {/* a whole folder with its subfolders (webkitdirectory: every current browser, MDN) */}
+          <input ref={folder} type="file" webkitdirectory="" hidden onChange={picked(`/projects/${pid}/images`, "files from the folder")} />
         </div>
       </div>
       {(error || busy) && <p className={error ? "error" : "muted"}>{error || busy}</p>}
+      {note && !busy && <p className="muted">{note}</p>}
       <div className="tabs" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>
@@ -740,6 +763,10 @@ function Project({ pid }) {
               <b>Drop images here</b> or{" "}
               <button className="link" onClick={() => picker.current?.click()}>
                 browse
+              </button>{" "}
+              or{" "}
+              <button className="link" onClick={() => folder.current?.click()}>
+                choose a folder
               </button>
               <div className="muted small">JPG, PNG, BMP or TIFF; photos with a rotation tag are turned upright</div>
             </div>
@@ -836,7 +863,7 @@ function Project({ pid }) {
               </p>
               <label className="ghost">
                 Upload normal images
-                <input type="file" multiple accept="image/*" hidden onChange={(e) => upload(`/projects/${pid}/good`, e.target.files, "normal images")} />
+                <input type="file" multiple accept="image/*" hidden onChange={picked(`/projects/${pid}/good`, "normal images")} />
               </label>
             </details>
           </div>
