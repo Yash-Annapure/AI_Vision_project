@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, imageUrl, typeColor } from "./api.js";
 import Annotator from "./Annotator.jsx";
+import { Tour } from "./tour.jsx";
 
 // Routes in the URL hash, so refresh and back work: #/ (projects), #/p/<project>, #/p/<project>/<image>
 const route = () => {
@@ -29,7 +30,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   if (pid && iid) return <Annotator key={iid} pid={pid} iid={iid} />;
-  return <Shell>{pid ? <Project pid={pid} /> : <Projects />}</Shell>;
+  return <Shell screen={pid ? "project" : "projects"}>{pid ? <Project key={pid} pid={pid} /> : <Projects />}</Shell>;
 }
 
 const Plus = () => (
@@ -159,7 +160,7 @@ function CardMenu({ label, items }) {
     } else if (e.key === "Tab") setOpen(null);
   };
   return (
-    <div className="cardmenu">
+    <div className="cardmenu" data-tour="cardmenu">
       <button
         ref={btn}
         className="menubtn"
@@ -203,7 +204,7 @@ function CardMenu({ label, items }) {
 }
 
 // the app frame on every page but the annotation screen: brand bar, then the page
-function Shell({ children }) {
+function Shell({ screen, children }) {
   return (
     <div className="shell">
       <div className="topbar">
@@ -214,6 +215,8 @@ function Shell({ children }) {
           </svg>
           AI Annotation
         </a>
+        <span className="grow" />
+        <Tour key={screen} screen={screen} />
       </div>
       <main className="main">{children}</main>
     </div>
@@ -232,6 +235,17 @@ function Projects() {
   useEffect(() => {
     api.get("/projects").then(setList).catch((e) => setError(e.message));
   }, []);
+  // five street photos with labels and instructions (app/sample), to try the app straight away (like Figma's examples)
+  const trySample = async () => {
+    setBusy("Creating the sample project…");
+    setError("");
+    try {
+      go((await api.post("/projects/sample")).id);
+    } catch (err) {
+      setError(err.message);
+    }
+    setBusy("");
+  };
   // a backup made with "Download backup" (Export tab) or "Back up" (card menu), back as a project
   const restore = async (e) => {
     const file = e.target.files[0];
@@ -252,7 +266,12 @@ function Projects() {
       <div className="head">
         <div className="grow">
           <h1>Projects</h1>
-          <p className="sub">Any images, your own labels. Click an object and the AI outlines it; it learns your labels from what you save.</p>
+          <p className="sub">
+            Any images, your own labels. Click an object and the AI outlines it; it learns your labels from what you save.{" "}
+            <button className="link" onClick={trySample} disabled={!!busy} data-tour="sample">
+              Try a sample project
+            </button>
+          </p>
         </div>
         {list?.length > 0 && (
           <label className="search">
@@ -267,7 +286,7 @@ function Projects() {
           Import backup
         </button>
         <input ref={restoring} type="file" accept=".zip,application/zip" hidden onChange={restore} />
-        <button className="primary" onClick={() => setCreating(true)}>
+        <button className="primary" onClick={() => setCreating(true)} data-tour="new">
           <Plus /> New project
         </button>
       </div>
@@ -756,7 +775,7 @@ function Project({ pid }) {
         <div className="actions">
           {complete ? (
             <>
-              <button className="primary" onClick={() => setTab("export")}>
+              <button className="primary" onClick={() => setTab("export")} data-tour="start">
                 Export dataset →
               </button>
               <button className="ghost" onClick={() => go(pid, p.images[0].id)}>
@@ -764,11 +783,11 @@ function Project({ pid }) {
               </button>
             </>
           ) : next ? (
-            <button className="primary" onClick={() => go(pid, next.id)}>
+            <button className="primary" onClick={() => go(pid, next.id)} data-tour="start">
               {done ? "Continue annotating" : "Start annotating"} →
             </button>
           ) : (
-            <button className="primary" onClick={() => picker.current?.click()}>
+            <button className="primary" onClick={() => picker.current?.click()} data-tour="start">
               Upload images to start
             </button>
           )}
@@ -782,7 +801,7 @@ function Project({ pid }) {
       {note && !busy && <p className="muted">{note}</p>}
       <div className="tabs" role="tablist">
         {TABS.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>
+          <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)} data-tour={k}>
             {label}
           </button>
         ))}
@@ -791,6 +810,7 @@ function Project({ pid }) {
         <section>
           <div
             className={`drop ${over ? "over" : ""}`}
+            data-tour="drop"
             onDragOver={(e) => {
               e.preventDefault();
               setOver(true);

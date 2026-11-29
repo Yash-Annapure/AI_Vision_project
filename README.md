@@ -41,6 +41,8 @@ cd app/frontend && npm install && npm run build && cd ../..
 cd app/backend && ../../.venv/Scripts/python -m uvicorn main:app --port 8000
 ```
 
+New here? **Try a sample project** (Projects page: five street photos with labels and instructions), and take the short tour each screen offers the first time (the **?** button replays it).
+
 Everything is saved as you work (each object on Save, each image on Done) under `app_data/`. A finished project is exported from its Export tab (COCO or YOLO, split 70/20/10; an image keeps its part across exports). To keep a whole project or move it to another computer: **Download backup** (Export tab, or Back up in the project card's menu) and **Import backup** on the Projects page.
 
 Open http://localhost:8000. Model weights download on first use (SAM 2.1 tiny to `weights/`, DINOv2 and WideResNet-50 through timm from Hugging Face; Grounding DINO, 658 MB, only the first time someone presses "Find my labels"). A GPU is used when present; everything runs on a CPU. Data is stored under `app_data/`.
@@ -71,4 +73,4 @@ Every experiment has a notebook and a `README.md` with its rule, prediction, res
 
 ## Credits and licences
 
-SAM 2 (Meta, Apache 2.0); DINOv2 (Meta, Apache 2.0); Grounding DINO (IDEA-Research, Apache 2.0) via Hugging Face transformers (Apache 2.0); YOLO26 via Ultralytics (AGPL-3.0: this repository is open source; a closed or commercial deployment needs Ultralytics' Enterprise licence or a swap to RF-DETR, Apache 2.0); timm (Apache 2.0) with torchvision's WideResNet-50 weights (BSD); PatchCore (Roth et al., CVPR 2022, method re-implemented); VisA dataset (Zou et al., ECCV 2022, CC BY 4.0); FastAPI (MIT); React and Vite (MIT); OpenCV (Apache 2.0); NumPy, SciPy, pandas (BSD). No existing annotation tool is forked or wrapped.
+SAM 2 (Meta, Apache 2.0); DINOv2 (Meta, Apache 2.0); Grounding DINO (IDEA-Research, Apache 2.0) via Hugging Face transformers (Apache 2.0); YOLO26 via Ultralytics (AGPL-3.0: this repository is open source; a closed or commercial deployment needs Ultralytics' Enterprise licence or a swap to RF-DETR, Apache 2.0); timm (Apache 2.0) with torchvision's WideResNet-50 weights (BSD); PatchCore (Roth et al., CVPR 2022, method re-implemented); VisA dataset (Zou et al., ECCV 2022, CC BY 4.0); FastAPI (MIT); React and Vite (MIT); driver.js (MIT, the tours); the sample project's five photos are from COCO, each under CC BY 2.0 (sources in `app/sample/CREDITS.md`); OpenCV (Apache 2.0); NumPy, SciPy, pandas (BSD). No existing annotation tool is forked or wrapped.

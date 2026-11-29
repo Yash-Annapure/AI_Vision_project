@@ -20,6 +20,7 @@ RUN pip install setuptools wheel \
  && pip install --no-build-isolation -r app/requirements.txt
 COPY experiments/ experiments/
 COPY app/backend/ app/backend/
+COPY app/sample/ app/sample/
 COPY --from=page /page/dist app/frontend/dist
 WORKDIR /app/app/backend
 EXPOSE 8000

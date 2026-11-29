@@ -26,6 +26,7 @@ import zipfile
 import zlib
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -210,6 +211,21 @@ def set_instructions(pid: str, body: dict):
         wjson(DATA / pid / "project.json", proj)
     log(pid, event="instructions", chars=len(proj["instructions"]))
     return proj
+
+
+SAMPLE = Path(__file__).resolve().parents[1] / "sample"  # app/sample: 5 street photos, CC BY 2.0 (CREDITS.md there)
+
+
+@app.post("/api/projects/sample")
+def sample_project():
+    """A ready project to try the app on, like Figma's example files: 5 street photos from COCO, the labels car,
+    bicycle, person and motorcycle, and short instructions."""
+    proj = create(NewProject(name="Sample: street scenes", types=["car", "bicycle", "person", "motorcycle"], detail="whole"))
+    set_instructions(proj["id"], dict(text="car: include the mirrors; skip cars less than half visible.\n"
+                                           "person: the whole person, with what they hold.\n"
+                                           "bicycle / motorcycle: the whole vehicle, wheels included, without the rider."))
+    upload(proj["id"], [SimpleNamespace(filename=f.name, file=io.BytesIO(f.read_bytes())) for f in sorted(SAMPLE.glob("*.jpg"))])
+    return project(proj["id"])
 
 
 @app.post("/api/projects/{pid}/name")

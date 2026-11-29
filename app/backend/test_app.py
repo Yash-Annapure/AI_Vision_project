@@ -72,6 +72,11 @@ with TestClient(main.app) as c:
     assert [i["name"] for i in up["images"]][-1] == "trip/day2/ok.png" and len(up["images"]) == 4
     c.post(f"/api/projects/{u['id']}/types/rename", json=dict(old="a", new="a"))
     assert c.get(f"/api/projects/{u['id']}").json()["types"] == ["a", "b"]  # renaming onto itself keeps the label
+    # the sample project: 5 street photos with labels and instructions, ready to try
+    s = c.post("/api/projects/sample").json()
+    assert s["name"] == "Sample: street scenes" and len(s["images"]) == 5 and "car" in s["types"] and s["instructions"]
+    assert all((main.DATA / s["id"] / "images" / i["file"]).exists() for i in s["images"])
+    c.delete(f"/api/projects/{s['id']}")
     # rename a project (trimmed; an empty name refused), then delete it: gone from the list, the disk and the server's
     # memory; refused while its learning loop trains (the training process holds its files)
     assert c.post(f"/api/projects/{u['id']}/name", json=dict(name="  renamed ")).json()["name"] == "renamed"

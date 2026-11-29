@@ -16,3 +16,5 @@ docs
 report_notes.md
 .vibe-wise
 .superpowers
+# ...except the sample project's photos (app/sample, CC BY 2.0)
+!app/sample/*.jpg

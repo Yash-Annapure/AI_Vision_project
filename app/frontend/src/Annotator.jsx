@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, goodUrl, imageUrl, typeColor } from "./api.js";
 import { aiMode, go, guard } from "./App.jsx";
+import { Tour } from "./tour.jsx";
 
 const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
 const NO_ANOMALY = "No anomalies found. Small or faint defects can still be missed.";
@@ -633,9 +634,10 @@ export default function Annotator({ pid, iid }) {
             </button>
           )}
           {neighbour(-1) && <button onClick={() => leave(() => go(pid, neighbour(-1).id))}>Previous</button>}
-          <button className="primary" onClick={done} title="Done with this image (N)">
+          <button className="primary" onClick={done} title="Done with this image (N)" data-tour="done">
             Done, next image
           </button>
+          <Tour screen="annotate" />
         </div>
       </header>
       <div className="work">
@@ -745,7 +747,7 @@ export default function Annotator({ pid, iid }) {
             </>
           )}
         </div>
-        <div className="dock" role="toolbar" aria-label="Tools">
+        <div className="dock" role="toolbar" aria-label="Tools" data-tour="dock">
           {TOOLS.filter((t) => ai || !t[4]).map(([k, name, key]) => (
             <button key={k} className={`ib ${tool === k ? "on" : ""}`} onClick={() => setTool(k)} aria-label={name} aria-pressed={tool === k} data-tip={`${name} · ${key}`}>
               <Icon k={k} />
@@ -761,7 +763,7 @@ export default function Annotator({ pid, iid }) {
           {ai && project.types.length > 0 && (
             <>
               <span className="vsep" />
-              <button className="ib wide ai" onClick={findLabels} disabled={!!busy} data-tip="Look for objects matching your label names">
+              <button className="ib wide ai" onClick={findLabels} disabled={!!busy} data-tip="Look for objects matching your label names" data-tour="find">
                 <Icon k="ai" /> Find my labels
               </button>
             </>
@@ -809,7 +811,7 @@ export default function Annotator({ pid, iid }) {
               )}
             </section>
           )}
-          <section>
+          <section data-tour="label">
             <h3>Label</h3>
             {ai && !sugg && shape && <p className="muted">Suggesting…</p>}
             {ai && !shape && !pending.length && <p className="muted">Outline an object: click it, or drag a box with the Box tool (several boxes, then one label for all). Missed a part? Click it. Too much (e.g. the rider with the bike)? Right-click it. Not the right part? Bigger / Smaller (Tab). Stray bits? Erase (E).</p>}
