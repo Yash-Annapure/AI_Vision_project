@@ -677,6 +677,9 @@ def suggest(pid: str, iid: str, body: dict | None = None):
     return dict(ranked=ranked, preselect=pre, record=record, new_type=new_type, ms=int(1000 * (time.time() - t0)))
 
 
+SUGGESTED = ("proposal", "found", "everything")  # objects the AI proposed: learning loop, Find my labels, Find everything
+
+
 class Save(BaseModel):
     type: str
     polygons: list | None = None  # manual drawing (AI off); otherwise the current outline is saved
@@ -712,7 +715,7 @@ def save(pid: str, iid: str, s: Save):
     # one back); a proposal for an object already saved is refused, so an AI guess never overwrites a person's outline
     same = next((a for a in annotations(pid, iid) if a["type"] == name and (d / "masks" / f"{a['id']}.png").exists()
                  and ai.run.iou(mask, np.array(Image.open(d / "masks" / f"{a['id']}.png")) > 0) > 0.5), None)
-    if same and s.mode in ("proposal", "found"):
+    if same and s.mode in SUGGESTED:
         raise HTTPException(409, f"already saved as {name} {same.get('num', '')}".strip())
     emb = emb if emb is not None else ai.embed(rgb(image(pid, iid)[1]), mask)
     aid = same["id"] if same else uuid.uuid4().hex[:10]
@@ -736,7 +739,7 @@ def save(pid: str, iid: str, s: Save):
         if name not in proj["types"]:
             proj["types"].append(name)
             wjson(d / "project.json", proj)
-    if s.mode not in ("proposal", "found"):  # accepting a proposal leaves an outline the person is drawing untouched
+    if s.mode not in SUGGESTED:  # accepting a proposal leaves an outline the person is drawing untouched
         end_outline(pid, iid)
     log(pid, event="save", image=iid, annotation=aid, type=name, suggested=s.suggested, preselected=s.preselected,
         mode=s.mode, clicks=s.clicks, seconds=s.seconds, redrawn=bool(same))
@@ -966,6 +969,23 @@ def find(pid: str, iid: str):
     out = [dict(label=t, polygons=ai.polygons(m), score=round(s, 3), mode="found") for t, m, s in ai.find(v, labels, tidy)
            if m.any() and not any(ai.run.iou(m, sm) > 0.5 for sm in saved)]
     log(pid, event="find", image=iid, shown=len(out), seconds=round(time.time() - t0, 1), ready=ready)
+    return dict(proposals=out)
+
+
+@app.post("/api/projects/{pid}/images/{iid}/find_everything")
+def find_everything(pid: str, iid: str):
+    """On request: objects of any kind the detector knows (YOLOE, about 1,000 object names), each outlined by SAM and
+    named, minus objects already saved. A name that is a project label takes the label's spelling; any other is
+    offered as a new label (accepting the object adds it). Asked 2026-11-29: "it should detect for however many
+    classes it has and they should be on the labels right side"."""
+    t0, proj = time.time(), rjson(pdir(pid) / "project.json", {})
+    labels = {t.lower(): t for t in proj["types"]}
+    v, saved = view(pid, iid), saved_masks(pid, iid)
+    out = [dict(label=labels.get(n, n), new=n not in labels, polygons=ai.polygons(m), score=round(s, 3), mode="everything")
+           for n, m, s in ai.find_everything(v, proj.get("detail", "whole") == "whole")
+           if m.any() and not any(ai.run.iou(m, sm) > 0.5 for sm in saved)]
+    log(pid, event="find_everything", image=iid, shown=len(out), new_labels=sorted({o["label"] for o in out if o["new"]}),
+        seconds=round(time.time() - t0, 1))
     return dict(proposals=out)
 
 

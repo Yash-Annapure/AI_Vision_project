@@ -14,6 +14,7 @@ evaluated (experiments/*/README.md, decisions in docs/app_notes.md):
   found from names on request: Grounding DINO boxes for the project's label names, outlined by SAM
   learning loop    YOLO26n-seg trained on the project's done images proposes outlines with labels
 """
+import re
 import sys
 import threading
 from pathlib import Path
@@ -365,21 +366,82 @@ def find(view, labels, tidy=True):
         if "names" not in _models:
             _models["names"] = proposals.Proposer(DEVICE, native=True)  # about 0.7 GB, downloaded on first use
         boxes = [b for i in range(0, len(labels), FIND_CHUNK) for b in _models["names"](view.rgb, labels[i:i + FIND_CHUNK])]
-        keep = [(t, b, s) for w, b, s in boxes if (t := to_label(w, labels)) is not None]
-        out = []
-        if keep:
-            bx = np.array([[round(v) for v in b] for _, b, _ in keep], np.float32)
-            bx[:, 0::2], bx[:, 1::2] = bx[:, 0::2].clip(0, view.W), bx[:, 1::2].clip(0, view.H)
-            with LOCK:
-                win = view.win
-                view.look((0, 0, view.W, view.H))
-                masks, _, _ = view.pred.predict(box=bx, multimask_output=False)  # one decoder call for every box
-                if win is not None:
-                    view.look(win)  # back to the window of an outline in progress (cached: no pass)
-            masks = masks.reshape(len(keep), view.H, view.W) > 0
-            out = [(t, clean(m) if tidy else m, s) for (t, _, s), m in zip(keep, masks)]
+        out = outline_boxes(view, [(t, b, s) for w, b, s in boxes if (t := to_label(w, labels)) is not None], tidy)
         view.found[key] = out
     return out
+
+
+def outline_boxes(view, keep, tidy):
+    """[(label, box, score)] -> [(label, mask, score)]: one SAM call with every box as a prompt, on the whole-image
+    reading (already read ahead when the image opened); specks dropped if tidy (whole objects)."""
+    if not keep:
+        return []
+    bx = np.array([[round(v) for v in b] for _, b, _ in keep], np.float32)
+    bx[:, 0::2], bx[:, 1::2] = bx[:, 0::2].clip(0, view.W), bx[:, 1::2].clip(0, view.H)
+    with LOCK:
+        win = view.win
+        view.look((0, 0, view.W, view.H))
+        masks, _, _ = view.pred.predict(box=bx, multimask_output=False)  # one decoder call for every box
+        if win is not None:
+            view.look(win)  # back to the window of an outline in progress (cached: no pass)
+    masks = masks.reshape(len(keep), view.H, view.W) > 0
+    return [(t, clean(m) if tidy else m, s) for (t, _, s), m in zip(keep, masks)]
+
+
+# ---------- found without names: any object the detector knows ----------
+
+EVERYTHING = "yoloe-26s-seg-pf.pt"  # YOLOE-26s prompt-free (Ultralytics, AGPL-3.0): 4,585 built-in names, 38 MB
+# street things the object lists below name differently or not at all (the person asked for poles and trees)
+EXTRA_THINGS = {"pole", "license plate", "fire hydrant", "hydrant", "tree", "building", "fence", "street sign"}
+
+
+def plain(name):
+    return re.sub(r"\s+", " ", re.sub(r"\(.*?\)|[_/]", " ", name.lower())).strip()
+
+
+def things():
+    """The detector's names that are real objects: names that are also a class in LVIS, Objects365, Open Images or
+    COCO (their class lists ship with Ultralytics), plus EXTRA_THINGS. Its other names are words like "remove",
+    "magic", "sky" or "parking lot", which it often scores higher than real objects, so a confidence cut can't drop
+    them (look on 13 street photos, 2026-11-29: "remove" at 0.95, a bicycle at 0.37); about 1,030 of 4,585 remain."""
+    import ultralytics
+    import yaml
+    cfg, names = Path(ultralytics.__file__).parent / "cfg" / "datasets", set(EXTRA_THINGS)
+    for f in ("lvis.yaml", "Objects365.yaml", "open-images-v7.yaml", "coco.yaml"):
+        names |= {plain(n) for n in yaml.safe_load((cfg / f).read_text("utf-8"))["names"].values()}
+    return names
+
+
+def find_everything(view, tidy=True, conf=0.25, same=0.7):
+    """Objects of any kind the detector knows, each named (lower case) and outlined by SAM: YOLOE prompt-free, its
+    names cut to real objects (things()), one per object (when boxes overlap by more than `same`, the more confident
+    name stays: it says "car", "SUV" and "sports car" for one car). Loads on first use; kept on the view like find().
+    [(name, mask, score)]"""
+    key = ("*everything*", tidy)
+    with FIND_LOCK:
+        if key in view.found:
+            return view.found[key]
+        if "everything" not in _models:
+            from ultralytics import YOLOE
+            run.WEIGHTS.mkdir(exist_ok=True)
+            _models["everything"] = (YOLOE(str(run.WEIGHTS / EVERYTHING)), things())  # downloads 38 MB once
+        det, ok = _models["everything"]
+        r = det.predict(np.ascontiguousarray(view.rgb[:, :, ::-1]), conf=conf, imgsz=640, verbose=False,
+                        device=0 if DEVICE == "cuda" else "cpu")[0]  # Ultralytics takes arrays as BGR
+        keep = []
+        for c, b, s in sorted(zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist()), key=lambda x: -x[2]):
+            name = plain(r.names[int(c)])
+            if name in ok and all(box_iou(b, k[1]) <= same for k in keep):
+                keep.append((name, b, s))
+        out = outline_boxes(view, keep, tidy)
+        view.found[key] = out
+    return out
+
+
+def box_iou(a, b):
+    iw, ih = max(0, min(a[2], b[2]) - max(a[0], b[0])), max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - iw * ih
+    return iw * ih / union if union else 0.0
 
 
 # ---------- learning loop ----------

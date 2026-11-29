@@ -93,6 +93,20 @@ with TestClient(main.app) as c:
     assert not same.get("queued") and min(xs(same["polygons"])) < 200 < max(xs(same["polygons"])), same
     c.delete(f"/api/projects/{t2}")
     main.current.clear()
+    # Find everything: objects of any kind, named; a project label keeps its spelling, other names come as new labels;
+    # never a non-object word ("remove", "sky": the detector's other names); the second press comes from the cache
+    fe = c.post("/api/projects", json=dict(name="find everything", types=["Car"])).json()["id"]
+    fi = c.post(f"/api/projects/{fe}/images", files=[("files", ("street_3.jpg", (main.SAMPLE / "street_3.jpg").read_bytes(), "image/jpeg"))]).json()["images"][0]["id"]
+    t0 = time.time()
+    got = c.post(f"/api/projects/{fe}/images/{fi}/find_everything").json()["proposals"]
+    first_s, t0 = time.time() - t0, time.time()
+    again = c.post(f"/api/projects/{fe}/images/{fi}/find_everything").json()["proposals"]
+    print(f"find everything: {first_s:.1f} s (loads YOLOE), then {time.time() - t0:.2f} s; {[(p['label'], p['new']) for p in got]}")
+    assert any(p["label"] == "Car" and not p["new"] for p in got) and any(p["new"] for p in got) and len(again) == len(got)
+    real = ai.things()
+    assert all(p["label"] == "Car" or p["label"] in real for p in got) and not {"remove", "sky", "magic"} & {p["label"] for p in got}
+    c.delete(f"/api/projects/{fe}")
+    main.current.clear()
     # the sample project: 5 street photos with labels and instructions, ready to try
     s = c.post("/api/projects/sample").json()
     assert s["name"] == "Sample: street scenes" and len(s["images"]) == 5 and "car" in s["types"] and s["instructions"]

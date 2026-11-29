@@ -515,6 +515,20 @@ export default function Annotator({ pid, iid }) {
       if (!r.proposals.length) setError("Nothing found from the label names. Works best on everyday objects.");
     });
 
+  // on request: objects of any kind the AI knows, each with its name; a name that isn't a label yet comes as a new
+  // label (accepting the object adds it). An object Find my labels already proposed under that name isn't repeated.
+  const findEverything = () =>
+    call("Looking for objects…", async () => {
+      const r = await api.post(`${base}/find_everything`);
+      setProposed((x) => {
+        const kept = x.filter((q) => q.mode !== "everything");
+        const fresh = r.proposals.filter((p) => !kept.some((q) => q.label === p.label && overlap(bounds(q.polygons), bounds(p.polygons)) > 0.5));
+        return [...kept, ...fresh];
+      });
+      if (!r.proposals.length) setError("Nothing recognised on this image.");
+      else tell(`Found ${r.proposals.length}: accept ✓ or reject ✕ each in Proposed (new names become labels when accepted)`);
+    });
+
   // deleted at once, Undo brings it back (an undo keeps routine removals fast; "are you sure?" gets clicked through)
   const remove = (id, name) =>
     api
@@ -801,13 +815,16 @@ export default function Annotator({ pid, iid }) {
           <button className="ib" onClick={cancel} aria-label="Clear this object" data-tip="Clear this object · Esc">
             <Icon k="clear" />
           </button>
+          {ai && <span className="vsep" />}
           {ai && project.types.length > 0 && (
-            <>
-              <span className="vsep" />
-              <button className="ib wide ai" onClick={findLabels} disabled={!!busy} data-tip="Look for objects matching your label names" data-tour="find">
-                <Icon k="ai" /> Find my labels
-              </button>
-            </>
+            <button className="ib wide ai" onClick={findLabels} disabled={!!busy} data-tip="Look for objects matching your label names" data-tour="find">
+              <Icon k="ai" /> Find my labels
+            </button>
+          )}
+          {ai && (
+            <button className="ib wide ai" onClick={findEverything} disabled={!!busy} data-tip="Look for objects of any kind; new names become labels when you accept them" data-tour="everything">
+              <Icon k="ai" /> Find everything
+            </button>
           )}
         </div>
         <div className="zoom" role="toolbar" aria-label="Zoom">
@@ -943,11 +960,11 @@ export default function Annotator({ pid, iid }) {
             <section>
               <h3>Proposed ({proposed.length})</h3>
               {proposed.map((p, j) => (
-                <div key={j} className="saved" {...look(`p${j}`)}>
-                  <span style={{ color: color(p.label) }} aria-hidden="true">▭</span> {propTag[j]}{" "}
-                  <span className="muted">
-                    {Math.round(p.score * 100)}% · {p.mode === "found" ? "from name" : "learning loop"}
-                  </span>
+                <div key={j} className="saved proposed" {...look(`p${j}`)} title={`${propTag[j]} · ${Math.round(p.score * 100)}% sure · ${{ found: "found from your label name", everything: "recognised by Find everything" }[p.mode] || "proposed by the learning loop"}`}>
+                  <span style={{ color: color(p.label) }} aria-hidden="true">▭</span>
+                  <span className="pname">{propTag[j]}</span>
+                  <span className="muted">{Math.round(p.score * 100)}%</span>
+                  {!project.types.includes(p.label) && <span className="tag">new</span>}
                   <button onClick={() => accept(p)} title="Accept this outline and label" aria-label={`Accept ${propTag[j]}`}>
                     ✓
                   </button>

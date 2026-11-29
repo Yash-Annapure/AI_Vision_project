@@ -262,3 +262,7 @@ aside summary { cursor: pointer; }
 .keys dd { margin: 0; color: var(--muted); }
 .notice .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .suggesting { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.ib.wide { white-space: nowrap; }
+.saved.proposed { gap: 6px; }
+.saved.proposed .pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.saved.proposed .tag { margin-left: 0; white-space: nowrap; }
