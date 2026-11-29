@@ -14,6 +14,8 @@ import mimetypes
 import os
 import random
 import shutil
+import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -103,7 +105,8 @@ def rgb(path):
 def store(upload, folder):
     """Save an uploaded image under a new id; returns (file name, width, height) or None if it isn't an image we can
     read (wrong type, or a damaged file: skipped instead of failing the whole upload). Photos with a rotation tag are
-    turned upright first, so masks line up with what the person sees."""
+    turned upright first, so masks line up with what the person sees. TIFF (browsers can't show it) and 16-bit images
+    are stored as 8-bit PNG, so the person and the AI see the same picture (app-testbench, odd files)."""
     ext, data = Path(upload.filename or "").suffix.lower(), upload.file.read()
     if ext not in EXT:
         return None
@@ -112,11 +115,15 @@ def store(upload, folder):
         im.load()  # decode now: a damaged file fails here, not later in the middle of annotating
     except Exception:  # PIL raises several kinds for bad files
         return None
-    if im.getexif().get(274, 1) == 1:
+    deep = im.mode in ("I", "F") or im.mode.startswith("I;16")
+    if im.getexif().get(274, 1) == 1 and not deep and ext not in (".tif", ".tiff"):
         (folder / f"{name}{ext}").write_bytes(data)
         return f"{name}{ext}", *im.size
-    im = ImageOps.exif_transpose(im).convert("RGB")
-    im.save(folder / f"{name}.png")
+    im = ImageOps.exif_transpose(im)
+    if deep:  # scaled to 8 bits the way browsers show it: PIL's own conversion turns everything above 255 white
+        a = np.asarray(im, np.float64)
+        im = Image.fromarray((a / 257 if a.max() > 255 else a).clip(0, 255).astype(np.uint8))
+    im.convert("RGB").save(folder / f"{name}.png")
     return f"{name}.png", *im.size
 
 
@@ -750,8 +757,7 @@ def train_loop(pid):
                                       + "".join(f"  {k}: {json.dumps(t)}\n" for k, t in enumerate(names)),
                                       encoding="utf-8")
         t0 = time.time()
-        best, map50 = ai.train_detector(ds / "data.yaml", root,
-                                        lambda e, n: loop_status.__setitem__(pid, f"training: epoch {e} of {n}"))
+        best, map50 = train_apart(pid, ds / "data.yaml", root)
         shutil.copy(best, root / "model.pt")
         used = {i["id"] for i in use}
         meta = dict(names=names, images=len(use), held_out=sum(k % 5 == 4 for k in range(len(use))),
@@ -763,6 +769,36 @@ def train_loop(pid):
         log(pid, event="loop_trained", **meta)
     except Exception as e:  # shown in the app; labelling keeps working
         loop_status[pid] = f"failed: {e}"
+
+
+TRAIN_CHILD = """import json, sys
+from pathlib import Path
+import ai
+data, out = Path(sys.argv[1]), Path(sys.argv[2])
+ai.LOOP_EPOCHS = int(sys.argv[3])
+best, map50 = ai.train_detector(data, out, lambda e, n: (out / "progress.txt").write_text(f"{e} {n}"))
+(out / "result.json").write_text(json.dumps([str(best), map50]))
+"""
+
+
+def train_apart(pid, data_yaml, out):
+    """The detector trains in a process of its own, so a crash inside the training libraries fails that training
+    instead of closing the app (seen once in app-testbench: an access violation inside polars, which Ultralytics
+    uses for its results.csv). Its output goes to loop/train.log; progress comes back through a small file."""
+    for f in ("progress.txt", "result.json"):
+        (out / f).unlink(missing_ok=True)
+    with open(out / "train.log", "w", encoding="utf-8") as logf:
+        p = subprocess.Popen([sys.executable, "-X", "faulthandler", "-c", TRAIN_CHILD, str(data_yaml), str(out),
+                              str(ai.LOOP_EPOCHS)], cwd=Path(__file__).parent, stdout=logf, stderr=subprocess.STDOUT)
+        while p.poll() is None:
+            time.sleep(1)
+            done_of = (out / "progress.txt").read_text().split() if (out / "progress.txt").exists() else []
+            if len(done_of) == 2:  # empty while the child is writing it
+                loop_status[pid] = f"training: epoch {done_of[0]} of {done_of[1]}"
+    if p.returncode or not (out / "result.json").exists():
+        raise RuntimeError(f"training stopped unexpectedly (exit code {p.returncode}); its log is loop/train.log")
+    best, map50 = json.loads((out / "result.json").read_text())
+    return Path(best), map50
 
 
 @app.get("/api/projects/{pid}/loop")
@@ -921,7 +957,9 @@ def export(pid: str, format: str = "coco"):
             for name, text in yolo(pid, format, imgs).items():
                 z.writestr(f"labels/{where[Path(name).stem]}/{Path(name).name}", text)
             names = "".join(f"  {k}: {json.dumps(t)}\n" for k, t in enumerate(proj["types"]))
-            z.writestr("data.yaml", "path: .\ntrain: images/train\n"
+            # no "path:": Ultralytics then reads the folders next to data.yaml; "path: ." meant the folder training
+            # was started from (ultralytics/data/utils.py check_det_dataset; app-testbench, export round trip)
+            z.writestr("data.yaml", "train: images/train\n"
                        f"val: images/{'valid' if count['valid'] else 'train'}\n"
                        + ("test: images/test\n" if count["test"] else "") + f"names:\n{names}")
         for i in imgs:

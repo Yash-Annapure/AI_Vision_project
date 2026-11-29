@@ -1,0 +1,299 @@
+{
+ "project": "2acc29a8",
+ "rounds": [
+  {
+   "photos": 8,
+   "minutes": 2.1,
+   "meta": {
+    "names": [
+     "cat",
+     "dog"
+    ],
+    "images": 8,
+    "held_out": 1,
+    "objects": 13,
+    "map50": 1.0,
+    "seconds": 123,
+    "trained": 1795973627.452079
+   },
+   "test": [
+    {
+     "file": "000000338901.jpg",
+     "proposals": 1,
+     "right": 0,
+     "found": 0,
+     "objects": 1,
+     "seconds": 0.44
+    },
+    {
+     "file": "000000375493.jpg",
+     "proposals": 2,
+     "right": 0,
+     "found": 0,
+     "objects": 3,
+     "seconds": 0.08
+    },
+    {
+     "file": "000000139872.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.07
+    },
+    {
+     "file": "000000555705.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 2,
+     "seconds": 0.1
+    },
+    {
+     "file": "000000107226.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 3,
+     "seconds": 0.1
+    },
+    {
+     "file": "000000017029.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.12
+    },
+    {
+     "file": "000000089880.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 2,
+     "seconds": 0.06
+    },
+    {
+     "file": "000000182805.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 2,
+     "seconds": 0.06
+    },
+    {
+     "file": "000000462728.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.1
+    },
+    {
+     "file": "000000475732.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.07
+    }
+   ]
+  },
+  {
+   "photos": 16,
+   "minutes": 3.6,
+   "meta": {
+    "names": [
+     "cat",
+     "dog"
+    ],
+    "images": 16,
+    "held_out": 3,
+    "objects": 25,
+    "map50": 1.0,
+    "seconds": 213,
+    "trained": 1795973847.9735777
+   },
+   "test": [
+    {
+     "file": "000000338901.jpg",
+     "proposals": 1,
+     "right": 0,
+     "found": 0,
+     "objects": 1,
+     "seconds": 0.3
+    },
+    {
+     "file": "000000375493.jpg",
+     "proposals": 2,
+     "right": 0,
+     "found": 0,
+     "objects": 3,
+     "seconds": 0.06
+    },
+    {
+     "file": "000000139872.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.07
+    },
+    {
+     "file": "000000555705.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 2,
+     "seconds": 0.08
+    },
+    {
+     "file": "000000107226.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 3,
+     "seconds": 0.08
+    },
+    {
+     "file": "000000017029.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.08
+    },
+    {
+     "file": "000000089880.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 2,
+     "seconds": 0.06
+    },
+    {
+     "file": "000000182805.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 2,
+     "seconds": 0.06
+    },
+    {
+     "file": "000000462728.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.06
+    },
+    {
+     "file": "000000475732.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.07
+    }
+   ]
+  },
+  {
+   "photos": 32,
+   "minutes": 6.8,
+   "meta": {
+    "names": [
+     "cat",
+     "dog"
+    ],
+    "images": 32,
+    "held_out": 6,
+    "objects": 43,
+    "map50": 1.0,
+    "seconds": 405,
+    "trained": 1795974262.8658335
+   },
+   "test": [
+    {
+     "file": "000000338901.jpg",
+     "proposals": 1,
+     "right": 0,
+     "found": 0,
+     "objects": 1,
+     "seconds": 0.29
+    },
+    {
+     "file": "000000375493.jpg",
+     "proposals": 2,
+     "right": 0,
+     "found": 0,
+     "objects": 3,
+     "seconds": 0.07
+    },
+    {
+     "file": "000000139872.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.09
+    },
+    {
+     "file": "000000555705.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 2,
+     "seconds": 0.07
+    },
+    {
+     "file": "000000107226.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 3,
+     "seconds": 0.07
+    },
+    {
+     "file": "000000017029.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.08
+    },
+    {
+     "file": "000000089880.jpg",
+     "proposals": 2,
+     "right": 2,
+     "found": 2,
+     "objects": 2,
+     "seconds": 0.06
+    },
+    {
+     "file": "000000182805.jpg",
+     "proposals": 3,
+     "right": 2,
+     "found": 2,
+     "objects": 2,
+     "seconds": 0.07
+    },
+    {
+     "file": "000000462728.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.06
+    },
+    {
+     "file": "000000475732.jpg",
+     "proposals": 1,
+     "right": 1,
+     "found": 1,
+     "objects": 1,
+     "seconds": 0.23
+    }
+   ]
+  }
+ ]
+}

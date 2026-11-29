@@ -1,0 +1,27 @@
+{
+ "objects_in": 43,
+ "coco": {
+  "images": 32,
+  "objects": 43,
+  "split": {
+   "train": 23,
+   "valid": 6,
+   "test": 3
+  },
+  "iou_min": 0.9919161676646706,
+  "iou_median": 1.0
+ },
+ "yolo-seg": {
+  "images": 32,
+  "lines": 43,
+  "iou_min": 0.9919161676646706,
+  "iou_median": 1.0
+ },
+ "yolo-det": {
+  "images": 32,
+  "lines": 43,
+  "iou_min": 0.9453282744106284,
+  "iou_median": 0.9857372664586516
+ },
+ "ultralytics": "accepted: 2 labels, train folder inside the export"
+}

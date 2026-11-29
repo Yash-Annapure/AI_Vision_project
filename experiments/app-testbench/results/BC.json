@@ -1,0 +1,1121 @@
+{
+ "finds": [
+  {
+   "file": "000000347930.jpg",
+   "seconds": 7.01,
+   "finds": 1,
+   "right": 1,
+   "objects": [
+    {
+     "label": "dog",
+     "size": "large",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000283412.jpg",
+   "seconds": 0.83,
+   "finds": 1,
+   "right": 1,
+   "objects": [
+    {
+     "label": "dog",
+     "size": "large",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000490171.jpg",
+   "seconds": 0.71,
+   "finds": 2,
+   "right": 1,
+   "objects": [
+    {
+     "label": "dog",
+     "size": "medium",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000241326.jpg",
+   "seconds": 0.17,
+   "finds": 3,
+   "right": 1,
+   "objects": [
+    {
+     "label": "dog",
+     "size": "large",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000057149.jpg",
+   "seconds": 0.84,
+   "finds": 2,
+   "right": 1,
+   "objects": [
+    {
+     "label": "car",
+     "size": "large",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000393226.jpg",
+   "seconds": 1.23,
+   "finds": 4,
+   "right": 4,
+   "objects": [
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000343218.jpg",
+   "seconds": 0.89,
+   "finds": 3,
+   "right": 2,
+   "objects": [
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": false
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": false
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000411938.jpg",
+   "seconds": 0.71,
+   "finds": 5,
+   "right": 1,
+   "objects": [
+    {
+     "label": "bicycle",
+     "size": "medium",
+     "found": false
+    },
+    {
+     "label": "bicycle",
+     "size": "large",
+     "found": false
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": true
+    },
+    {
+     "label": "bicycle",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "bicycle",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "bicycle",
+     "size": "small",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000472623.jpg",
+   "seconds": 0.53,
+   "finds": 1,
+   "right": 1,
+   "objects": [
+    {
+     "label": "bicycle",
+     "size": "large",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000261888.jpg",
+   "seconds": 0.62,
+   "finds": 5,
+   "right": 1,
+   "objects": [
+    {
+     "label": "bicycle",
+     "size": "large",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000356387.jpg",
+   "seconds": 0.05,
+   "finds": 3,
+   "right": 1,
+   "objects": [
+    {
+     "label": "bicycle",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "bicycle",
+     "size": "small",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000065350.jpg",
+   "seconds": 0.75,
+   "finds": 5,
+   "right": 4,
+   "objects": [
+    {
+     "label": "car",
+     "size": "large",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "bicycle",
+     "size": "medium",
+     "found": false
+    },
+    {
+     "label": "bicycle",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "bicycle",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": false
+    },
+    {
+     "label": "bicycle",
+     "size": "medium",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000522889.jpg",
+   "seconds": 0.6,
+   "finds": 1,
+   "right": 1,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "chair",
+     "size": "small",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000132796.jpg",
+   "seconds": 0.47,
+   "finds": 1,
+   "right": 1,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000147415.jpg",
+   "seconds": 1.02,
+   "finds": 2,
+   "right": 2,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "large",
+     "found": true
+    },
+    {
+     "label": "bottle",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "bottle",
+     "size": "medium",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000081061.jpg",
+   "seconds": 0.56,
+   "finds": 1,
+   "right": 1,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "large",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000426253.jpg",
+   "seconds": 0.47,
+   "finds": 1,
+   "right": 1,
+   "objects": [
+    {
+     "label": "bottle",
+     "size": "medium",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000455597.jpg",
+   "seconds": 0.55,
+   "finds": 0,
+   "right": 0,
+   "objects": [
+    {
+     "label": "bottle",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "bottle",
+     "size": "medium",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000479248.jpg",
+   "seconds": 1.0,
+   "finds": 3,
+   "right": 0,
+   "objects": [
+    {
+     "label": "bottle",
+     "size": "medium",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000356424.jpg",
+   "seconds": 0.83,
+   "finds": 3,
+   "right": 3,
+   "objects": [
+    {
+     "label": "bottle",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "chair",
+     "size": "large",
+     "found": true
+    },
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000448076.jpg",
+   "seconds": 0.88,
+   "finds": 0,
+   "right": 0,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": false
+    },
+    {
+     "label": "chair",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": false
+    },
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": false
+    },
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000340894.jpg",
+   "seconds": 0.98,
+   "finds": 1,
+   "right": 0,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000183709.jpg",
+   "seconds": 0.92,
+   "finds": 5,
+   "right": 5,
+   "objects": [
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000189820.jpg",
+   "seconds": 0.68,
+   "finds": 3,
+   "right": 1,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "large",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000480936.jpg",
+   "seconds": 0.98,
+   "finds": 2,
+   "right": 1,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "large",
+     "found": false
+    },
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000242946.jpg",
+   "seconds": 0.98,
+   "finds": 6,
+   "right": 2,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "chair",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "chair",
+     "size": "small",
+     "found": false
+    },
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "chair",
+     "size": "small",
+     "found": false
+    }
+   ]
+  },
+  {
+   "file": "000000111036.jpg",
+   "seconds": 0.53,
+   "finds": 1,
+   "right": 1,
+   "objects": [
+    {
+     "label": "car",
+     "size": "large",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000513283.jpg",
+   "seconds": 1.12,
+   "finds": 2,
+   "right": 2,
+   "objects": [
+    {
+     "label": "bottle",
+     "size": "large",
+     "found": true
+    },
+    {
+     "label": "bottle",
+     "size": "medium",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000277197.jpg",
+   "seconds": 0.39,
+   "finds": 3,
+   "right": 2,
+   "objects": [
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "chair",
+     "size": "medium",
+     "found": true
+    }
+   ]
+  },
+  {
+   "file": "000000303818.jpg",
+   "seconds": 0.79,
+   "finds": 2,
+   "right": 1,
+   "objects": [
+    {
+     "label": "car",
+     "size": "medium",
+     "found": true
+    },
+    {
+     "label": "car",
+     "size": "small",
+     "found": false
+    }
+   ]
+  }
+ ],
+ "saves": [
+  {
+   "label": "dog",
+   "first_of_label": true,
+   "anything_saved": false,
+   "shown": null,
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "dog",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "dog",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "dog",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "dog",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "dog",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "dog",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": true,
+   "anything_saved": true,
+   "shown": "dog",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": "car",
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": "car",
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": true,
+   "anything_saved": true,
+   "shown": "dog",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bicycle",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bicycle",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bicycle",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bicycle",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": "car",
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bicycle",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bicycle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bicycle",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bicycle",
+   "preselected": "bicycle",
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": true,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bottle",
+   "first_of_label": true,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bottle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bottle",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bottle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bottle",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bottle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bottle",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bottle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bottle",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": "chair",
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "bottle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bottle",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "bottle",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "bottle",
+   "preselected": "bottle",
+   "note": false,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "chair",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "chair",
+   "preselected": null,
+   "note": true,
+   "replaced": false
+  },
+  {
+   "label": "car",
+   "first_of_label": false,
+   "anything_saved": true,
+   "shown": "car",
+   "preselected": null,
+   "note": false,
+   "replaced": false
+  }
+ ]
+}

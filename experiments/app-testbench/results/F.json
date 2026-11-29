@@ -1,0 +1,421 @@
+[
+ {
+  "name": "plain.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "882d64bf15",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\882d64bf15.jpg",
+  "box_s": 4.77,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 8.4
+ },
+ {
+  "name": "phone_rotated_3.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "d9e46ed76b",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\d9e46ed76b.png",
+  "box_s": 1.69,
+  "box_iou": 0.939,
+  "export_iou": 0.939,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.3
+ },
+ {
+  "name": "phone_rotated_6.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "b5706f31e1",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\b5706f31e1.png",
+  "box_s": 1.8,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.3
+ },
+ {
+  "name": "phone_rotated_8.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "5c63548590",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\5c63548590.png",
+  "box_s": 1.71,
+  "box_iou": 0.939,
+  "export_iou": 0.939,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.2
+ },
+ {
+  "name": "greyscale.png",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "52ce90dc35",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\52ce90dc35.png",
+  "box_s": 1.72,
+  "box_iou": 0.937,
+  "export_iou": 0.937,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.3
+ },
+ {
+  "name": "transparent_border.png",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "0a0755751a",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\0a0755751a.png",
+  "box_s": 1.72,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 8.1
+ },
+ {
+  "name": "16bit.png",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "9f920867ae",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\9f920867ae.png",
+  "box_s": 1.81,
+  "box_iou": 0.937,
+  "export_iou": 0.937,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.2
+ },
+ {
+  "name": "16bit.tif",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "ca9be4251e",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\ca9be4251e.png",
+  "box_s": 1.73,
+  "box_iou": 0.937,
+  "export_iou": 0.937,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.2
+ },
+ {
+  "name": "cmyk.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "e8f9d89bac",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\e8f9d89bac.jpg",
+  "box_s": 1.71,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.3
+ },
+ {
+  "name": "palette.png",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "53e9750ca4",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\53e9750ca4.png",
+  "box_s": 1.72,
+  "box_iou": 0.935,
+  "export_iou": 0.935,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 8.1
+ },
+ {
+  "name": "photo.bmp",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "55173d71bf",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\55173d71bf.bmp",
+  "box_s": 1.71,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.3
+ },
+ {
+  "name": "photo_8bit.tif",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "031c028ab6",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\031c028ab6.png",
+  "box_s": 1.76,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 8.1
+ },
+ {
+  "name": "huge_8000.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "a457cc8ff2",
+  "stored": [
+   8000,
+   5362
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\a457cc8ff2.jpg",
+  "box_s": 0.64,
+  "box_iou": 0.929,
+  "export_iou": 0.929,
+  "export_inside": true,
+  "browser": [
+   8000,
+   5362
+  ],
+  "pixel_diff": 5.5
+ },
+ {
+  "name": "tiny_64.png",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "79d415b28b",
+  "stored": [
+   64,
+   43
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\79d415b28b.png",
+  "box_s": 0.09,
+  "box_iou": 0.779,
+  "export_iou": 0.779,
+  "export_inside": true,
+  "browser": [
+   64,
+   43
+  ],
+  "pixel_diff": 5.2
+ },
+ {
+  "name": "panorama_4000x300.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "36bb847e82",
+  "stored": [
+   4000,
+   300
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\36bb847e82.jpg",
+  "box_s": 0.09,
+  "box_iou": 0.93,
+  "export_iou": 0.93,
+  "export_inside": true,
+  "browser": [
+   4000,
+   300
+  ],
+  "pixel_diff": 5.1
+ },
+ {
+  "name": "PHOTO_CAPITALS.JPG",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "86584f5eb6",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\86584f5eb6.jpg",
+  "box_s": 1.7,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 8.4
+ },
+ {
+  "name": "caf\u00e9 \u00fc \u5199\u771f.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "3d20827632",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\3d20827632.jpg",
+  "box_s": 1.73,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 8.4
+ },
+ {
+  "name": "same_name.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "7eadf22941",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\7eadf22941.jpg",
+  "box_s": 1.8,
+  "box_iou": 0.938,
+  "export_iou": 0.938,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 8.1
+ },
+ {
+  "name": "same_name.jpg",
+  "expect": "ok",
+  "got": "accepted",
+  "id": "a5bf52a4ca",
+  "stored": [
+   640,
+   429
+  ],
+  "size_ok": true,
+  "path": "E:\\git_projects\\AI_Vision_project\\data\\testbench\\app_data\\projects\\e7f3fccf\\images\\a5bf52a4ca.jpg",
+  "box_s": 1.77,
+  "box_iou": 0.935,
+  "export_iou": 0.935,
+  "export_inside": true,
+  "browser": [
+   640,
+   429
+  ],
+  "pixel_diff": 5.4
+ },
+ {
+  "name": "damaged.jpg",
+  "expect": "skip",
+  "got": "skipped"
+ },
+ {
+  "name": "photo.webp",
+  "expect": "skip",
+  "got": "skipped"
+ },
+ {
+  "name": "empty.jpg",
+  "expect": "skip",
+  "got": "skipped"
+ },
+ {
+  "name": "notes.png",
+  "expect": "skip",
+  "got": "skipped"
+ }
+]

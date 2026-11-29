@@ -1,0 +1,74 @@
+# App test bench: every AI feature on everyday photos, plus odd files
+
+Status: **run 2026-11-29 (sets and predictions written before the runs); three bugs fixed, two defaults open.**
+
+## Question
+
+The app was tuned on VisA defects; the pivot made it general-purpose. Before the report: how well does each feature work on everyday photos, run through the app's own API (the same code a person uses), and do unusual files break it? Asked on 2026-11-29: "compile a test images dataset which can test robustly the functionalities of the project ... so we can gauge how click works, box works and we haven't tested the learning loop yet so just an end to end test". Sets A–F chosen ("A–F (Recommended)"); other image types (medical, microscope) and timed-test photos left out.
+
+## Data
+
+COCO val2017 (Lin et al., ECCV 2014; annotations CC BY 4.0), **only photos whose licence allows sharing**: CC BY, CC BY-SA, "no known copyright restrictions", US government work (COCO licence ids 4, 5, 7, 8). The classic click benchmarks (GrabCut, Berkeley) were planned first, but their download links are dead (the hosting GitHub repositories return 404); COCO is what the literature's COCO-MVal set is drawn from. Photos are downloaded by `testbench.py build` into `data/testbench/` (not in the repository); random choices use seed 0; each photo belongs to one set only.
+
+| Set | Photos | Feature | How it is scored |
+|---|---|---|---|
+| **A. Click and box** | 102 objects, one per photo, a third each small (under 32×32 px, at least 100 px), medium, large (over 96×96 px) as COCO defines them. Tagged automatically: **thin** (fills under 35% of its box), **in pieces** (more than one polygon, usually occluded), **low contrast** (colour difference to a ring around it in the lowest quarter) | **Click:** the standard simulated person: first click at the object's deepest point, each next click at the deepest point of the bigger mistake (missing part: positive click; extra part: negative), up to 20. **Box:** the exact box, and a sloppy box (each side moved by up to 10% of the object's size) | IoU (overlap with the true outline, 1 = perfect) after 1, 3, 5 clicks; clicks to reach 85% (COCO's usual bar) and 90%; box IoU; seconds per click |
+| **B. Find my labels** | 30 photos with dogs, cars, bicycles, chairs, bottles (at most 8 of them per photo; each label in at least 4 photos); the project has all 5 labels | The button pressed once per photo, as the app does after opening it | **Found:** a true object with a find of the same label at IoU ≥ 0.5 (one find per object, highest score first; finds on COCO "crowd" regions ignored). **Finds right:** finds that match an object. Seconds per press |
+| **C. Label suggestion** | The same 30 photos, each object of medium or large size saved in work order (photos in order, biggest object first), with its true outline | The suggestion shown when the object is about to be saved; the pre-selection; the "maybe a new label?" note | **Right:** the first suggestion is the true label (only when a suggestion is shown). **Pre-selection right.** **Note:** should appear on each label's first object (nothing like it saved yet), and not afterwards |
+| **D. Learning loop, end to end** | 42 photos with cats and dogs: 32 to label (true outlines saved through the API, photo marked done), 10 never labelled | Train at 8, 16 and 32 done photos (the app's own settings: 30 epochs, every 5th photo held out); proposals on the 10 unseen photos | **Proposals right** (match a true object at IoU ≥ 0.5, same label), **objects found**; training minutes on this laptop (CPU) |
+| **E. Export round trip** | Project D after training | COCO, YOLO outline and YOLO box exports, read back | Every exported outline against what went in (IoU), object and image counts, the 70/20/10 split, one YOLO line per object, Ultralytics accepts `data.yaml` |
+| **F. Odd files** | 23 files made from one photo with one clear object (a monitor) | Upload, display, outline, export | Accepted or skipped by name as expected; stored upright at the right size; the object's box gives the same outline as on the plain photo; export coordinates match; the browser (Edge) shows the image, and **the pixels the browser shows match the pixels the AI is given** (mean difference per colour value, both shrunk to 64 px wide; over 15 = different). *Changed after the first run:* the probe was one click, but on this photo the click picked part of the screen's content even on the plain file (IoU 0.002), so it could not show differences; the box and the pixel check replaced it |
+
+Odd files: phone photos with a rotation tag (EXIF 3, 6, 8), greyscale, transparent PNG, 16-bit PNG and 16-bit TIFF, CMYK JPEG, palette PNG, BMP, 8-bit TIFF, 8000×6000, 64×48, a 4000×300 panorama, `.JPG` in capitals, a non-English name, two files with the same name; and files that must be skipped by name: a damaged JPEG, WebP, an empty file, a text file named `.png`.
+
+**Kinder than real use:** simulated clicks always land at the ideal spot, and real people do worse (RClicks, Antonov et al., NeurIPS 2024). COCO's outlines are hand-drawn polygons, coarse on small objects, so a perfect outline can score under 1. The learning loop's YOLO26n-seg was pretrained on COCO's training photos (not these), so it already knows cats and dogs; on a truly new label it learns slower.
+
+## Predictions (written before any run)
+
+| Set | Prediction |
+|---|---|
+| A. Click | IoU after 1 click: large 0.80, medium 0.70, small 0.50 (all 0.67); after 5 clicks 0.82. Median clicks to 85%: 4; 80% of objects reach 85% within 20 clicks. Thin and in-pieces objects at least 0.10 below the rest after 1 click; low contrast 0.05 below. Median 0.1–0.3 s per click after the photo was read |
+| A. Box | Exact box: IoU 0.80 (large 0.85, small 0.60); sloppy box 0.05 lower |
+| B. Find my labels | Found: 65% of medium and large objects, 15% of small ones (45% overall); finds right 70%. Presses after the first: under 0.5 s when the photo was open for 4 s (found ahead); the first press about 30 s (model loading) |
+| C. Label suggestion | 85% of shown suggestions right; pre-selections 90% right; the note on 50% of first objects, but on 10% of later ones (higher than VisA's 4%: chairs and bottles vary a lot) |
+| D. Learning loop | Proposals right / objects found: 8 photos 60% / 30%, 16 photos 70% / 50%, 32 photos 80% / 65%. Training at 32 photos 6–8 minutes |
+| D2. Learning loop, new label names (added after D, before its run) | D gave the same answers at 8 and 16 photos: Ultralytics starts the model with COCO's own "cat" and "dog" knowledge when the labels carry those names ("Remapped 2/2 cls head rows from pretrained weights by class name"), so D shows the loop works but not that it learns. D2: the same photos and outlines, labels "feline" and "canine". Proposals right / objects found: 8 photos 40% / 20%, 16 photos 60% / 40%, 32 photos 75% / 60% |
+| E. Export | Every outline IoU ≥ 0.95 with what went in (small objects lowest, from tracing pixel edges); counts exact; split 23 / 6 / 3; one line per object; `data.yaml` accepted. *Added while writing the check, still before the run:* the export's `data.yaml` says `path: .`, which Ultralytics resolves against the folder training is started from, not the yaml's folder (`ultralytics/data/utils.py`, `check_det_dataset`), so started from anywhere else it should not find the images |
+| F. Odd files | Rotated, greyscale, transparent, CMYK, palette, BMP, capitals, non-English and same-name files: work (click IoU within 0.02 of the plain photo). Damaged, WebP, empty, text: skipped by name. **Expected problems:** 16-bit files reach the AI washed out (PIL clips them to white), so the click fails; TIFF is accepted but Edge cannot display TIFF, so the annotator shows no image. 8000×6000: first click several seconds |
+
+## Result (laptop, CPU only, 2026-11-29)
+
+Full tables in `results.md`; per object, photo and file in `results/*.json`. IoU = how much the outline overlaps the true one (1 = identical).
+
+| Set | Result | Prediction |
+|---|---|---|
+| A. Click | IoU after 1 / 3 / 5 clicks: **0.61 / 0.79 / 0.85**; median 3 clicks to 85%; 85% of objects reach 85% within 20 clicks. Small 0.56 → 0.79, medium 0.68 → 0.84, **large 0.58 → 0.91**. Thin, in-pieces and low-contrast objects 0.16, 0.11 and 0.20 below the rest after 1 click. 0.06–0.09 s per click (90% of first clicks under 1.7 s: those that zoom in) | 0.67 after 1 (large 0.80), 0.82 after 5, median 4 clicks: roughly right, **except large objects** |
+| A. Box | Exact box 0.79 (small 0.73, large 0.86); sloppy box 0.75 | 0.80 (small 0.60); sloppy −0.05: right |
+| B. Find my labels | Found **69% of medium and large objects**, 24% of small ones (57% overall); 60% of finds right. Dogs 4/4, cars 18/26, chairs 11/24, bicycles 5/13. First press 7 s, then median 0.75 s | 65% / 15%; 70% right; under 0.5 s: about right |
+| C. Label suggestion | **85% of shown suggestions right**; pre-selected only 6 times in 55 (5 right). **"Maybe a new label?" on 66% of ordinary objects** (4/4 first objects) | 85% right: right. False notes 10%: **far off** |
+| D. Learning loop (labels "cat", "dog") | 79% / 65% (proposals right / objects found) after 8 photos, the same after 16, 75% / 71% after 32. Training 2.1 / 3.6 / 6.8 min | Better than predicted, but see D2 |
+| D2. Learning loop (labels "feline", "canine") | **0% / 0% after 8 photos, 17% / 18% after 16, 20% / 18% after 32**; same training times | 40/20, 60/40, 75/60: **far off** |
+| E. Export | 43 of 43 objects in COCO and YOLO; outlines identical to what went in (median IoU 1.000, lowest 0.992; boxes 0.986 / 0.945); split 23 / 6 / 3; one YOLO line per object; Ultralytics accepts `data.yaml` (after the fix below) | Right; the suspected `data.yaml` problem was real |
+| F. Odd files | After the fix below, all 19 accepted files work (box IoU 0.935–0.939 on full-size copies; the browser shows the same pixels the AI gets, mean difference 5–8 of 255) and the 4 bad files are skipped by name. 8000×6000 is fine (box 1.0 s) | Right, including both expected problems |
+
+**What it found, and what was done (all fixes checked by rerunning the set and by `app/backend/test_app.py`):**
+
+1. **TIFF showed no image, and 16-bit images reached the AI pure white** (F). Edge and Chrome can't show TIFF; PIL clips 16-bit values to 255. Before the fix: browser 0×0 for both TIFFs; the AI's picture differed from the person's by 133 of 255 on average (a click scored IoU 0.09). Now TIFF and 16-bit uploads are stored as 8-bit PNG, scaled the way browsers show them.
+2. **The YOLO export's `data.yaml` pointed at the folder training is started from** (E). With `path: .`, Ultralytics looked for `images/valid` in its own working folder and refused the dataset; without the line it reads the folders next to `data.yaml`. Checked both ways on the same export.
+3. **A training crash closed the whole app** (D, first run). Windows logged an access violation inside polars (`_polars_runtime.pyd`), which Ultralytics uses to read its `results.csv` after each epoch; once only, at the first epoch of the second training in the same server process, not reproduced in a standalone process. Training now runs in a process of its own: a crash fails that training ("training stopped unexpectedly", log in `loop/train.log`) and the app keeps running. Test: a training process that dies leaves the app answering, and training again works. Cost: about 10 s of start-up per training.
+4. **The "new label" default does not carry over from defects** (C). Ordinary objects sit at a median closeness of 0.605 to their own label's average; the VisA threshold is 0.659, so two in three get the note, which also blocks pre-selection. Set the VisA way (at most 5 in 100 false notes) on these objects it would be 0.34. **Open: the fix is a choice** (one fixed number cannot serve both kinds of image).
+5. **First click on large objects picks a part** (A). 15 of 34 large objects score under 0.5 after the first click (a clock's face, a stop sign's lettering); the second click fixes 12 of them. The first-mask rule (SAM's highest score) was set on defects; this is its cross-domain check. **Open:** whether to test another rule for whole-object projects.
+6. **The learning loop learns a new label only weakly on these settings** (D2). D's good numbers come from COCO: with the labels "cat" and "dog", Ultralytics starts the model from COCO's own cat and dog knowledge. With names COCO doesn't know, 30 epochs on up to 32 photos find 3 of 17 objects. **For the report:** the loop works end to end, but its proposals help only on labels close to what the model was pretrained on, unless it trains longer or on more photos.
+
+Not a problem: the odd file at 64 px scores lower (0.78) because the photo is 64 px wide; the test client's first attempt at D failed on a dropped connection (uvicorn closes idle connections after 5 s), fixed with one retry in `testbench.py`.
+
+## How to run
+
+```
+python experiments/app-testbench/testbench.py build          # ~25 MB of photos into data/testbench/
+# the app with its own data folder, so test projects stay out of yours:
+$env:DATA_DIR = "data/testbench/app_data"; cd app/backend; ../../.venv/Scripts/python -m uvicorn main:app --port 8010
+python experiments/app-testbench/testbench.py run A B C D D2 E F   # writes results.md (about 45 min on a laptop CPU)
+```
+
+A rerun refuses to reuse an existing test project: delete `data/testbench/app_data/` first.

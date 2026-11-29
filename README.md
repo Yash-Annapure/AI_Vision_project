@@ -2,7 +2,7 @@
 
 SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact outlines and labels, where AI models help while you work. Any images, your own labels per project, export to COCO or YOLO, split 70/20/10 into train / valid / test.
 
-> **Status (2026-11-29):** the app runs locally and with `docker compose up`, and is tested end to end (`app/backend/test_app.py`). Still to come before the deadline (30 November 2026): the cross-domain check, the timed manual-vs-assisted test, the report and the demo video. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
+> **Status (2026-11-29):** the app runs locally and with `docker compose up`, is tested end to end (`app/backend/test_app.py`), and every feature was measured on everyday photos through its own API (`experiments/app-testbench`). Still to come before the deadline (30 November 2026): the cross-domain check, the timed manual-vs-assisted test, the report and the demo video. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
 
 ## What the AI does
 
@@ -65,6 +65,7 @@ Every experiment has a notebook and a `README.md` with its rule, prediction, res
 | `layer3-variants` | Better averages? A "new label" note? | Plain average kept; the note catches 58% of new labels at 4% false notes |
 | `proposals-look` | Can objects be found from the label names alone? | Grounding DINO: 18 of 21 everyday objects found, 1 of 13 defects (a look on 12 photos) |
 | `onnx-bench` | Faster on a CPU with ONNX / INT8? | No: ONNX no faster, INT8 slower for SAM and changes answers; PyTorch kept |
+| `app-testbench` | Every feature through the app's own API, on everyday photos (COCO) and odd files | Click IoU 0.61 → 0.85 after 5 clicks; box 0.79; Find my labels finds 69% of medium and large objects; label suggestions 85% right; export identical; learning loop weak on labels new to its model. Fixed: TIFF and 16-bit uploads, YOLO `data.yaml`, a training crash closing the app |
 
 ## Credits and licences
 

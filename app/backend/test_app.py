@@ -52,6 +52,15 @@ with TestClient(main.app) as c:
     assert up["skipped"] == ["broken.jpg", "pic.webp"] and [i["name"] for i in up["images"]] == ["ok.png"]
     oid = up["images"][0]["id"]
     assert c.post(f"/api/projects/{u['id']}/images/{oid}/outline/click", json=dict(x=500, y=5, positive=True)).status_code == 400
+    # 16-bit and TIFF: stored as 8-bit PNG, so the browser can show it and the AI gets the same grey, not white
+    deep, tif = io.BytesIO(), io.BytesIO()
+    main.Image.fromarray(main.np.full((30, 40), 128 * 257, main.np.uint16)).save(deep, "PNG")
+    main.Image.new("RGB", (40, 30), (10, 200, 30)).save(tif, "TIFF")
+    up = c.post(f"/api/projects/{u['id']}/images", files=[("files", ("deep.png", deep.getvalue(), "image/png")),
+                                                          ("files", ("scan.tif", tif.getvalue(), "image/tiff"))]).json()
+    for i, want in zip(up["images"][-2:], ([128, 128, 128], [10, 200, 30])):
+        assert i["file"].endswith(".png"), i
+        assert main.rgb(main.DATA / u["id"] / "images" / i["file"])[0, 0].tolist() == want, i
     c.post(f"/api/projects/{u['id']}/types/rename", json=dict(old="a", new="a"))
     assert c.get(f"/api/projects/{u['id']}").json()["types"] == ["a", "b"]  # renaming onto itself keeps the label
     main.current.clear()  # back to the first project's image for the checks below
@@ -155,6 +164,14 @@ with TestClient(main.app) as c:
     for _, p, _ in cases[:10]:
         c.post(f"/api/projects/{q}/images/{ids[p.name]}/done", json=dict(seconds=1, mode="manual"))
     assert c.get(f"/api/projects/{q}/loop").json()["ready_images"] == 10
+    # a training that crashes (seen once: an access violation inside polars, which Ultralytics uses) fails that
+    # training only: the app keeps answering, and training again works
+    child, main.TRAIN_CHILD = main.TRAIN_CHILD, "import os; os._exit(5)"
+    c.post(f"/api/projects/{q}/loop/train")
+    while c.get(f"/api/projects/{q}/loop").json()["status"].startswith(("preparing", "training")):
+        time.sleep(1)
+    assert c.get(f"/api/projects/{q}/loop").json()["status"].startswith("failed: training stopped unexpectedly")
+    main.TRAIN_CHILD = child
     t0 = time.time()
     c.post(f"/api/projects/{q}/loop/train")
     while c.get(f"/api/projects/{q}/loop").json()["status"].startswith(("preparing", "training")):
