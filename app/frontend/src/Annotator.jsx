@@ -404,12 +404,20 @@ export default function Annotator({ pid, iid }) {
       window.removeEventListener("beforeunload", ask);
     };
   }, [unsaved]);
+  const mark = (finished) => setProject((x) => ({ ...x, images: x.images.map((i) => (i.id === iid ? { ...i, done: finished } : i)) }));
   const done = () =>
     leave(() => call("…", async () => {
       await api.post(`${base}/done`, { seconds: (Date.now() - t.current.opened) / 1000, mode: ai ? "ai" : "manual", clicks: t.current.total });
+      mark(true); // carried to the next image's screen, so Previous shows this one as done at once
       const n = neighbour(1);
       go(pid, n?.id);
     }));
+  // Done pressed by mistake: back to To do (and out of the learning loop's training set until it's done again)
+  const todo = () =>
+    call("…", async () => {
+      await api.post(`${base}/done`, { done: false });
+      mark(false);
+    });
 
   // a proposal accepted as it is (one click); its label counts as pre-selected, so changing it later is logged. One for
   // an object already saved is refused by the server (an AI guess never overwrites a person's outline): it just leaves.
@@ -612,6 +620,11 @@ export default function Annotator({ pid, iid }) {
             ))}
         </span>
         <div className="tools">
+          {img.done && (
+            <button onClick={todo} title="Put this image back in To do (also leaves the learning loop's training set until it's done again)">
+              ✓ Done · Mark as to do
+            </button>
+          )}
           {neighbour(-1) && <button onClick={() => leave(() => go(pid, neighbour(-1).id))}>Previous</button>}
           <button className="primary" onClick={done} title="Done with this image (N)">
             Done, next image

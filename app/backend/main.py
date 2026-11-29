@@ -367,10 +367,13 @@ def image_file(pid: str, iid: str):
 
 @app.post("/api/projects/{pid}/images/{iid}/done")
 def done(pid: str, iid: str, body: dict):
-    """The person finished an image (with or without objects): time on it and the mode, for the comparison."""
+    """The person finished an image (with or without objects): time on it and the mode, for the comparison. With
+    done: false it goes back to To do (Done pressed by mistake), and out of the learning loop's training set."""
     image(pid, iid)
-    set_image(pid, iid, done=True)
-    log(pid, event="done", image=iid, seconds=body.get("seconds"), mode=body.get("mode"), clicks=body.get("clicks"))
+    finished = bool(body.get("done", True))
+    set_image(pid, iid, done=finished)
+    log(pid, event="done" if finished else "todo", image=iid, seconds=body.get("seconds"), mode=body.get("mode"),
+        clicks=body.get("clicks"))
     return dict(ok=True)
 
 

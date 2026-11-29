@@ -188,6 +188,13 @@ with TestClient(main.app) as c:
     for _, p, _ in cases[:10]:
         c.post(f"/api/projects/{q}/images/{ids[p.name]}/done", json=dict(seconds=1, mode="manual"))
     assert c.get(f"/api/projects/{q}/loop").json()["ready_images"] == 10
+    # back to "to do" (Done pressed by mistake): out of the training set until it's marked done again
+    first_id = up[0]["id"]
+    c.post(f"/api/projects/{q}/images/{first_id}/done", json=dict(done=False))
+    assert not next(i for i in c.get(f"/api/projects/{q}").json()["images"] if i["id"] == first_id)["done"]
+    assert c.get(f"/api/projects/{q}/loop").json()["ready_images"] == 9
+    c.post(f"/api/projects/{q}/images/{first_id}/done", json=dict(seconds=1, mode="manual"))
+    assert c.get(f"/api/projects/{q}/loop").json()["ready_images"] == 10
     # a training that crashes (seen once: an access violation inside polars, which Ultralytics uses) fails that
     # training only: the app keeps answering, and training again works
     child, main.TRAIN_CHILD = main.TRAIN_CHILD, "import os; os._exit(5)"
