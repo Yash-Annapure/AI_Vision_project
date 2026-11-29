@@ -718,14 +718,7 @@ function Project({ pid }) {
               Upload images to start
             </button>
           )}
-          <div className="pair">
-            <button className="ghost" onClick={() => picker.current?.click()}>
-              Upload images
-            </button>
-            <button className="ghost" onClick={() => folder.current?.click()}>
-              Upload folder
-            </button>
-          </div>
+          {/* uploading lives in the Images tab's drop zone (drag, browse, choose a folder), right above the images */}
           <input ref={picker} type="file" multiple accept="image/*" hidden onChange={picked(`/projects/${pid}/images`, "images")} />
           {/* a whole folder with its subfolders (webkitdirectory: every current browser, MDN) */}
           <input ref={folder} type="file" webkitdirectory="" hidden onChange={picked(`/projects/${pid}/images`, "files from the folder")} />
