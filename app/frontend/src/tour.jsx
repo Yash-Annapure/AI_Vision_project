@@ -1,6 +1,7 @@
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 // Short tours, one per screen, showing how to get the best results (the numbers come from experiments/app-testbench).
 // Why this shape: up-front tutorials are mostly skipped and don't improve task success, help at the moment of need
@@ -83,7 +84,10 @@ export function Tour({ screen }) {
       <button className="tourbtn" onClick={go} aria-label={`Tour of ${t.name}`} data-tip="Show me around" title="Show me around">
         ?
       </button>
-      {offer && (
+      {/* into the body: the top bar's backdrop-filter makes it the box that position: fixed is measured from, which
+          pushed the offer above the screen on the projects pages */}
+      {offer &&
+        createPortal(
         <aside className="touroffer" aria-label="Tour">
           <b>New here?</b>
           <span>
@@ -103,8 +107,9 @@ export function Tour({ screen }) {
               No thanks
             </button>
           </div>
-        </aside>
-      )}
+        </aside>,
+          document.body,
+        )}
     </>
   );
 }
