@@ -21,7 +21,7 @@ All code, experiment notebooks, result files and figures are in the project repo
 
 ### 1.1 Task
 
-Training a segmentation model needs many images with exact outlines, and drawing them by hand is slow: a careful COCO polygon took about 79 seconds per object (Lin et al., 2014, as cited by Cheng et al., 2021). The task of this project is a tool that makes that work faster without making it worse: the person stays in charge of every outline and label, and the AI does the tedious part.
+Training a segmentation model needs many images with exact outlines, and drawing them by hand is slow: a careful COCO polygon took about 79 seconds per object (Lin et al., 2014, as cited by Cheng et al., 2021). The task of this project is a tool that makes that work faster without making it worse: the person stays in charge of every outline and label, and the AI does the slow part, tracing edges.
 
 The course brief asks for a general platform: any image domain, labels defined by the user per project, and AI assistance that still helps on new image types and new classes. The deliverables are the app (with a README and `docker compose up`), evaluation scripts, a demo video and one exported annotated dataset.
 
@@ -90,17 +90,15 @@ Every experiment's README holds its question, a prediction and a decision rule w
 
 ### 3.4 Timed test
 
-The timed test is built into the app (project page, Timed test tab), so it measures the real tool and not a simulation.
+The timed test is built into the app (project page, Timed test tab), so it measures the real tool rather than a simulation. One person annotates in both modes, on different images of the same set. Each image is annotated once, because a second pass over the same image would be faster from memory.
 
-- **Design:** one person annotates both modes on different images of the same set; each image is annotated once, because the second pass would be faster from memory.
-- **Order:** the images are shuffled and the modes run in ABBA order (forward, then reversed), with the largest block from 5 down to 1 that gives both modes the same number of images and the same average place. Steady practice and tiredness then fall on both modes alike (reverse counterbalancing; CASRAI). The everyday set runs in blocks of 5 (Manual, AI, AI, Manual; average place 11.6 and 11.0); the VisA set in blocks of 1 (6.5 and 6.5).
-- **Warm-up:** the first image of each mode is not timed.
-- **Clock:** active time only. A stretch of 30 seconds or more without mouse or keyboard input is dropped whole, as is time with the tab hidden, the way time trackers discard idle stretches.
-- **Rules:** one written rule per dataset, the same in both modes, shown in the annotator. Everyday photos follow COCO's style: every object the person can name of at least about 32 pixels, things and not surfaces, each object on its own, at most 10 alike in a group. VisA defects follow MVTec AD and VisA's style: every defect however small, pixel-exact. The level of detail is chosen per dataset on purpose, as the large datasets do: COCO labels every instance up to a crowd cap, KITTI does not score objects under 25 pixels, Cityscapes has a fine level (over 1.5 hours per image) and a coarse one (under 7 minutes).
-- **Settings:** the everyday project uses Whole objects (a first click keeps SAM's most confident mask); the VisA project uses Small details (the smallest mask, tuned on defects in layer 1).
-- **Report:** per mode, warm-ups left out: the total active time, the median seconds per object and per image with 95% bootstrap ranges, clicks per object, objects taken from AI suggestions and rejected suggestions. The speed-up is the median manual time divided by the median AI time.
-- **Accuracy:** afterwards, each saved outline is paired with at most one ground-truth object (best IoU first); an object counts as found at IoU 0.5 or more, and only objects the rule asks for count. Checked first on outlines copied from COCO itself: all 43 found, median IoU 0.97, which is the ceiling for the same polygon drawn twice.
-- **Recording:** the person stays silent; thinking aloud made tasks about 37% slower in Hertzum et al. (2009).
+The images are shuffled, and the modes run in ABBA order: forward, then reversed. The app picks the largest block, from 5 down to 1, that gives both modes the same number of images and the same average place in the sequence, so steady practice and tiredness fall on both modes alike (reverse counterbalancing; CASRAI). The everyday set runs in blocks of 5 (Manual, AI, AI, Manual), with average places of 11.6 and 11.0; the VisA set runs in blocks of 1, with 6.5 and 6.5. The first image of each mode is a warm-up and is not timed.
+
+The clock counts active time only. A stretch of 30 seconds or more without mouse or keyboard input is dropped whole, as is time with the tab hidden, the way time trackers discard idle stretches. The person stays silent during the test, since thinking aloud made tasks about 37% slower in Hertzum et al. (2009).
+
+Each dataset has one written rule, the same in both modes and shown in the annotator. The large datasets choose their level of detail on purpose: COCO labels every instance up to a crowd cap, KITTI does not score objects under 25 pixels, and Cityscapes has a fine level (over 1.5 hours per image) and a coarse one (under 7 minutes). The everyday photos follow COCO's style: every object the person can name of at least about 32 pixels, things rather than surfaces, each object on its own, and at most 10 alike in a group. The VisA defects follow the style of MVTec AD and VisA: every defect however small, pixel-exact. The everyday project uses the Whole objects setting, where a first click keeps SAM's most confident mask; the VisA project uses Small details, which keeps the smallest mask, as tuned on defects in layer 1.
+
+The report leaves the warm-ups out and gives, per mode, the total active time, the median seconds per object and per image with 95% bootstrap ranges, clicks per object, and how many objects were taken from AI suggestions or rejected. The speed-up is the median manual time divided by the median AI time. Accuracy is checked afterwards: each saved outline is paired with at most one ground-truth object, best IoU first, and an object counts as found at IoU 0.5 or more. Only objects the rule asks for count. On outlines copied from COCO itself, this check found all 43 at a median IoU of 0.97, which is the ceiling for the same polygon drawn twice.
 
 ## 4. Experiments
 
@@ -187,7 +185,7 @@ A test bench ran every feature through the app's own API on COCO photos, with pr
 
 | Feature | Result | Prediction |
 |---|---|---|
-| Click | IoU 0.61 / 0.79 / 0.85 after 1 / 3 / 5 clicks; large objects 0.58 to 0.91 | 0.67 / – / 0.82; right except large objects |
+| Click | IoU 0.61 / 0.79 / 0.85 after 1 / 3 / 5 clicks; large objects 0.58 to 0.91 | 0.67 after 1 and 0.82 after 5 clicks; right except large objects |
 | Box | 0.79 (small 0.73, large 0.86) | 0.80 |
 | Find my labels | 69% of medium and large objects found, 24% of small ones; 60% of finds right | 65% / 15%; 70% right |
 | Label suggestion | 85% of shown suggestions right | 85% |
@@ -252,7 +250,7 @@ Two defaults came from defects: the first-mask rule (smallest) and the new-label
 
 ### 7.3 The learning loop on small data
 
-The loop now works on 32 images with new label names, but 11 of 17 objects is not a reliable proposer, and it was measured on one pair of labels. It is a help for long projects, not a replacement for Find my labels on everyday images.
+The loop now works on 32 images with new label names, but 11 of 17 objects is not a reliable proposer, and it was measured on one pair of labels. It helps on long projects with specialised objects; on everyday images, Find my labels does more.
 
 ### 7.4 Limits of the timed test
 
@@ -321,7 +319,7 @@ The project delivers a general annotation platform where a click becomes an outl
 | 4.6 | `experiments/onnx-bench/README.md` |
 | 4.7 | `experiments/proposals-look/README.md`, `docs/app_notes.md` (Find everything) |
 | 4.8, 4.9, 5.4 | `experiments/app-testbench/README.md`, `results.md` |
-| 5.1–5.3 | `experiments/timed-test/results/` [TT-FILES] |
+| 5.1 to 5.3 | `experiments/timed-test/results/` [TT-FILES] |
 | 6 | `docs/app_notes.md`, `README.md` |
 
 ### C. Glossary
