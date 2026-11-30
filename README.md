@@ -2,7 +2,7 @@
 
 SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact outlines and labels, where AI models help while you work. Any images, your own labels per project, export to COCO or YOLO, split 70/20/10 into train / valid / test.
 
-> **Status (2026-11-29):** the app runs locally and with `docker compose up`, is tested end to end (`app/backend/test_app.py`), and every feature was measured on everyday photos through its own API (`experiments/app-testbench`). Still to come before the deadline (30 November 2026): the cross-domain check, the timed manual-vs-assisted test, the report and the demo video. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
+> **Status (2026-11-30):** the app runs locally and with `docker compose up`, is tested end to end (`app/backend/test_app.py`), and every feature was measured on everyday photos through its own API (`experiments/app-testbench`). The timed manual-vs-assisted test is built into the app; still to come before the deadline (30 November 2026): running it, the report and the demo video. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
 
 ## What the AI does
 
@@ -16,6 +16,8 @@ SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact
 | **Inspection (optional)** | Uploads images of normal items | Highlights areas that look different, shows the most similar normal image | PatchCore (WideResNet-50 features) |
 
 With AI assistance switched off, the same app offers manual polygon drawing only, so manual and assisted labelling can be compared with nothing else changed. Every action is logged for that comparison.
+
+**Timed test** (project page → Timed test tab): measures how much time the AI saves on your own images. The images still to do are shuffled and come in alternating blocks of 5, Manual (AI off) and AI assisted, so practice and tiredness affect both modes alike; the first image of each mode is an untimed warm-up. A clock in the annotator counts active time only: a stretch of 30 s or more without mouse or keyboard input is left out whole, as is time with the tab hidden. The test ends after the last image is marked done (or with Stop test), and the tab shows the report: per mode, the median seconds per object and per image with 95% bootstrap ranges, clicks per object and objects taken from AI suggestions, plus the speed-up. It downloads as Markdown and as per-image and per-object CSV files.
 
 ## Scope
 

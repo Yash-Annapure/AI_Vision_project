@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, imageUrl, typeColor } from "./api.js";
-import Annotator from "./Annotator.jsx";
+import Annotator, { remember } from "./Annotator.jsx";
 import { Tour } from "./tour.jsx";
 
 // Routes in the URL hash, so refresh and back work: #/ (projects), #/p/<project>, #/p/<project>/<image>
@@ -657,6 +657,149 @@ function Instructions({ pid, p, setP, setError }) {
   );
 }
 
+// The timed test of manual vs AI-assisted work (decided 2026-11-30, from how such tests are run): the same person,
+// different images, alternating blocks so practice and tiredness hit both modes; untimed warm-ups; active time only
+function TimedTest({ pid, p, setP, setError }) {
+  const t = p.test;
+  const [report, setReport] = useState(null);
+  useEffect(() => {
+    if (t?.status === "finished") api.get(`/projects/${pid}/test/report`).then(setReport).catch((e) => setError(e.message));
+  }, [t?.id, t?.status]);
+  // hand the project with its running test to the annotation screen, so its first moment already has the right mode
+  const open = (test, next) => {
+    const q = { ...p, test };
+    setP(q);
+    remember(pid, q);
+    go(pid, next);
+  };
+  const start = (first) =>
+    api
+      .post(`/projects/${pid}/test/start`, { first })
+      .then((x) => open(x, x.images[0].id))
+      .catch((e) => setError(e.message));
+  const stop = () =>
+    api
+      .post(`/projects/${pid}/test/stop`)
+      .then((x) => setP((y) => ({ ...y, test: x })))
+      .catch((e) => setError(e.message));
+  const done = new Set(p.images.filter((i) => i.done).map((i) => i.id));
+  const todo = p.images.length - done.size;
+  const running = t?.status === "running";
+  const next = running && t.images.find((i) => !done.has(i.id));
+  return (
+    <section className="two">
+      <div className="panel">
+        <h3>Timed test: manual vs AI-assisted</h3>
+        <p className="muted small">Measures how much time the AI saves on your own images. You annotate the images still to do; the app switches the AI off or on for each one and times you.</p>
+        <ul className="howto">
+          <li>
+            The images are shuffled and come in <b>blocks of 5</b> (smaller with under 10 images), alternating <b>Manual</b> (AI off, polygons only) and <b>AI assisted</b>, so practice and tiredness affect both
+            modes alike.
+          </li>
+          <li>
+            The first image of each mode is an untimed <b>warm-up</b>.
+          </li>
+          <li>
+            The clock counts <b>active time</b>: after 30 s without mouse or keyboard input it pauses and drops those 30 s, and a hidden tab doesn't count, so breaks are left out.
+          </li>
+          <li>
+            Annotate each image completely, then <b>Done</b> (N). The test ends by itself after the last image, and the report appears here.
+          </li>
+        </ul>
+        {running ? (
+          <div className="split">
+            <span>
+              {t.images.filter((i) => done.has(i.id)).length} of {t.images.length} test images done
+            </span>
+            <div className="pair">
+              <button className="primary" onClick={() => open(t, next.id)} disabled={!next}>
+                Continue test →
+              </button>
+              <button className="ghost" onClick={stop}>
+                Stop test
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <p className="muted small">
+              {todo < 4 ? `A test needs at least 4 images still to do (${todo} now): upload more, or mark done ones as to do.` : `Uses the ${plural(todo, "image")} still to do.`}
+              {t ? " A new test replaces this report: download it first." : ""}
+            </p>
+            <div className="pair">
+              <button className="primary" disabled={todo < 4} onClick={() => start("manual")}>
+                Manual first
+              </button>
+              <button className="ghost" disabled={todo < 4} onClick={() => start("ai")}>
+                AI assisted first
+              </button>
+            </div>
+            <p className="muted small">With several people, alternate which mode comes first.</p>
+          </div>
+        )}
+      </div>
+      {report && <TestReport pid={pid} r={report} />}
+    </section>
+  );
+}
+
+function TestReport({ pid, r }) {
+  const s = r.summary;
+  const cell = (v, c) => (v == null ? "–" : c ? `${v} (${c[0]}–${c[1]})` : v);
+  const rows = [
+    ["Timed images (warm-ups left out)", (m) => m.images],
+    ["Objects saved", (m) => m.objects],
+    ["Seconds per object, median (95% range)", (m) => cell(m.s_per_object, m.s_per_object_ci)],
+    ["Seconds per image, median (95% range)", (m) => cell(m.s_per_image, m.s_per_image_ci)],
+    ["Clicks per object", (m) => cell(m.clicks_per_object)],
+    ["Objects from accepted AI suggestions", (m) => m.from_ai],
+    ["AI suggestions rejected", (m) => m.rejected],
+    ["Idle seconds (not counted)", (m) => m.idle_s],
+  ];
+  return (
+    <div className="panel">
+      <h3>Report{r.test.stopped_early ? " (stopped early)" : ""}</h3>
+      <table className="report">
+        <thead>
+          <tr>
+            <th />
+            <th>Manual</th>
+            <th>AI assisted</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, f]) => (
+            <tr key={name}>
+              <td>{name}</td>
+              <td>{f(s.manual)}</td>
+              <td>{f(s.ai)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>
+        <b>Speed-up with AI:</b> {cell(s.speedup_per_object && `${s.speedup_per_object}×`, s.speedup_per_object_ci)} per object,{" "}
+        {cell(s.speedup_per_image && `${s.speedup_per_image}×`, s.speedup_per_image_ci)} per image
+      </p>
+      <p className="muted small">
+        Medians with 95% bootstrap ranges. One annotator: this shows the size of the effect on these images, not a general result. Objects from accepted AI suggestions were
+        checked by you but drawn by the AI.
+      </p>
+      <div className="pair">
+        <a className="ghost" href={`/api/projects/${pid}/test/report?format=md`}>
+          Report (.md)
+        </a>
+        <a className="ghost" href={`/api/projects/${pid}/test/report?format=images.csv`}>
+          Per image (.csv)
+        </a>
+        <a className="ghost" href={`/api/projects/${pid}/test/report?format=objects.csv`}>
+          Per object (.csv)
+        </a>
+      </div>
+    </div>
+  );
+}
+
 // Checks before exporting, so problems show up before training, not after (the idea of a "dataset health" view):
 // labels too rare to learn, lopsided label counts, labels never used, images with objects that aren't marked done
 function Health({ p }) {
@@ -704,6 +847,7 @@ const TABS = [
   ["images", "Images"],
   ["labels", "Labels"],
   ["loop", "Learning loop"],
+  ["test", "Timed test"],
   ["export", "Export"],
   ["settings", "Settings"],
 ];
@@ -711,7 +855,12 @@ const TABS = [
 function Project({ pid }) {
   const [p, setP] = useState(null);
   const [ai, setAi] = useState(aiMode(pid));
-  const [tab, setTab] = useState("images");
+  // a finished timed test opens this page on its report (the annotator leaves a note)
+  const [tab, setTab] = useState(() => {
+    const k = sessionStorage.getItem(`tab:${pid}`);
+    sessionStorage.removeItem(`tab:${pid}`);
+    return k || "images";
+  });
   const [filter, setFilter] = useState("all");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -921,6 +1070,7 @@ function Project({ pid }) {
       )}
       {tab === "labels" && <Labels pid={pid} p={p} setP={setP} setError={setError} />}
       {tab === "loop" && <Loop pid={pid} />}
+      {tab === "test" && <TimedTest pid={pid} p={p} setP={setP} setError={setError} />}
       {tab === "export" && (
         <section>
           <Health p={p} />

@@ -292,7 +292,7 @@ def project(pid: str):
     for a in anns:
         counts[a["type"]] = counts.get(a["type"], 0) + 1
     return dict(rjson(d / "project.json", {}), images=imgs, good=len(list((d / "good").iterdir())), layer2=l2,
-                annotations=len(anns), label_counts=counts)
+                annotations=len(anns), label_counts=counts, test=test_of(pid))  # test: the latest timed test, if any
 
 
 @app.post("/api/projects/{pid}/types")
@@ -400,7 +400,9 @@ def done(pid: str, iid: str, body: dict):
     finished = bool(body.get("done", True))
     set_image(pid, iid, done=finished)
     log(pid, event="done" if finished else "todo", image=iid, seconds=body.get("seconds"), mode=body.get("mode"),
-        clicks=body.get("clicks"))
+        clicks=body.get("clicks"), active=body.get("active"), wall=body.get("wall"), test=body.get("test"))
+    if finished:
+        end_test_if_complete(pid, iid)
     return dict(ok=True)
 
 
@@ -700,6 +702,8 @@ class Save(BaseModel):
     mode: str = "ai"
     clicks: int = 0
     seconds: float = 0
+    active: float | None = None  # active seconds on this object (idle pauses left out), for the timed test
+    test: str | None = None  # the timed test it belongs to, if any
 
 
 def shape_of(mask):
@@ -754,7 +758,7 @@ def save(pid: str, iid: str, s: Save):
     if s.mode not in SUGGESTED:  # accepting a proposal leaves an outline the person is drawing untouched
         end_outline(pid, iid)
     log(pid, event="save", image=iid, annotation=aid, type=name, suggested=s.suggested, preselected=s.preselected,
-        mode=s.mode, clicks=s.clicks, seconds=s.seconds, redrawn=bool(same))
+        mode=s.mode, clicks=s.clicks, seconds=s.seconds, redrawn=bool(same), active=s.active, test=s.test)
     return ann
 
 
@@ -1027,8 +1031,192 @@ def proposals(pid: str, iid: str):
 def reject_proposal(pid: str, iid: str, body: dict):
     image(pid, iid)
     log(pid, event="reject_proposal", image=iid, label=body.get("label"), score=body.get("score"),
-        mode=body.get("mode", "proposal"))
+        mode=body.get("mode", "proposal"), test=body.get("test"))
     return dict(ok=True)
+
+
+# ---------- timed test: manual vs AI-assisted ----------
+
+TEST_BLOCK, TEST_IDLE_S = 5, 30
+
+
+def test_of(pid):
+    return rjson(DATA / pid / "test.json", None)
+
+
+@app.post("/api/projects/{pid}/test/start")
+def test_start(pid: str, body: dict):
+    """A timed test of manual vs AI-assisted work on the project's to-do images (decided 2026-11-30, after a look at
+    how such tests are run): the images shuffled, then alternating blocks of 5 (Manual, AI, ... from `first`; smaller
+    blocks when there are fewer than 10 images, so both modes get images), the first image of each mode an untimed
+    warm-up. The page switches AI off or on per image and times active work (a stretch of 30 s or more without input
+    drops out whole, as does time with the tab hidden). It ends when the last test image is marked done, or with stop."""
+    d = pdir(pid)
+    running = test_of(pid)
+    if running and running["status"] == "running":
+        return running
+    todo = [i["id"] for i in rjson(d / "images.json", []) if not i.get("done")]
+    if len(todo) < 4:
+        raise HTTPException(400, f"a timed test needs at least 4 images still to do: a warm-up and a timed image per mode ({len(todo)} now)")
+    first = body.get("first") if body.get("first") in ("manual", "ai") else "manual"
+    other, tid = ("ai" if first == "manual" else "manual"), uuid.uuid4().hex[:8]
+    block = min(TEST_BLOCK, len(todo) // 2)
+    random.Random(tid).shuffle(todo)
+    imgs, seen = [], set()
+    for k, iid in enumerate(todo):
+        mode = first if (k // block) % 2 == 0 else other
+        imgs.append(dict(id=iid, mode=mode, block=k // block, warmup=mode not in seen))
+        seen.add(mode)
+    t = dict(id=tid, status="running", started=time.time(), first=first, block=block, idle=TEST_IDLE_S, images=imgs)
+    wjson(d / "test.json", t)
+    log(pid, event="test_start", test=tid, images=len(imgs), first=first, block=block)
+    return t
+
+
+@app.post("/api/projects/{pid}/test/stop")
+def test_stop(pid: str):
+    """End the running test early: the report covers the images done so far."""
+    d, t = pdir(pid), test_of(pid)
+    if not t or t["status"] != "running":
+        raise HTTPException(400, "no timed test is running")
+    t.update(status="finished", finished=time.time(), stopped_early=True)
+    wjson(d / "test.json", t)
+    log(pid, event="test_end", test=t["id"], early=True)
+    return t
+
+
+def end_test_if_complete(pid, iid):
+    """Called when an image is marked done: the test ends by itself once every test image is done."""
+    t = test_of(pid)
+    if not t or t["status"] != "running" or iid not in {i["id"] for i in t["images"]}:
+        return
+    done_ids = {i["id"] for i in rjson(DATA / pid / "images.json", []) if i.get("done")}
+    if all(i["id"] in done_ids for i in t["images"]):
+        t.update(status="finished", finished=time.time())
+        wjson(DATA / pid / "test.json", t)
+        log(pid, event="test_end", test=t["id"], early=False)
+
+
+def ci(vals, stat=np.median, n=2000):
+    """95% bootstrap interval of a statistic (resampling the values; a fixed seed so the report is reproducible)."""
+    if len(vals) < 2:
+        return None
+    a, rng = np.asarray(vals, float), np.random.default_rng(0)
+    s = [stat(rng.choice(a, len(a))) for _ in range(n)]
+    return [round(float(np.percentile(s, 2.5)), 2), round(float(np.percentile(s, 97.5)), 2)]
+
+
+def ratio_ci(a, b, n=2000):
+    """95% bootstrap interval of median(a) / median(b), each resampled on its own (two independent sets of objects)."""
+    if len(a) < 2 or len(b) < 2:
+        return None
+    a, b, rng = np.asarray(a, float), np.asarray(b, float), np.random.default_rng(0)
+    s = [np.median(rng.choice(a, len(a))) / max(np.median(rng.choice(b, len(b))), 1e-9) for _ in range(n)]
+    return [round(float(np.percentile(s, 2.5)), 2), round(float(np.percentile(s, 97.5)), 2)]
+
+
+def test_tables(pid, t):
+    """Per image and per object rows of a test, from the project's log (the page sends active seconds with each save
+    and each done)."""
+    lf = DATA / pid / "log.jsonl"
+    events = [json.loads(x) for x in lf.open(encoding="utf-8")] if lf.exists() else []
+    plan = {i["id"]: i for i in t["images"]}
+    mine = [e for e in events if e.get("test") == t["id"] and e.get("image") in plan]
+    images = {}
+    for e in (e for e in mine if e["event"] == "done"):
+        images[e["image"]] = e  # Done pressed twice: the last counts
+    objects = [e for e in mine if e["event"] == "save"]
+    rejected = [e for e in mine if e["event"] == "reject_proposal"]
+    rows_i = [dict(image=iid, mode=plan[iid]["mode"], block=plan[iid]["block"], warmup=plan[iid]["warmup"],
+                   active_s=round(e.get("active") or 0, 1), wall_s=round(e.get("wall") or 0, 1),
+                   idle_s=round(max(0, (e.get("wall") or 0) - (e.get("active") or 0)), 1), clicks=e.get("clicks") or 0,
+                   objects=sum(o["image"] == iid for o in objects), rejected=sum(r["image"] == iid for r in rejected))
+              for iid, e in images.items()]
+    rows_o = [dict(image=e["image"], mode=plan[e["image"]]["mode"], warmup=plan[e["image"]]["warmup"], label=e["type"],
+                   source=e["mode"], active_s=round(e.get("active") or 0, 2), clicks=e.get("clicks") or 0)
+              for e in objects if e["image"] in images]  # objects of images not finished don't count
+    return rows_i, rows_o
+
+
+def test_summary(t, rows_i, rows_o):
+    out = {}
+    for mode in ("manual", "ai"):
+        ims = [r for r in rows_i if r["mode"] == mode and not r["warmup"]]
+        obs = [r for r in rows_o if r["mode"] == mode and not r["warmup"]]
+        per_obj, per_img = [r["active_s"] for r in obs], [r["active_s"] for r in ims]
+        out[mode] = dict(images=len(ims), objects=len(obs),
+                         s_per_object=round(float(np.median(per_obj)), 2) if per_obj else None, s_per_object_ci=ci(per_obj),
+                         s_per_object_mean=round(float(np.mean(per_obj)), 2) if per_obj else None,
+                         s_per_image=round(float(np.median(per_img)), 1) if per_img else None, s_per_image_ci=ci(per_img),
+                         clicks_per_object=round(sum(r["clicks"] for r in obs) / len(obs), 1) if obs else None,
+                         from_ai=sum(r["source"] in SUGGESTED for r in obs),
+                         rejected=sum(r["rejected"] for r in ims), idle_s=round(sum(r["idle_s"] for r in ims), 1),
+                         warmup_images=sum(1 for r in rows_i if r["mode"] == mode and r["warmup"]))
+    m, a = ([r["active_s"] for r in rows_o if r["mode"] == k and not r["warmup"]] for k in ("manual", "ai"))
+    mi, ai_ = ([r["active_s"] for r in rows_i if r["mode"] == k and not r["warmup"]] for k in ("manual", "ai"))
+    speed = lambda x, y: round(float(np.median(x) / max(np.median(y), 1e-9)), 2) if x and y else None  # noqa: E731
+    out["speedup_per_object"], out["speedup_per_object_ci"] = speed(m, a), ratio_ci(m, a)
+    out["speedup_per_image"], out["speedup_per_image_ci"] = speed(mi, ai_), ratio_ci(mi, ai_)
+    return out
+
+
+def test_markdown(proj, t, s, rows_i):
+    def cell(v, c=None, unit=""):
+        return "–" if v is None else f"{v}{unit}" + (f" [{c[0]}–{c[1]}]" if c else "")
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(t["started"]))
+    lines = [f"# Timed test: {proj['name']}", "",
+             f"Started {when}; {len(t['images'])} images, shuffled, in alternating blocks of {t['block']} starting with "
+             f"{'Manual' if t['first'] == 'manual' else 'AI-assisted'}; the first image of each mode was an untimed warm-up. "
+             f"Active time: any stretch of {t['idle']} s or more without mouse or keyboard input was left out whole, as was time with the tab hidden."
+             + (" Stopped early: the report covers the images done by then." if t.get("stopped_early") else ""), "",
+             "| | Manual | AI-assisted |", "|---|---|---|"]
+    row = lambda name, f: lines.append(f"| {name} | {f(s['manual'])} | {f(s['ai'])} |")  # noqa: E731
+    row("Timed images (warm-up left out)", lambda m: cell(m["images"]))
+    row("Objects saved", lambda m: cell(m["objects"]))
+    row("Active seconds per object, median [95% CI]", lambda m: cell(m["s_per_object"], m["s_per_object_ci"]))
+    row("Active seconds per object, mean", lambda m: cell(m["s_per_object_mean"]))
+    row("Active seconds per image, median [95% CI]", lambda m: cell(m["s_per_image"], m["s_per_image_ci"]))
+    row("Clicks per object", lambda m: cell(m["clicks_per_object"]))
+    row("Objects from accepted AI suggestions", lambda m: cell(m["from_ai"]))
+    row("AI suggestions rejected", lambda m: cell(m["rejected"]))
+    row("Idle seconds (not counted)", lambda m: cell(m["idle_s"]))
+    lines += ["", f"**Speed-up, AI-assisted vs manual:** {cell(s['speedup_per_object'], s['speedup_per_object_ci'], '×')} per object, "
+              f"{cell(s['speedup_per_image'], s['speedup_per_image_ci'], '×')} per image (median ratio, 95% bootstrap interval).", "",
+              "Notes: one annotator, so this shows the size of the effect on these images, not a general result. Objects that came "
+              "from accepted AI suggestions were checked by the person but drawn by the AI; scoring the AI against them would be "
+              "circular. Time per object depends on how many objects each mode found: compare time per image too.", "",
+              "Per image:", "", "| image | mode | warm-up | active s | idle s | objects | clicks |", "|---|---|---|---|---|---|---|"]
+    lines += [f"| {r['image']} | {r['mode']} | {'yes' if r['warmup'] else ''} | {r['active_s']} | {r['idle_s']} | {r['objects']} | {r['clicks']} |"
+              for r in rows_i]
+    return "\n".join(lines) + "\n"
+
+
+@app.get("/api/projects/{pid}/test/report")
+def test_report(pid: str, format: str = "json"):
+    """The latest test's results: json (for the page), md (summary to download), images.csv / objects.csv (rows)."""
+    d, t = pdir(pid), test_of(pid)
+    if not t:
+        raise HTTPException(404, "no timed test yet")
+    proj = rjson(d / "project.json", {})
+    rows_i, rows_o = test_tables(pid, t)
+    s = test_summary(t, rows_i, rows_o)
+    stamp = time.strftime("%Y-%m-%d", time.localtime(t["started"]))
+    if format == "md":
+        return Response(test_markdown(proj, t, s, rows_i), media_type="text/markdown; charset=utf-8",
+                        headers=attachment(f"{proj['name']}_timed_test_{stamp}.md"))
+    if format in ("images.csv", "objects.csv"):
+        rows = rows_i if format == "images.csv" else rows_o
+        buf = io.StringIO()
+        if rows:
+            import csv
+            w = csv.DictWriter(buf, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers=attachment(f"{proj['name']}_timed_test_{stamp}_{format}"))
+    if format != "json":
+        raise HTTPException(400, "format must be json, md, images.csv or objects.csv")
+    return dict(test=t, summary=s, images=rows_i, objects=rows_o)
 
 
 FORMATS = ("coco", "yolo-seg", "yolo-det")
@@ -1154,7 +1342,7 @@ def export(pid: str, format: str = "coco"):
 
 # ---------- backup and restore ----------
 
-BACKUP_FILES = ("project.json", "images.json", "annotations.json", "log.jsonl")
+BACKUP_FILES = ("project.json", "images.json", "annotations.json", "log.jsonl", "test.json")
 BACKUP_DIRS = ("images", "masks", "emb", "good")
 
 

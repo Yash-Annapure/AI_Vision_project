@@ -108,6 +108,37 @@ with TestClient(main.app) as c:
     assert all(p["label"] == "Car" or p["label"] in real for p in got) and not {"remove", "sky", "magic"} & {p["label"] for p in got}
     c.delete(f"/api/projects/{fe}")
     main.current.clear()
+    # timed test: the to-do images shuffled into alternating blocks (fewer than 10: blocks of half), the first image of
+    # each mode a warm-up; active seconds sent with each save and done; it ends by itself after the last test image;
+    # the report leaves the warm-ups out and gives medians, a speed-up, and md / csv downloads
+    tt = c.post("/api/projects", json=dict(name="timed test", types=["dot"])).json()["id"]
+    pics = []
+    for k in range(6):
+        b = io.BytesIO()
+        main.Image.new("RGB", (60, 40), (40 * k, 200 - 30 * k, 90)).save(b, "PNG")
+        pics.append(("files", (f"p{k}.png", b.getvalue(), "image/png")))
+    c.post(f"/api/projects/{tt}/images", files=pics)
+    assert c.post(f"/api/projects/{tt}/test/stop").status_code == 400  # nothing running
+    plan = c.post(f"/api/projects/{tt}/test/start", json=dict(first="ai")).json()
+    modes = [i["mode"] for i in plan["images"]]
+    assert plan["block"] == 3 and modes == ["ai"] * 3 + ["manual"] * 3 and [i["warmup"] for i in plan["images"]] == [True, False, False, True, False, False]
+    assert c.get(f"/api/projects/{tt}").json()["test"]["status"] == "running"
+    square = [[[5, 5], [30, 5], [30, 30], [5, 30]]]
+    for k, i in enumerate(plan["images"]):
+        per_obj = 4.0 if i["mode"] == "ai" else 10.0
+        c.post(f"/api/projects/{tt}/images/{i['id']}/annotations", json=dict(type="dot", polygons=square, mode="manual",
+               clicks=2, active=per_obj, test=plan["id"]))
+        c.post(f"/api/projects/{tt}/images/{i['id']}/done", json=dict(active=per_obj + 1, wall=per_obj + 6, mode=i["mode"], test=plan["id"]))
+        assert c.get(f"/api/projects/{tt}").json()["test"]["status"] == ("finished" if k == 5 else "running")
+    rep = c.get(f"/api/projects/{tt}/test/report").json()["summary"]
+    assert rep["ai"]["images"] == 2 and rep["manual"]["images"] == 2 and rep["ai"]["warmup_images"] == 1
+    assert rep["ai"]["s_per_object"] == 4.0 and rep["manual"]["s_per_object"] == 10.0 and rep["speedup_per_object"] == 2.5
+    assert rep["manual"]["idle_s"] == 10.0  # 2 timed images x (16 wall - 11 active)
+    md = c.get(f"/api/projects/{tt}/test/report?format=md")
+    assert md.status_code == 200 and "Speed-up" in md.text and "warm-up" in md.text
+    assert c.get(f"/api/projects/{tt}/test/report?format=objects.csv").text.startswith("image,mode,warmup")
+    assert c.post(f"/api/projects/{tt}/test/start", json={}).status_code == 400  # every image done: nothing left to test
+    c.delete(f"/api/projects/{tt}")
     # the sample project: 5 street photos with labels and instructions, ready to try
     s = c.post("/api/projects/sample").json()
     assert s["name"] == "Sample: street scenes" and len(s["images"]) == 5 and "car" in s["types"] and s["instructions"]

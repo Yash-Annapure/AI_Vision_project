@@ -37,6 +37,21 @@ const Icon = ({ k }) => (
 );
 const lastProject = {}; // project data per id, kept between images: paging shows the next image at once, no Loading page
 const carried = { text: "" }; // a notice for the next image's screen (Done moves on, and the screen is a new one)
+// the project page hands a project (with its running timed test) to this screen before opening it
+export const remember = (pid, p) => (lastProject[pid] = p);
+
+// the timed test's chip in the header: which test image, which mode, the active time on this image
+function TestClock({ test, slot, ms, paused }) {
+  const k = test.images.findIndex((i) => i.id === slot.id) + 1;
+  const s = Math.floor(ms / 1000);
+  return (
+    <div className={`testclock ${slot.mode}`} role="timer" title={`Timed test: ${slot.mode === "ai" ? "AI assistance on" : "AI off, manual drawing"} for this image${slot.warmup ? "; a warm-up, not counted" : ""}. The clock counts active time: after ${test.idle} s without input it pauses and drops those ${test.idle} s; a hidden tab doesn't count.`}>
+      Timed test · {k} of {test.images.length} · <b>{slot.mode === "ai" ? "AI assisted" : "Manual"}</b>
+      {slot.warmup && " · warm-up"} · {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+      {paused && " · paused"}
+    </div>
+  );
+}
 // the shortcut list in the side panel (folded away; the keys themselves are handled in the keydown listener below)
 const KEYS = [
   [["Enter"], "save"],
@@ -125,13 +140,21 @@ const numbered = (names) => {
 };
 
 export default function Annotator({ pid, iid }) {
-  const ai = aiMode(pid);
   const [project, setProject] = useState(() => lastProject[pid] || null); // drawn at once from the last image's data, refreshed below
+  // a running timed test decides AI off or on for each of its images (the project page hands the test to this screen
+  // before it opens, so the right mode holds from the first moment); other images follow the project's setting
+  const test = project?.test?.status === "running" ? project.test : null;
+  const slot = test?.images.find((i) => i.id === iid) || null;
+  const ai = slot ? slot.mode === "ai" : aiMode(pid);
   const [anns, setAnns] = useState([]);
   const [outline, setOutline] = useState(EMPTY); // layer 1's outline of the object being annotated
   const [poly, setPoly] = useState([]); // manual polygon (AI off, or the polygon tool)
   const [closed, setClosed] = useState(false);
   const [tool, setTool] = useState(ai ? "click" : "polygon");
+  // opened straight from a link, the test's mode is known only once the project loads: drop an AI tool picked before
+  useEffect(() => {
+    if (!ai && TOOLS.find((t) => t[0] === tool)?.[4]) setTool("polygon");
+  }, [ai]);
   const [sugg, setSugg] = useState(null); // layer 3: { ranked, preselect }
   const [type, setType] = useState("");
   const [l2, setL2] = useState(null); // layer 2: { ready, flagged, glow, golden } or { ready: false, status }
@@ -173,6 +196,43 @@ export default function Annotator({ pid, iid }) {
   const picked = useRef(false); // the person chose a type themselves: later suggestions don't overwrite it
   const asked = useRef(0); // ignore suggestions that arrive after a newer request
   const t = useRef({ opened: Date.now(), last: Date.now(), clicks: 0, total: 0 });
+  // active time (timed test): visible-tab time since the last mouse or keyboard input waits in `pend`; the next input
+  // adds it, and `idle` seconds (30) without input drop it whole, as Toggl's idle detection discards the idle stretch,
+  // so a break or another tab doesn't count, while a short wait for the AI does
+  const idleMs = (test?.idle || 30) * 1000;
+  const act = useRef({ ms: 0, pend: 0, input: Date.now(), tick: Date.now(), atSave: 0 });
+  const commit = () => {
+    act.current.ms += act.current.pend;
+    act.current.pend = 0;
+  };
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const poke = () => {
+      commit();
+      act.current.input = Date.now();
+    };
+    const kinds = ["pointerdown", "pointermove", "keydown", "wheel"];
+    kinds.forEach((k) => window.addEventListener(k, poke, { passive: true }));
+    const clock = setInterval(() => {
+      const a = act.current;
+      const now = Date.now();
+      if (document.visibilityState === "visible") a.pend += now - a.tick;
+      if (now - a.input >= idleMs) a.pend = 0;
+      a.tick = now;
+      if (slot) setTick((x) => x + 1); // the timer on screen
+    }, 1000);
+    return () => {
+      kinds.forEach((k) => window.removeEventListener(k, poke));
+      clearInterval(clock);
+    };
+  }, [idleMs, !!slot]);
+  const activeSince = () => {
+    commit(); // a save or Done follows an input, so the time waiting in pend was work
+    const s = (act.current.ms - act.current.atSave) / 1000;
+    act.current.atSave = act.current.ms;
+    return s;
+  };
+  const inTest = slot ? test.id : undefined; // sent with saves, rejects and Done, so the report finds them
   const img = project?.images.find((i) => i.id === iid);
   const base = `/projects/${pid}/images/${iid}`;
   const [hot, setHot] = useState(null); // the list row under the mouse: "a<id>" saved, "p<j>" proposed
@@ -395,6 +455,7 @@ export default function Annotator({ pid, iid }) {
     call("Saving…", async () => {
       const now = Date.now();
       const secs = (now - t.current.last) / 1000 / (pending.length + (shape ? 1 : 0)); // time shared between the objects
+      const active = activeSince() / (pending.length + (shape ? 1 : 0)); // active time, shared the same way
       const top = sugg?.ranked?.[0];
       const saved = [];
       if (shape) // first: saving any object ends the server's current outline
@@ -407,10 +468,12 @@ export default function Annotator({ pid, iid }) {
             mode: ai && !closed ? "ai" : "manual", // a polygon drawn by hand is manual even with AI on (the comparison reads this)
             clicks: t.current.clicks,
             seconds: secs,
+            active,
+            test: inTest,
           })
         );
       // the waiting boxes get the same label; the suggestion was made for the current object only, so none is logged for them
-      for (const polygons of pending) saved.push(await api.post(`${base}/annotations`, { type, polygons, mode: "ai", clicks: 1, seconds: secs }));
+      for (const polygons of pending) saved.push(await api.post(`${base}/annotations`, { type, polygons, mode: "ai", clicks: 1, seconds: secs, active, test: inTest }));
       t.current.last = now;
       keepSaved(saved);
       const redrawn = saved.filter((a) => a.redrawn);
@@ -455,8 +518,17 @@ export default function Annotator({ pid, iid }) {
   const mark = (finished) => setProject((x) => ({ ...x, images: x.images.map((i) => (i.id === iid ? { ...i, done: finished } : i)) }));
   const done = () =>
     leave(() => call("…", async () => {
-      await api.post(`${base}/done`, { seconds: (Date.now() - t.current.opened) / 1000, mode: ai ? "ai" : "manual", clicks: t.current.total });
+      const wall = (Date.now() - t.current.opened) / 1000;
+      commit();
+      await api.post(`${base}/done`, { seconds: wall, wall, active: act.current.ms / 1000, mode: ai ? "ai" : "manual", clicks: t.current.total, test: inTest });
       mark(true); // carried to the next image's screen, so Previous shows this one as done at once
+      if (slot) {
+        // in a timed test: its next image not done yet; after the last one, the project page with the test's report
+        const after = test.images.find((i) => i.id !== iid && !project.images.find((x) => x.id === i.id)?.done);
+        carried.text = after ? `✓ Image ${position} done and saved` : "";
+        if (!after) sessionStorage.setItem(`tab:${pid}`, "test");
+        return go(pid, after?.id);
+      }
       const n = neighbour(1);
       carried.text = n ? `✓ Image ${position} done and saved` : "";
       go(pid, n?.id);
@@ -483,6 +555,8 @@ export default function Annotator({ pid, iid }) {
         mode: p.mode || "proposal",
         clicks: 1,
         seconds: (now - t.current.last) / 1000,
+        active: activeSince(),
+        test: inTest,
       });
     } catch (e) {
       if (!e.message.startsWith("already saved as")) throw e;
@@ -504,7 +578,7 @@ export default function Annotator({ pid, iid }) {
     });
   const reject = (p) => {
     t.current.total++;
-    api.post(`${base}/proposals/reject`, { label: p.label, score: p.score, mode: p.mode }).catch(() => {});
+    api.post(`${base}/proposals/reject`, { label: p.label, score: p.score, mode: p.mode, test: inTest }).catch(() => {});
     setProposed((x) => x.filter((q) => q !== p));
   };
   // on request: objects found from the project's label names (the model loads the first time, then a few seconds)
@@ -667,6 +741,7 @@ export default function Annotator({ pid, iid }) {
         <span className="muted">
           Image {position} of {project.images.length} · {img.name}
         </span>
+        {slot && <TestClock test={test} slot={slot} ms={act.current.ms + act.current.pend} paused={Date.now() - act.current.input >= idleMs || document.visibilityState !== "visible"} />}
         <span className={error ? "error" : "muted"} title={error || notice?.text || ""}>
           {error ||
             busy ||

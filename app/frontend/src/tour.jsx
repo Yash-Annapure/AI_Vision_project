@@ -22,6 +22,7 @@ export const TOURS = {
       ["[data-tour=drop]", "Add images", "Drop images or a whole folder here, or browse. Images already in the project are left out, so adding a folder again only adds what's new."],
       ["[data-tour=settings]", "Write instructions first", "In <b>Settings</b>: what counts as each label and how to handle unclear cases (e.g. “car: include the mirrors”). They're shown while annotating and go into the export, so everyone labels the same way."],
       ["[data-tour=start]", "Start annotating", "Opens the first image that isn't done yet."],
+      ["[data-tour=test]", "How much time does the AI save? (optional)", "The <b>Timed test</b> times you on the images still to do, with the AI off and on in turns, and ends with a report to download."],
       ["[data-tour=export]", "When every image is done", "Export the dataset (COCO or YOLO, split 70/20/10), or back up the whole project. Everything is saved as you work: there's nothing to save by hand."],
     ],
   },
