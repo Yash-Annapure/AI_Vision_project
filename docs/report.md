@@ -309,7 +309,13 @@ Per-project calibration of the new-label threshold; "find similar" from one exam
 
 ### 7.7 Reflection
 
-[REFLECTION: in your own words; drafted from the vibe-wise log, for you to edit.] The idea that shaped the project most came early: instead of asking the AI to find defects on its own, the person points at the defect and the AI outlines it. That is promptable segmentation, and it sidesteps the domain shift I had noticed, that a model built for one product misreads another. The second lesson was about evaluation. Writing the rule before the result kept me honest when results went against my predictions, and twice a review before a run caught a design that would have looked better than real use (a fixed set of labelled examples per type, which led to the replayed work queue). The third was about scope: when the brief changed four days before the deadline, the parts that survived were the ones that assumed nothing about the data. If I started again, I would test on two kinds of images from the first week.
+The idea that shaped the whole project came in the first week. I had noticed that a model built for one product misreads another: it is not broken, it was just not built for that. So instead of asking the AI to find defects on its own, I wanted the person to point at the defect and the AI to outline it. That turned out to have a name, promptable segmentation, and SAM was built for exactly that.
+
+Writing the rule before each result was harder than I expected, mostly because I was often wrong. My first prediction for the click models was far too optimistic, and the written rule kept me from quietly moving the goalposts. The reviews before a run mattered just as much. Before the label-suggestion experiment I noticed that handing the model a fixed number of labelled examples per type is not how anyone actually works, and that became the replayed work queue.
+
+The change of scope three days before the deadline was stressful, but it showed which parts were solid: the ones that assumed nothing about the data. The timed test then went wrong twice before it went right. My first defect run happened without the test running at all, and the second set came from the products we had tuned the zoom and first-click settings on. I only caught that by asking whether it was leakage. My own notes listed leakage as something I needed to work on, so I am glad that catch came from me. The results surprised me too: the AI saved the most time on everyday photos, while on small defects it saved no time but gave closer outlines with fewer clicks.
+
+If I started again, I would test on two kinds of images from the first week and keep the held-out products for the final timed test from day one. I would also run that test with more than one person, so the result says something about people in general and not only about me.
 
 ## 8. Conclusion
 
