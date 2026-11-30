@@ -15,7 +15,16 @@ A timed test inside the app compares manual drawing with AI assistance on the sa
 
 ## Code, data and model availability
 
-All code, experiment notebooks, result files and figures are in the project repository (`github.com/Yash-Annapure/AI_Vision_project`, private; access on request). `docker compose up` starts the app on any machine (CPU); a second compose file adds an NVIDIA GPU. The app's end-to-end test is `app/backend/test_app.py`. Data: VisA (Zou et al., 2022; CC BY 4.0) is downloaded by `python experiments/layer1-head-to-head/run.py fetch`; the everyday photos are from COCO val2017 (Lin et al., 2014). Models are downloaded on first use: SAM 2.1 tiny (Apache 2.0), DINOv2 ViT-S/14 (Apache 2.0), Grounding DINO tiny (Apache 2.0), YOLOE-26s and YOLO26n-seg (Ultralytics, AGPL-3.0). Appendix B lists the file behind every number in this report.
+1. **Source code (GitHub):** https://github.com/Yash-Annapure/AI_Vision_project. The app (`app/`), every experiment with its notebook, rule and results (`experiments/`), and this report (`docs/`). `docker compose up` starts the app on any machine (CPU); a second compose file adds an NVIDIA GPU. The end-to-end test is `app/backend/test_app.py`, and Appendix B lists the file behind every number in this report.
+2. **Annotated datasets (Hugging Face):** https://huggingface.co/datasets/YashAnnapure/ai-vision-annotation-timed-test, the two datasets annotated in the timed test, in COCO format: 20 everyday photos (58 objects, 43 labels) and 10 held-out VisA defect images (12 defects). The same files are in the repository under `dataset/`, with the source images and each image's licence under `data/timed_test/`.
+3. **Models (Hugging Face):** no model was trained for release. The learning loop trains a detector inside each project on that project's own labels, so there is nothing general to publish. The app uses these pretrained models, downloaded on first use:
+    - SAM 2.1 tiny (outlines): https://huggingface.co/facebook/sam2.1-hiera-tiny (Apache 2.0)
+    - DINOv2 ViT-S/14 (label suggestions): https://huggingface.co/timm/vit_small_patch14_dinov2.lvd142m (Apache 2.0)
+    - Grounding DINO tiny (Find my labels): https://huggingface.co/IDEA-Research/grounding-dino-tiny (Apache 2.0)
+    - YOLOE-26s prompt-free (Find everything) and YOLO26n-seg (learning loop): Ultralytics, https://docs.ultralytics.com/models/yoloe/ and https://docs.ultralytics.com/models/yolo26/ (AGPL-3.0)
+    - WideResNet-50 (optional inspection, PatchCore): https://huggingface.co/timm/wide_resnet50_2.tv_in1k (BSD)
+
+Data used in the experiments: VisA (Zou et al., 2022; CC BY 4.0), downloaded by `python experiments/layer1-head-to-head/run.py fetch`, and COCO val2017 (Lin et al., 2014).
 
 ## 1. Introduction
 
