@@ -450,9 +450,12 @@ export default function Annotator({ pid, iid }) {
   };
 
   const shape = closed ? poly.length >= 3 : outline.polygons.length > 0;
-  const save = () => {
+  // the label: one passed in, else the chosen one, else a name typed in New label but not added yet (asked 2026-11-30:
+  // typing a new name and pressing Save said "Choose a label"); the server adds a new name to the project when it saves
+  const save = (label) => {
+    const name = (typeof label === "string" && label) || type || newType.trim();
     if (!shape && !pending.length) return setError(closed || tool !== "polygon" ? "Outline an object first" : "Close the shape first (click its first point)");
-    if (!type) return setError("Choose a label");
+    if (!name) return setError("Choose a label, or type a new one");
     call("Saving…", async () => {
       const now = Date.now();
       const secs = (now - t.current.last) / 1000 / (pending.length + (shape ? 1 : 0)); // time shared between the objects
@@ -462,7 +465,7 @@ export default function Annotator({ pid, iid }) {
       if (shape) // first: saving any object ends the server's current outline
         saved.push(
           await api.post(`${base}/annotations`, {
-            type,
+            type: name,
             polygons: closed ? [poly] : null,
             suggested: top && top.score != null ? top.type : null,
             preselected: sugg?.preselect || null,
@@ -474,13 +477,14 @@ export default function Annotator({ pid, iid }) {
           })
         );
       // the waiting boxes get the same label; the suggestion was made for the current object only, so none is logged for them
-      for (const polygons of pending) saved.push(await api.post(`${base}/annotations`, { type, polygons, mode: "ai", clicks: 1, seconds: secs, active, test: inTest }));
+      for (const polygons of pending) saved.push(await api.post(`${base}/annotations`, { type: name, polygons, mode: "ai", clicks: 1, seconds: secs, active, test: inTest }));
       t.current.last = now;
       keepSaved(saved);
       const redrawn = saved.filter((a) => a.redrawn);
       if (redrawn.length) tell(`Redrawn ${redrawn.map((a) => `${a.type} ${a.num}`).join(", ")}: the new outline replaced the saved one`, true);
       else tell(`✓ Saved ${saved.map((a) => `${a.type} ${a.num}`).join(", ")}`); // it is on disk now: nothing to save by hand
-      if (!project.types.includes(type)) setProject((p) => ({ ...p, types: [...p.types, type] }));
+      if (!project.types.includes(name)) setProject((p) => ({ ...p, types: [...p.types, name] }));
+      if (name === newType.trim()) setNewType("");
       reset();
     });
   };
@@ -612,14 +616,21 @@ export default function Annotator({ pid, iid }) {
       .then(() => tell(`Deleted ${name}`, true))
       .catch((e) => setError(e.message));
 
+  // Enter in New label: with an object waiting, it is saved with the new name at once; otherwise the name is added and
+  // chosen; an empty field saves, as Enter does everywhere else
   const addType = async (e) => {
     e.preventDefault();
-    if (!newType.trim()) return;
-    const p = await api.post(`/projects/${pid}/types`, { name: newType });
-    setProject((x) => ({ ...x, types: p.types }));
-    setType(newType.trim());
-    picked.current = true;
-    setNewType("");
+    const name = newType.trim();
+    if (!name || shape || pending.length) return save(name || undefined);
+    try {
+      const p = await api.post(`/projects/${pid}/types`, { name });
+      setProject((x) => ({ ...x, types: p.types }));
+      setType(name);
+      picked.current = true;
+      setNewType("");
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   // the suggestion's ranking first, then any label it doesn't know yet (added since it was made)
@@ -1022,7 +1033,7 @@ export default function Annotator({ pid, iid }) {
             <form onSubmit={addType} className="newtype">
               <input value={newType} onChange={(e) => setNewType(e.target.value)} placeholder="New label…" />
             </form>
-            <button className="primary wide" onClick={save} disabled={!!busy}>
+            <button className="primary wide" onClick={() => save()} disabled={!!busy}>
               Save (Enter)
             </button>
             {pending.length > 0 && <p className="note">{pending.length + (shape ? 1 : 0)} objects get this label when you save · Undo steps back one</p>}
