@@ -4,7 +4,7 @@ The app's Timed test tab (project page) times one person annotating the same kin
 
 ## The photos (picked 2026-11-30)
 
-60 everyday photos (COCO val2017, chosen by the user, `data/timed_test/everyday_60`, git-ignored) were cut to 30, since all 60 would take too long (asked: "can we do maybe 30? can you curate it so that we have a diverse photos not repetative?"). `pick.py` does it; `photos.json` lists the 30 with their COCO objects and categories, and what was left out and why.
+60 everyday photos (COCO val2017, chosen by the user; in the repository as `data/timed_test/everyday_60.zip`, with the timed sets `everyday_20/` and `visa_10_heldout/` and each photo's licence in `data/timed_test/CREDITS.md`) were cut to 30, since all 60 would take too long (asked: "can we do maybe 30? can you curate it so that we have a diverse photos not repetative?"). `pick.py` does it; `photos.json` lists the 30 with their COCO objects and categories, and what was left out and why.
 
 1. **Left out first (8):** photos that would decide the test's time on their own: 2 COCO crowd photos (13 skiers; a room with 13 bottles and 7 chairs), 4 with more than 12 objects (13 to 23), and 2 with nothing of at least 32 × 32 px to outline.
 2. **Picked from the other 52:** each next photo adds the most COCO categories not yet in the set; ties go to the photo least like any picked one by look (DINOv2 features of the whole photo, the app's own label model).
