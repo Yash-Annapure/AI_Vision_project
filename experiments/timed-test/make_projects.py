@@ -1,8 +1,9 @@
 """Create the two timed-test projects in the running app (http://127.0.0.1:8000), each with its rule written into the
 project instructions (one rule per dataset, the same with AI on or off; decided 2026-11-30):
 everyday photos: COCO-style, Whole objects; VisA defects: MVTec/VisA-style, Small details.
-Run: python experiments/timed-test/make_projects.py (repo root, app running)
+Run: python experiments/timed-test/make_projects.py [everyday_20 | visa_10] (repo root, app running; names pick which)
 """
+import sys
 from pathlib import Path
 
 import requests
@@ -10,7 +11,7 @@ import requests
 base = "http://127.0.0.1:8000/api"
 data = Path(__file__).resolve().parents[2] / "data" / "timed_test"
 PROJECTS = [
-    ("Timed test: everyday photos", "everyday_30", [], "whole",
+    ("Timed test: everyday photos", "everyday_20", [], "whole",
      "Rule for this test (COCO-style; the same on every image, AI on or off):\n"
      "- Outline every object you can name that is at least about 32 px across (a thumbnail at 100% zoom). Skip smaller ones.\n"
      "- Things, not surfaces: skip sky, road, grass, wall, water, floor.\n"
@@ -27,7 +28,7 @@ PROJECTS = [
      "- With AI on: the Find buttons don't find defects (tested, experiments/proposals-look): use Click or Box.\n"
      "- When every defect is saved: Done (N)."),
 ]
-for name, folder, labels, detail, rule in PROJECTS:
+for name, folder, labels, detail, rule in [p for p in PROJECTS if p[1] in sys.argv[1:] or len(sys.argv) == 1]:
     pid = requests.post(f"{base}/projects", json=dict(name=name, types=labels, detail=detail)).json()["id"]
     requests.post(f"{base}/projects/{pid}/instructions", json=dict(text=rule)).raise_for_status()
     files = sorted((data / folder).glob("*.*"))

@@ -94,3 +94,21 @@ out.mkdir(parents=True)
 for n in picked:
     shutil.copy2(src / n, out / n)
 print("copied to", out)
+
+# cut to 20 (asked 2026-11-30: the manual half of 30 would take too long): from the 30, the most new categories per
+# object to outline (32 px or more), ties to fewer objects; compared: most new categories (44, 67 objects), fewest
+# objects (33 categories, 52 objects); this keeps 44 categories with 65 objects
+photos, chosen, seen = [dict(file=n, **info[n]) for n in picked], [], set()
+while len(chosen) < 20:
+    p = max((p for p in photos if p not in chosen), key=lambda p: (len(set(p["cats"]) - seen) / p["big"], -p["big"]))
+    chosen.append(p)
+    seen |= set(p["cats"])
+print(f"the 20: {len(seen)} categories, {sum(p['objects'] for p in chosen)} objects ({sum(p['big'] for p in chosen)} of 32 px or more)")
+json.dump(dict(rule="the 30 cut to 20: most new categories per object of 32 px or more, ties to fewer objects", photos=sorted(chosen, key=lambda p: p["file"])),
+          open(Path(__file__).parent / "photos_20.json", "w"), indent=1)
+out20 = out.parent / "everyday_20"
+shutil.rmtree(out20, ignore_errors=True)
+out20.mkdir()
+for p in chosen:
+    shutil.copy2(src / p["file"], out20 / p["file"])
+print("copied to", out20)

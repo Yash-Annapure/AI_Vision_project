@@ -17,7 +17,15 @@ The app's Timed test tab (project page) times one person annotating the same kin
 
 Predictions, written before each run: by look about 48 categories against about 44 at random (got 42 against 40: barely better than random, since it favours plain, odd-looking photos); by content about 50 categories with more objects, about 150 (got 52 and 162). The 0.8 look-alike line was set before the run; it turned out to separate only one pair in all 60 (two tennis players, 0.85), so 0.7 was added after seeing the closest pairs (two stop signs, two bathrooms, two baseball scenes); neither picked set has a pair above it.
 
-Run: `python experiments/timed-test/pick.py` (repo root, the app's `.venv`; `--look` copies the look-only set instead). It needs `data/coco/annotations_trainval2017.zip`.
+**Cut to 20** (asked: "for the manual annotation reduce the pictures to like 20 please or its gonna take way too long"): 20 photos give 10 manual images instead of 15. From the 30, each next photo adds the most new categories per object to outline (32 px or more), ties to fewer objects (`photos_20.json`, `data/timed_test/everyday_20`):
+
+| 20 of the 30 | Categories (of 52) | Objects of 32 px or more (all) | Busiest photo |
+|---|---|---|---|
+| **New categories per object (used)** | **44** | **65** (94) | 7 |
+| Most new categories | 44 | 67 (97) | 9 |
+| Fewest objects | 33 | 52 (74) | 5 |
+
+Run: `python experiments/timed-test/pick.py` (repo root, the app's `.venv`; `--look` copies the look-only set instead; writes the 30 and the 20). It needs `data/coco/annotations_trainval2017.zip`.
 
 ## One rule per dataset (decided 2026-11-30)
 
@@ -25,7 +33,7 @@ Asked: "i was thinking i'll outlne as much as possible or whats the standard sho
 
 | Project | Setting | Rule (shortened) | Images |
 |---|---|---|---|
-| Timed test: everyday photos | Whole objects, no preset labels | Every object you can name of at least ~32 px; things, not surfaces; each object on its own, at most 10 alike; visible part of hidden objects | the 30 above |
+| Timed test: everyday photos | Whole objects, no preset labels | Every object you can name of at least ~32 px; things, not surfaces; each object on its own, at most 10 alike; visible part of hidden objects | 20 of the 30 above (see below) |
 | Timed test: VisA defects (small details) | Small details, label "defect" | Every defect however small, pixel-exact, zoom in; separate defects separate; the Find buttons don't find defects | 10, one per product (`pick_visa.py`, `visa.json`): the image with 1–3 defect regions whose total area is closest to the product's median; 20 regions, 48 to 10,161 px |
 
 ## Predictions (written before the test)
