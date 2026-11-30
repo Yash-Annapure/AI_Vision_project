@@ -1,9 +1,10 @@
 """Pick 30 varied photos for the timed test from the 60 everyday photos (COCO val2017) in data/timed_test/everyday_60.
 
 Left out first (they would decide the test's time on their own): COCO crowd photos, photos with more than 12 objects,
-and photos with no object of at least 32 x 32 px (nothing worth outlining). Then the most different photos by look:
-DINOv2 features of the whole photo (the app's own layer 3 model), farthest-point picking from the most typical photo.
-Check: categories covered and look-alike pairs, against 2,000 random sets of 30 from the same photos.
+and photos with no object of at least 32 x 32 px (nothing worth outlining). Then, one at a time, the photo that adds
+the most COCO categories not yet in the set; ties go to the photo least like any picked one by look (DINOv2 features of
+the whole photo, the app's own layer 3 model). Compared: picking by look alone (farthest-point, --look) and 2,000
+random sets of 30 from the same photos, on categories covered, look-alike pairs and objects.
 Writes photos.json here and copies the photos to data/timed_test/everyday_30.
 
 Run: python experiments/timed-test/pick.py   (from the repo root, with the app's .venv)
