@@ -12,3 +12,5 @@ app/frontend/dist/
 app_data/
 # brainstorming mockups (local only)
 .superpowers/
+# test bench console output (the results themselves are the .md / .json files next to them)
+experiments/app-testbench/results/*.log
