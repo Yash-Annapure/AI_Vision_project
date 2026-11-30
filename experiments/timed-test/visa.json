@@ -1,0 +1,155 @@
+{
+ "rule": [
+  "Pick the defect images for the small-details timed test: one per VisA product on disk (10), the one with 1-3 defect",
+  "regions whose total defect area is closest to the product's median among such images (a typical defect: neither",
+  "near-invisible nor huge). Regions as in layer1-head-to-head (connected parts per defect type, at least 16 px)."
+ ],
+ "images": [
+  {
+   "product": "candle",
+   "image": "017.JPG",
+   "file": "candle_017.JPG",
+   "regions": [
+    {
+     "type": "Damaged Corner of Packaging",
+     "px": 2736
+    },
+    {
+     "type": "Different Colour Spot",
+     "px": 48
+    }
+   ]
+  },
+  {
+   "product": "capsules",
+   "image": "009.JPG",
+   "file": "capsules_009.JPG",
+   "regions": [
+    {
+     "type": "Bubble",
+     "px": 2242
+    }
+   ]
+  },
+  {
+   "product": "cashew",
+   "image": "084.JPG",
+   "file": "cashew_084.JPG",
+   "regions": [
+    {
+     "type": "Small Scratches",
+     "px": 2209
+    }
+   ]
+  },
+  {
+   "product": "chewinggum",
+   "image": "080.JPG",
+   "file": "chewinggum_080.JPG",
+   "regions": [
+    {
+     "type": "Corner Missing",
+     "px": 1305
+    },
+    {
+     "type": "Similar Colour Spot",
+     "px": 3772
+    },
+    {
+     "type": "Small Cracks",
+     "px": 244
+    }
+   ]
+  },
+  {
+   "product": "macaroni1",
+   "image": "097.JPG",
+   "file": "macaroni1_097.JPG",
+   "regions": [
+    {
+     "type": "Small Scratches",
+     "px": 72
+    },
+    {
+     "type": "Small Scratches",
+     "px": 550
+    },
+    {
+     "type": "Small Scratches",
+     "px": 91
+    }
+   ]
+  },
+  {
+   "product": "macaroni2",
+   "image": "007.JPG",
+   "file": "macaroni2_007.JPG",
+   "regions": [
+    {
+     "type": "Breakage down the middle",
+     "px": 251
+    },
+    {
+     "type": "Small Scratches",
+     "px": 280
+    },
+    {
+     "type": "Small Scratches",
+     "px": 54
+    }
+   ]
+  },
+  {
+   "product": "pcb1",
+   "image": "006.JPG",
+   "file": "pcb1_006.JPG",
+   "regions": [
+    {
+     "type": "Bent",
+     "px": 1512
+    },
+    {
+     "type": "Bent",
+     "px": 1334
+    }
+   ]
+  },
+  {
+   "product": "pcb2",
+   "image": "018.JPG",
+   "file": "pcb2_018.JPG",
+   "regions": [
+    {
+     "type": "Melt",
+     "px": 982
+    },
+    {
+     "type": "Melt",
+     "px": 2867
+    }
+   ]
+  },
+  {
+   "product": "pcb3",
+   "image": "022.JPG",
+   "file": "pcb3_022.JPG",
+   "regions": [
+    {
+     "type": "Melt",
+     "px": 3383
+    }
+   ]
+  },
+  {
+   "product": "pcb4",
+   "image": "011.JPG",
+   "file": "pcb4_011.JPG",
+   "regions": [
+    {
+     "type": "Damage",
+     "px": 10161
+    }
+   ]
+  }
+ ]
+}

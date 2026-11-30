@@ -18,3 +18,17 @@ The app's Timed test tab (project page) times one person annotating the same kin
 Predictions, written before each run: by look about 48 categories against about 44 at random (got 42 against 40: barely better than random, since it favours plain, odd-looking photos); by content about 50 categories with more objects, about 150 (got 52 and 162). The 0.8 look-alike line was set before the run; it turned out to separate only one pair in all 60 (two tennis players, 0.85), so 0.7 was added after seeing the closest pairs (two stop signs, two bathrooms, two baseball scenes); neither picked set has a pair above it.
 
 Run: `python experiments/timed-test/pick.py` (repo root, the app's `.venv`; `--look` copies the look-only set instead). It needs `data/coco/annotations_trainval2017.zip`.
+
+## One rule per dataset (decided 2026-11-30)
+
+Asked: "i was thinking i'll outlne as much as possible or whats the standard should there be a rule according to the dataset? ... the type of data matters for annotations some want more indepth annotation some don't they are selecitive". The standard is a written rule per dataset, the same for every image: PASCAL VOC labels every object of its classes and flags tiny or hidden ones "difficult"; COCO labels every instance of 80 classes and groups the rest after 10–15 as a crowd; Open Images groups more than 5 overlapping objects; KITTI doesn't score objects under 25 px tall; LVIS labels each class fully on only some images; Cityscapes has a fine level (over 1.5 h per image) and a coarse one (under 7 min); MVTec AD and VisA outline every defect pixel-exact. "As much as possible" is Cityscapes-fine work and would drift between the two modes. Chose "COCO-style, 32 px min" for the everyday photos and a second short test on VisA defects with the Small details setting, to show the original scope (industrial defects) running through the same general app; and scoring accuracy against the ground truth afterwards. The rules are in each project's instructions (`make_projects.py`).
+
+| Project | Setting | Rule (shortened) | Images |
+|---|---|---|---|
+| Timed test: everyday photos | Whole objects, no preset labels | Every object you can name of at least ~32 px; things, not surfaces; each object on its own, at most 10 alike; visible part of hidden objects | the 30 above |
+| Timed test: VisA defects (small details) | Small details, label "defect" | Every defect however small, pixel-exact, zoom in; separate defects separate; the Find buttons don't find defects | 10, one per product (`pick_visa.py`, `visa.json`): the image with 1–3 defect regions whose total area is closest to the product's median; 20 regions, 48 to 10,161 px |
+
+## Predictions (written before the test)
+
+- **Everyday photos:** AI-assisted at least 2× faster per object (likely 1.5–4×: Find everything plus clicks against drawing polygons), less per image since AI mode may find more objects; accuracy against COCO's outlines about 0.8 IoU in both modes, AI not worse; AI mode finds more of COCO's objects of 32 px or more.
+- **VisA defects:** about the same speed in both modes (0.7–1.5×): the Find buttons don't help, and small objects need several clicks (the counting check found 0.7× on small objects); accuracy about 0.6–0.7 IoU (layer1-zoom: 0.688 after 5 clicks), manual similar or lower on the tiniest defects; the same defects found in both modes, since the person has to spot them either way.
