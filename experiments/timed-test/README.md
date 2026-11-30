@@ -32,3 +32,9 @@ Asked: "i was thinking i'll outlne as much as possible or whats the standard sho
 
 - **Everyday photos:** AI-assisted at least 2× faster per object (likely 1.5–4×: Find everything plus clicks against drawing polygons), less per image since AI mode may find more objects; accuracy against COCO's outlines about 0.8 IoU in both modes, AI not worse; AI mode finds more of COCO's objects of 32 px or more.
 - **VisA defects:** about the same speed in both modes (0.7–1.5×): the Find buttons don't help, and small objects need several clicks (the counting check found 0.7× on small objects); accuracy about 0.6–0.7 IoU (layer1-zoom: 0.688 after 5 clicks), manual similar or lower on the tiniest defects; the same defects found in both modes, since the person has to spot them either way.
+
+## Accuracy against the ground truth (`score.py`)
+
+After the test: `python experiments/timed-test/score.py <project id> coco|visa`. Each saved outline is paired with at most one ground-truth object (best IoU first); found = IoU of 0.5 or more; only the objects the rule asks for count (COCO 32 × 32 px or more, every VisA defect region); outlines with no partner count as extra (COCO has no trees, poles or signs' backs). Warm-ups are left out, as in the app's report.
+
+Checked before the test (predictions first): on the test bench's Test D project, whose 43 outlines were saved from COCO's own polygons, every one is found with no extras, median IoU 0.97 (lowest 0.93, small dogs): drawing the same polygon twice differs at the edge pixels, so about 0.97 is the ceiling (`results/2acc29a8_accuracy.*`). The VisA path, on a made-up project holding one of candle 017's two defect regions as its only outline: 1 of 2 found, IoU 1.00.
