@@ -134,6 +134,10 @@ Asked 2026-11-30 after reading another team's project for the same course (ideas
 
 **By the rule: adopted.** The learning loop's weakness was its training settings (about 15 updates at a high learning rate), not the approach. Prediction right (10 of 17 and 60% predicted; 11 of 17 and 61%). The app now trains with these settings (`ai.loop_args`; the test bench calls the same function), and the learning loop is no longer marked experimental. Not re-measured with the new settings: 8 and 16 images, and labels COCO knows.
 
+**On the GPU (prediction written before the run, 2026-11-30):** the app now uses the laptop's RTX 3060 when present, where the settings take batches of 13 instead of 4 (the same rule: half the training images, at most 16 on a GPU), so the run is repeated there. Prediction: 9–13 of 17 found (about the CPU's 11), training about 3 minutes.
+
+**Result on the GPU (`results/recipe_gpu.md`):** the same quality, 11 of 17 found and 61% of proposals right (label ignored: 15 of 17), in **6.6 minutes** instead of 13.4. Quality as predicted; time not: batches of 13 mean 2 updates per epoch, so 300 updates take 150 epochs, and Ultralytics checks its held-out photos after every epoch.
+
 ## Follow-up 5: effort without a stopwatch (counting actions)
 
 Idea from the same project: compare the clicks the app needs with the fewest polygon points a *perfect* manual annotator would need for the same overlap (the true outline simplified as far as it allows, Douglas-Peucker; a lower bound for real hands, so it favours manual drawing). On set A's 102 objects, against the clicks measured in set A (20 when a bar was never reached). *No prediction was written before this run (my slip); the result is reported as it came.* `results/counting.md`, `results/counting.json`.

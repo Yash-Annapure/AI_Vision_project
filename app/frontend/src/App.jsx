@@ -534,8 +534,8 @@ function Loop({ pid }) {
           </p>
           {/* measured in experiments/app-testbench (follow-up 4: the small-data training settings) */}
           <p className="muted small">
-            In our test, with labels new to the model, it found 11 of 17 objects on unseen photos after 32 done images (training about 13 minutes on a laptop CPU, faster
-            with a GPU). Everyday objects it already knows a little come sooner.
+            In our test, with labels new to the model, it found 11 of 17 objects on unseen photos after 32 done images (training about 13 minutes on a laptop CPU, 7 on a laptop GPU,
+            same result). Everyday objects it already knows a little come sooner.
           </p>
         </div>
         <button className="primary" onClick={train} disabled={!s || busy || s.ready_images < s.min}>

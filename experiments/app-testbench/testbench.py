@@ -710,15 +710,17 @@ def recipe(_args):
     import ai
     data = d2_folder() / "loop" / "data"
     n_train = len(list((data / "images" / "train").iterdir()))
-    args, t0, out = ai.loop_args(n_train), time.time(), OUT / "recipe"  # the app's own settings
+    gpu = ai.DEVICE == "cuda"  # the app's device: the GPU when there is one
+    args, t0, out = ai.loop_args(n_train), time.time(), OUT / ("recipe_gpu" if gpu else "recipe")  # the app's own settings
     print("settings:", args, flush=True)
     m = YOLO(str(ROOT / "weights" / ai.LOOP_MODEL))
     m.add_callback("on_fit_epoch_end", lambda tr: (tr.epoch + 1) % 5 == 0 and print(f"epoch {tr.epoch + 1} of {tr.epochs}, {(time.time() - t0) / 60:.1f} min", flush=True))
-    m.train(data=str(data / "data.yaml"), imgsz=ai.LOOP_IMGSZ, workers=0, seed=0, device="cpu", project=str(out),
+    m.train(data=str(data / "data.yaml"), imgsz=ai.LOOP_IMGSZ, workers=0, seed=0, device=0 if gpu else "cpu", project=str(out),
             name="run", exist_ok=True, plots=False, verbose=False, **args)
     minutes = (time.time() - t0) / 60
-    loopconf(None, out / "run" / "weights" / "best.pt", "recipe.md",
-             f"Small-data settings {args}, {n_train} training images, trained in {minutes:.1f} min on this laptop's CPU\n\n")
+    loopconf(None, out / "run" / "weights" / "best.pt", "recipe_gpu.md" if gpu else "recipe.md",
+             f"Small-data settings {args}, {n_train} training images, trained in {minutes:.1f} min on this laptop's "
+             f"{ai.GPU_NAME if gpu else 'CPU'}\n\n")
 
 
 def loopconf(_args, weights=None, out="loopconf.md", head=""):
