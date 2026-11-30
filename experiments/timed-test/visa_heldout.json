@@ -1,0 +1,155 @@
+{
+ "rule": [
+  "Pick the defect images for the small-details timed test: one per VisA product on disk (10), the one with 1-3 defect",
+  "regions whose total defect area is closest to the product's median among such images (a typical defect: neither",
+  "near-invisible nor huge). Regions as in layer1-head-to-head (connected parts per defect type, at least 16 px)."
+ ],
+ "images": [
+  {
+   "product": "fryum",
+   "image": "004.JPG",
+   "file": "fryum_004.JPG",
+   "regions": [
+    {
+     "type": "1",
+     "px": 688
+    },
+    {
+     "type": "1",
+     "px": 324
+    },
+    {
+     "type": "1",
+     "px": 2469
+    }
+   ]
+  },
+  {
+   "product": "fryum",
+   "image": "063.JPG",
+   "file": "fryum_063.JPG",
+   "regions": [
+    {
+     "type": "5",
+     "px": 3474
+    }
+   ]
+  },
+  {
+   "product": "fryum",
+   "image": "066.JPG",
+   "file": "fryum_066.JPG",
+   "regions": [
+    {
+     "type": "5",
+     "px": 3418
+    }
+   ]
+  },
+  {
+   "product": "fryum",
+   "image": "079.JPG",
+   "file": "fryum_079.JPG",
+   "regions": [
+    {
+     "type": "5",
+     "px": 3396
+    }
+   ]
+  },
+  {
+   "product": "fryum",
+   "image": "012.JPG",
+   "file": "fryum_012.JPG",
+   "regions": [
+    {
+     "type": "2",
+     "px": 2120
+    },
+    {
+     "type": "2",
+     "px": 99
+    },
+    {
+     "type": "2",
+     "px": 1025
+    }
+   ]
+  },
+  {
+   "product": "pipe_fryum",
+   "image": "001.JPG",
+   "file": "pipe_fryum_001.JPG",
+   "regions": [
+    {
+     "type": "1",
+     "px": 1315
+    },
+    {
+     "type": "1",
+     "px": 353
+    }
+   ]
+  },
+  {
+   "product": "pipe_fryum",
+   "image": "077.JPG",
+   "file": "pipe_fryum_077.JPG",
+   "regions": [
+    {
+     "type": "6",
+     "px": 1337
+    },
+    {
+     "type": "6",
+     "px": 252
+    }
+   ]
+  },
+  {
+   "product": "pipe_fryum",
+   "image": "010.JPG",
+   "file": "pipe_fryum_010.JPG",
+   "regions": [
+    {
+     "type": "1",
+     "px": 1290
+    },
+    {
+     "type": "1",
+     "px": 285
+    }
+   ]
+  },
+  {
+   "product": "pipe_fryum",
+   "image": "043.JPG",
+   "file": "pipe_fryum_043.JPG",
+   "regions": [
+    {
+     "type": "4",
+     "px": 993
+    },
+    {
+     "type": "8",
+     "px": 345
+    },
+    {
+     "type": "8",
+     "px": 215
+    }
+   ]
+  },
+  {
+   "product": "pipe_fryum",
+   "image": "016.JPG",
+   "file": "pipe_fryum_016.JPG",
+   "regions": [
+    {
+     "type": "2",
+     "px": 1539
+    }
+   ]
+  }
+ ]
+}

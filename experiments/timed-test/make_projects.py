@@ -1,7 +1,7 @@
 """Create the two timed-test projects in the running app (http://127.0.0.1:8000), each with its rule written into the
 project instructions (one rule per dataset, the same with AI on or off; decided 2026-11-30):
 everyday photos: COCO-style, Whole objects; VisA defects: MVTec/VisA-style, Small details.
-Run: python experiments/timed-test/make_projects.py [everyday_20 | visa_10 | visa_10_r2] (repo root, app running; names pick which)
+Run: python experiments/timed-test/make_projects.py [everyday_20 | visa_10 | visa_10_r2 | visa_10_heldout] (repo root, app running; names pick which)
 """
 import sys
 from pathlib import Path
@@ -28,6 +28,13 @@ PROJECTS = [
      "- With AI on: the Find buttons don't find defects (tested, experiments/proposals-look): use Click or Box.\n"
      "- When every defect is saved: Done (N)."),
     ("Timed test: VisA defects (small details)", "visa_10_r2", ["defect"], "small",
+     "Rule for this test (MVTec AD / VisA style; the same on every image, AI on or off):\n"
+     "- Find and outline every defect, however small: scratches, cracks, chips, spots, bubbles, melted or bent parts, missing pieces. Zoom in.\n"
+     "- Pixel-exact: follow the defect's own edge; leave out the good surface around it.\n"
+     "- Separate defects are separate objects, all labelled defect.\n"
+     "- With AI on: the Find buttons don't find defects (tested, experiments/proposals-look): use Click or Box.\n"
+     "- When every defect is saved: Done (N)."),
+    ("Timed test: VisA defects (small details)", "visa_10_heldout", ["defect"], "small",
      "Rule for this test (MVTec AD / VisA style; the same on every image, AI on or off):\n"
      "- Find and outline every defect, however small: scratches, cracks, chips, spots, bubbles, melted or bent parts, missing pieces. Zoom in.\n"
      "- Pixel-exact: follow the defect's own edge; leave out the good surface around it.\n"

@@ -52,6 +52,7 @@ def visa_truth():
     spec = importlib.util.spec_from_file_location("h2h", repo / "experiments" / "layer1-head-to-head" / "run.py")
     h2h = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(h2h)
+    h2h.HELD_OUT = set()  # the held-out products are scored too (the timed test's defect set)
 
     def truth(name, w, h):
         product, stem = name.rsplit("_", 1)
