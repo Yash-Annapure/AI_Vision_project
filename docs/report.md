@@ -202,11 +202,25 @@ The loop trains YOLO26n-seg on the project's done images. With COCO's own label 
 
 ### 5.1 Timed test: everyday photos
 
-[TT-EVERYDAY-TABLE: per mode: timed images, objects, total active time, median s per object (range), median s per image (range), clicks per object, objects from AI suggestions, rejected; speed-up per object and per image with ranges.]
+The test ran on 20 photos, 10 per mode, the first of each untimed, in blocks of 5 (Manual, AI, AI, Manual).
 
-[TT-EVERYDAY-FIGURE]
+| Everyday photos | Manual (AI off) | AI assisted |
+|---|---|---|
+| Timed images | 9 | 9 |
+| Total active time | 7 min 20 s | 5 min 10 s |
+| Objects outlined (per image) | 16 (1.8) | 33 (3.7) |
+| Seconds per object (total time ÷ objects) [95% range] | 27.5 [22.5, 34.8] | 9.4 [5.5, 17.6] |
+| Seconds per image, median [95% range] | 48 [31, 64] | 27 [19, 40] |
+| Clicks per object | 31.9 | 1.5 |
+| Objects taken from AI suggestions / suggestions rejected | | 26 / 9 |
 
-[TT-EVERYDAY-TEXT: against the prediction (AI at least 2 times faster per object, likely 1.5 to 4 times).]
+*Active time: time with mouse or keyboard input in the last 30 seconds. Seconds per object: all active time on the timed images divided by the objects saved there; the range comes from resampling images. Clicks per object: clicks on the image per saved object (a polygon point counts as a click).*
+
+![Figure 7: Active seconds per timed image in each mode; the line is the median.](figures/timed_test.png){width=85%}
+
+With AI assistance each object took 9.4 seconds instead of 27.5, **2.9 times faster** (range 1.5 to 5.4), and each image 1.8 times faster (range 1.0 to 2.7). The per-image gain is smaller because AI mode also produced twice as many objects per image: Find everything suggested objects that were skipped when drawing by hand (Section 5.3), and 26 of the 33 AI-mode objects came from accepted suggestions. The prediction, written before the test, was at least 2 times faster per object, likely 1.5 to 4 times; the result is inside that range.
+
+One number from the app's own report needs a warning. Its median seconds per object (21.5 against 1.0, a 21-fold speed-up) is not usable here: when several suggestions are accepted in a row, each accept after the first takes almost no time, so many AI-mode objects show 0 to 1 second and the median collapses. Total time divided by objects avoids that, and so does time per image, which is why the report uses them.
 
 ### 5.2 Timed test: small defects
 
@@ -216,7 +230,20 @@ The loop trains YOLO26n-seg on the project's done images. With COCO's own label 
 
 ### 5.3 Accuracy against the ground truth
 
-[TT-ACCURACY-TABLE: per dataset and mode: objects the rule asks for, found (IoU 0.5 or more), median IoU of found objects, extra outlines.]
+Each saved outline was paired with at most one ground-truth outline (COCO's or VisA's), best overlap first, and an object counts as found at IoU 0.5 or more (`score.py`). The same polygon drawn twice scores about 0.97, so that is the ceiling.
+
+| Everyday photos | Manual (AI off) | AI assisted |
+|---|---|---|
+| COCO objects of 32 px or more on the timed images | 35 | 24 |
+| Found (IoU 0.5 or more) | 11 (31%) | 13 (54%) |
+| IoU of found objects, median | 0.90 | 0.92 |
+| Outlines with no COCO partner | 3 | 15 |
+
+*Found: of the objects COCO outlines on those images (32 px or more, which the rule asks for), how many have a saved outline overlapping at least half. IoU of found objects: how close those outlines are (1 = identical). No COCO partner: outlines of things COCO does not label (trees, poles, signs) or smaller objects.*
+
+AI assistance was not bought with sloppiness: the outlines it produced were as close to COCO's as hand-drawn ones (0.92 against 0.90, both above the 0.8 I predicted). The bigger difference is coverage. By hand, I outlined about a third of the objects the rule asked for; with AI, about half, plus 15 objects COCO does not label at all. Drawing polygons is slow enough that objects get skipped, which is a cost the time per image does not show.
+
+[TT-VISA-ACCURACY]
 
 ### 5.4 Effort without a stopwatch
 

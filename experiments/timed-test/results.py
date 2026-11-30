@@ -38,26 +38,49 @@ for key, name, title in TESTS:
           + f"; speed-up per object {s['speedup_per_object']} {s['speedup_per_object_ci']}, per image {s['speedup_per_image']} {s['speedup_per_image_ci']}")
     done.append((title, rows, s))
 
+# per object = total active time / objects over the timed images, with ranges from resampling images (accepting several
+# AI suggestions in a row gives each about 0 s, so the app's median per object misleads; time per image is unaffected)
+def per_obj(xs):
+    return sum(a for a, _ in xs) / max(sum(o for _, o in xs), 1)
+
+
+rng, lines = np.random.default_rng(0), ["# Timed tests: summary", "", "Per object = total active time ÷ objects over the timed images (warm-ups left out); [ ] = 95% range from resampling images (2,000 draws, seed 0).", ""]
+fig, axes = plt.subplots(1, max(len(done), 1), figsize=(5.2 * max(len(done), 1), 4.2), squeeze=False)
+for ax, (title, rows, s) in zip(axes[0], done):
+    key = next(k for k, _, t2 in TESTS if t2 == title)
+    imgs = [r for r in csv.DictReader(open(out / f"{key}_images.csv", encoding="utf-8")) if r["warmup"] == "False"]
+    by = {m: [(float(r["active_s"]), int(r["objects"])) for r in imgs if r["mode"] == m] for m, _, _ in MODES}
+    boot = lambda f: np.percentile([f({m: [v[i] for i in rng.integers(0, len(v), len(v))] for m, v in by.items()}) for _ in range(2000)], [2.5, 97.5]).round(1)
+    po = {m: (round(per_obj(by[m]), 1), boot(lambda d, m=m: per_obj(d[m]))) for m in by}
+    sp, sp_ci = round(per_obj(by["manual"]) / per_obj(by["ai"]), 2), boot(lambda d: per_obj(d["manual"]) / per_obj(d["ai"]))
+    lines += [f"## {title}", "", "| | Manual (AI off) | AI assisted |", "|---|---|---|",
+              f"| Timed images | {len(by['manual'])} | {len(by['ai'])} |",
+              f"| Total active time | {s['manual']['total_s']:.0f} s | {s['ai']['total_s']:.0f} s |",
+              f"| Objects outlined (per image) | {sum(o for _, o in by['manual'])} ({np.mean([o for _, o in by['manual']]):.1f}) | {sum(o for _, o in by['ai'])} ({np.mean([o for _, o in by['ai']]):.1f}) |",
+              f"| Seconds per object (total ÷ objects) | {po['manual'][0]} [{po['manual'][1][0]}, {po['manual'][1][1]}] | {po['ai'][0]} [{po['ai'][1][0]}, {po['ai'][1][1]}] |",
+              f"| Seconds per image, median [range] | {s['manual']['s_per_image']} {s['manual']['s_per_image_ci']} | {s['ai']['s_per_image']} {s['ai']['s_per_image_ci']} |",
+              f"| Clicks per object | {s['manual']['clicks_per_object']} | {s['ai']['clicks_per_object']} |",
+              f"| Objects from accepted AI suggestions / rejected | {s['manual']['from_ai']} / {s['manual']['rejected']} | {s['ai']['from_ai']} / {s['ai']['rejected']} |", "",
+              f"Speed-up with AI: **{sp}× per object** [{sp_ci[0]}, {sp_ci[1]}]; {s['speedup_per_image']}× per image {s['speedup_per_image_ci']} (median ratio, the app's report).", ""]
+    for x, (m, label, colour) in enumerate(MODES):
+        v = np.array([a for a, _ in by[m]])
+        ax.scatter(x + rng.uniform(-0.12, 0.12, len(v)), v, s=30, color=colour, alpha=0.8, edgecolor="white", linewidth=0.5,
+                   label=f"{label}: {po[m][0]} s per object")
+        if len(v):
+            ax.plot([x - 0.25, x + 0.25], [np.median(v)] * 2, color="#222", linewidth=2)
+            ax.annotate(f"median {np.median(v):.0f} s", (x + 0.28, np.median(v)), va="center", fontsize=9, color="#222")
+    ax.set_xticks([0, 1], [m[1] for m in MODES])
+    ax.set_xlim(-0.6, 1.9)
+    ax.set_ylim(0, 1.3 * max(a for xs in by.values() for a, _ in xs))  # room above the dots for the legend
+    ax.set_ylabel("active seconds per image")
+    ax.set_title(f"{title}\n{sp}× faster per object ({sp_ci[0]}–{sp_ci[1]}), {s['speedup_per_image']}× per image", fontsize=10)
+    ax.grid(axis="y", color="#ddd", linewidth=0.6)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(fontsize=8, frameon=False, loc="upper right")
 if done:
-    fig, axes = plt.subplots(1, len(done), figsize=(5.2 * len(done), 4.2), squeeze=False)
-    rng = np.random.default_rng(0)
-    for ax, (title, rows, s) in zip(axes[0], done):
-        for x, (m, label, colour) in enumerate(MODES):
-            v = np.array([float(r["active_s"]) for r in rows if r["mode"] == m and r["warmup"] == "False"])
-            ax.scatter(x + rng.uniform(-0.12, 0.12, len(v)), v, s=22, color=colour, alpha=0.75, edgecolor="white", linewidth=0.5,
-                       label=f"{label}: {len(v)} objects")
-            if len(v):
-                ax.plot([x - 0.25, x + 0.25], [np.median(v)] * 2, color="#222", linewidth=2)
-                ax.annotate(f"median {np.median(v):.1f} s", (x + 0.28, np.median(v)), va="center", fontsize=9, color="#222")
-        ax.set_xticks([0, 1], [m[1] for m in MODES])
-        ax.set_xlim(-0.6, 1.9)
-        ax.set_ylabel("active seconds per object")
-        sp, ci = s["speedup_per_object"], s["speedup_per_object_ci"]
-        ax.set_title(f"{title}\nspeed-up per object {sp}×" + (f" ({ci[0]}–{ci[1]})" if ci else ""), fontsize=10)
-        ax.grid(axis="y", color="#ddd", linewidth=0.6)
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.legend(fontsize=8, frameon=False, loc="upper right")
-    fig.suptitle("Timed test: each dot is one timed object (warm-ups left out)", fontsize=11)
+    fig.suptitle("Timed test: each dot is one timed image (warm-ups left out)", fontsize=11)
     fig.tight_layout()
     fig.savefig(repo / "docs" / "figures" / "timed_test.png", dpi=160)
+    (out / "summary.md").write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
     print("figure: docs/figures/timed_test.png")

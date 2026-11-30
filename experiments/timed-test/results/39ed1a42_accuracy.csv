@@ -1,0 +1,118 @@
+image,mode,warmup,kind,key,label,px,in_rule,iou,found,by
+000000045728.jpg,manual,False,truth,1519299,fork,13197,True,0.695,True,manual
+000000045728.jpg,manual,False,truth,1525282,knife,13908,True,0.002,False,
+000000045728.jpg,manual,False,extra,9638204a1a,Noodels,209336,,0.0,,manual
+000000050828.jpg,manual,False,truth,315311,bed,93431,True,0.904,True,manual
+000000050828.jpg,manual,False,truth,388039,chair,15350,True,0.0,False,
+000000050828.jpg,manual,False,truth,1444550,suitcase,3455,True,0.0,False,
+000000050828.jpg,manual,False,truth,1630494,remote,247,False,0.0,False,
+000000050828.jpg,manual,False,extra,8dc06eb7e2,pillow,4234,,0.045,,manual
+000000050828.jpg,manual,False,extra,41e4a412ec,pillow,4825,,0.045,,manual
+000000052591.jpg,ai,False,truth,428121,person,51831,True,0.936,True,everything
+000000052591.jpg,ai,False,truth,2199031,skis,15220,True,0.014,False,
+000000052591.jpg,ai,False,extra,4312a57300,belt,705,,0.014,,everything
+000000052591.jpg,ai,False,extra,7dfeddef75,glove,1426,,0.027,,everything
+000000052591.jpg,ai,False,extra,2a204e4b60,crutch,5162,,0.001,,everything
+000000071756.jpg,ai,False,truth,587488,bear,39282,True,0.812,True,ai
+000000071756.jpg,ai,False,truth,588072,bear,26635,True,0.864,True,ai
+000000071756.jpg,ai,False,extra,ab342c6014,Camera,972,,0.0,,ai
+000000082807.jpg,manual,False,truth,13354,dog,79504,True,0.89,True,manual
+000000082807.jpg,manual,False,truth,101498,chair,33167,True,0.008,False,
+000000082807.jpg,manual,False,truth,123736,dining table,71352,True,0.001,False,
+000000082807.jpg,manual,False,truth,2189514,cake,14409,True,0.0,False,
+000000085329.jpg,ai,False,truth,555133,person,99638,True,0.966,True,everything
+000000085329.jpg,ai,False,truth,1840705,tie,3261,True,0.481,False,
+000000085329.jpg,ai,False,extra,366841d137,fashion accessory,5369,,0.481,,everything
+000000085329.jpg,ai,False,extra,0cc6feb30e,bead,53,,0.001,,everything
+000000085329.jpg,ai,False,extra,8d830e3f92,bead,61,,0.001,,everything
+000000085329.jpg,ai,False,extra,7799ae1040,Bead 3,45,,0.0,,ai
+000000092091.jpg,ai,False,truth,31436,tv,14597,True,0.916,True,everything
+000000092091.jpg,ai,False,truth,100384,chair,25454,True,0.334,False,
+000000092091.jpg,ai,False,truth,101004,chair,17805,True,0.008,False,
+000000092091.jpg,ai,False,truth,115044,couch,35060,True,0.64,True,everything
+000000092091.jpg,ai,False,truth,190980,person,32159,True,0.957,True,everything
+000000092091.jpg,ai,False,truth,1161387,teddy bear,14625,True,0.919,True,ai
+000000092091.jpg,ai,False,truth,1998888,toothbrush,372,False,0.005,False,
+000000092091.jpg,ai,False,truth,2054721,boat,603,False,0.0,False,
+000000092091.jpg,ai,False,truth,2225086,couch,19953,True,0.0,False,
+000000092091.jpg,ai,False,extra,441c51214b,pillow,4513,,0.127,,everything
+000000092091.jpg,ai,False,extra,aaa40fce52,pillow,4730,,0.135,,everything
+000000092091.jpg,ai,False,extra,1d1616812b,chair,8890,,0.334,,everything
+000000139872.jpg,manual,False,truth,3172,dog,46015,True,0.919,True,manual
+000000139872.jpg,manual,False,truth,258131,person,21620,True,0.0,False,
+000000139872.jpg,manual,False,truth,603124,frisbee,14191,True,0.0,False,
+000000139872.jpg,manual,False,truth,2000000,person,2507,True,0.839,True,manual
+000000146825.jpg,ai,False,truth,173079,train,83466,True,0.891,True,everything
+000000146825.jpg,ai,False,truth,187523,person,314,False,0.743,True,everything
+000000146825.jpg,ai,False,truth,196641,person,752,False,0.76,True,everything
+000000146825.jpg,ai,False,truth,202976,person,783,False,0.633,True,everything
+000000146825.jpg,ai,False,truth,235034,person,61,False,0.101,False,
+000000146825.jpg,ai,False,truth,1228560,person,572,False,0.755,True,everything
+000000146825.jpg,ai,False,truth,1243699,person,166,False,0.081,False,
+000000146825.jpg,ai,False,truth,1666559,clock,1074,False,0.951,True,everything
+000000146825.jpg,ai,False,truth,1833184,handbag,130,False,0.12,False,
+000000146825.jpg,ai,False,truth,2076925,handbag,54,False,0.153,False,
+000000146825.jpg,ai,False,extra,d163951563,billboard,2619,,0.0,,everything
+000000146825.jpg,ai,False,extra,8aa6ad876f,elevator car,2852,,0.011,,everything
+000000210915.jpg,ai,False,truth,440486,person,13544,True,0.857,True,everything
+000000210915.jpg,ai,False,truth,646576,surfboard,10534,True,0.92,True,everything
+000000283038.jpg,manual,False,truth,271294,stop sign,43611,True,0.972,True,manual
+000000283038.jpg,manual,False,truth,347977,car,1017,False,0.878,True,manual
+000000283038.jpg,manual,False,truth,396642,truck,1736,True,0.0,False,
+000000283038.jpg,manual,False,truth,404387,traffic light,162,False,0.0,False,
+000000283038.jpg,manual,False,truth,405994,traffic light,74,False,0.0,False,
+000000283038.jpg,manual,False,truth,2172965,traffic light,64,False,0.0,False,
+000000369771.jpg,ai,False,truth,392899,dining table,89430,True,0.0,False,
+000000369771.jpg,ai,False,truth,1517610,fork,13061,True,0.0,False,
+000000369771.jpg,ai,False,truth,1538627,bowl,95686,True,0.0,False,
+000000369771.jpg,ai,False,truth,1899965,bowl,94603,True,0.0,False,
+000000369771.jpg,ai,False,truth,1915701,broccoli,3688,True,0.0,False,
+000000369771.jpg,ai,False,truth,1916084,broccoli,830,False,0.0,False,
+000000369771.jpg,ai,False,truth,1916233,broccoli,293,False,0.0,False,
+000000369771.jpg,ai,False,truth,1916339,broccoli,187,False,0.0,False,
+000000369771.jpg,ai,False,truth,1916412,broccoli,286,False,0.0,False,
+000000369771.jpg,ai,False,truth,2112659,sandwich,21876,True,0.0,False,
+000000375278.jpg,manual,False,truth,49062,cat,35655,True,0.841,False,
+000000375278.jpg,manual,False,truth,185547,person,16166,True,0.046,False,
+000000375278.jpg,manual,False,truth,1137705,book,8411,True,0.0,False,
+000000375278.jpg,manual,False,truth,1145356,book,10384,True,0.0,False,
+000000375278.jpg,manual,False,truth,1816892,dog,32131,True,0.856,True,manual
+000000375278.jpg,manual,False,truth,1844233,suitcase,64629,True,0.012,False,
+000000384513.jpg,ai,False,truth,55301,horse,7665,True,0.7,True,ai
+000000384513.jpg,ai,False,extra,3ab48ed83b,wagon,43972,,0.165,,everything
+000000384513.jpg,ai,False,extra,077bd84dff,traffic sign,5093,,0.0,,everything
+000000412887.jpg,ai,False,truth,71096,cow,194280,True,0.945,True,ai
+000000446574.jpg,ai,True,truth,80087,bottle,591,False,0.748,True,everything
+000000446574.jpg,ai,True,truth,1094300,toilet,37286,True,0.919,True,ai
+000000446574.jpg,ai,True,truth,1868619,bottle,869,False,0.012,False,
+000000446574.jpg,ai,True,extra,1af908837c,Bathtub,43549,,0.0,,ai
+000000446574.jpg,ai,True,extra,145d582eb8,shower curtain,35165,,0.001,,everything
+000000446574.jpg,ai,True,extra,671d87eb6f,faucet,432,,0.0,,everything
+000000446574.jpg,ai,True,extra,6898d0d3b9,paper towel,1432,,0.0,,everything
+000000446574.jpg,ai,True,extra,381c445068,cabinet,24796,,0.0,,everything
+000000447187.jpg,manual,False,truth,301594,sports ball,78,False,0.556,True,manual
+000000447187.jpg,manual,False,truth,448505,person,29240,True,0.0,False,
+000000447187.jpg,manual,False,truth,498458,person,32459,True,0.0,False,
+000000447187.jpg,manual,False,truth,541792,person,5157,True,0.0,False,
+000000447187.jpg,manual,False,truth,632724,baseball bat,1226,True,0.738,True,manual
+000000447187.jpg,manual,False,truth,1225920,person,7742,True,0.019,False,
+000000447187.jpg,manual,False,truth,1470763,baseball glove,360,False,0.0,False,
+000000460929.jpg,manual,False,truth,79346,bottle,37101,True,0.944,True,manual
+000000460929.jpg,manual,False,truth,1067246,hot dog,33556,True,0.934,True,manual
+000000479126.jpg,manual,False,truth,376092,chair,6091,True,0.0,False,
+000000479126.jpg,manual,False,truth,383479,chair,7487,True,0.0,False,
+000000479126.jpg,manual,False,truth,384192,chair,12192,True,0.0,False,
+000000479126.jpg,manual,False,truth,452193,person,26664,True,0.0,False,
+000000479126.jpg,manual,False,truth,1098390,laptop,7323,True,0.895,True,manual
+000000479126.jpg,manual,False,truth,1498100,wine glass,293,False,0.0,False,
+000000479126.jpg,manual,False,truth,2152991,person,15436,True,0.0,False,
+000000479126.jpg,manual,False,truth,2190137,chair,4041,True,0.0,False,
+000000482436.jpg,manual,True,truth,331402,refrigerator,8432,True,0.003,False,
+000000482436.jpg,manual,True,truth,433940,person,4318,True,0.829,True,manual
+000000482436.jpg,manual,True,truth,439319,person,35943,True,0.946,True,manual
+000000482436.jpg,manual,True,truth,715732,bowl,783,False,0.05,False,
+000000482436.jpg,manual,True,truth,1483850,bottle,40,False,0.0,False,
+000000482436.jpg,manual,True,truth,1505802,cup,377,False,0.0,False,
+000000482436.jpg,manual,True,truth,1961886,dining table,4412,True,0.005,False,
+000000482436.jpg,manual,True,truth,2094544,bottle,33,False,0.0,False,
+000000482436.jpg,manual,True,truth,2140889,refrigerator,8065,True,0.033,False,

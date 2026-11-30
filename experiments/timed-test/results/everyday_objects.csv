@@ -1,0 +1,59 @@
+image,mode,warmup,label,source,active_s,clicks
+b37c5b79f1,manual,True,Person 1,manual,59.03,68
+b37c5b79f1,manual,True,Person 2,manual,48.0,43
+5ca72ad16e,manual,False,Dog,manual,57.01,60
+a8390789a6,manual,False,Fork,manual,28.0,44
+a8390789a6,manual,False,Noodels,manual,26.0,34
+69fb226905,manual,False,Hotdog,manual,19.0,32
+69fb226905,manual,False,Bottle,manual,27.01,36
+86b1e1b44f,manual,False,Baseball,manual,11.02,5
+86b1e1b44f,manual,False,Bat,manual,14.0,16
+d9d6bfca07,ai,True,Toilet,ai,13.01,3
+d9d6bfca07,ai,True,Bathtub,ai,10.99,2
+d9d6bfca07,ai,True,shower curtain,everything,15.01,1
+d9d6bfca07,ai,True,faucet,everything,1.99,1
+d9d6bfca07,ai,True,paper towel,everything,4.01,1
+d9d6bfca07,ai,True,cabinet,everything,3.0,1
+d9d6bfca07,ai,True,Bottle,everything,1.99,1
+4b60a9ed70,ai,False,person,everything,8.0,1
+4b60a9ed70,ai,False,surfboard,everything,1.0,1
+140be10e0c,ai,False,pillow,everything,9.01,1
+140be10e0c,ai,False,pillow,everything,0,1
+140be10e0c,ai,False,person,everything,1.0,1
+140be10e0c,ai,False,chair,everything,1.99,1
+140be10e0c,ai,False,television,everything,1.0,1
+140be10e0c,ai,False,couch,everything,1.01,1
+140be10e0c,ai,False,Teddy bear,ai,10.0,1
+a27816b010,ai,False,train,everything,14.02,1
+a27816b010,ai,False,billboard,everything,1.99,1
+a27816b010,ai,False,person,everything,2.0,1
+a27816b010,ai,False,clock,everything,1.01,1
+a27816b010,ai,False,person,everything,0,1
+a27816b010,ai,False,person,everything,0,1
+a27816b010,ai,False,person,everything,0,1
+a27816b010,ai,False,elevator car,everything,0,1
+9addc053ba,ai,False,person,everything,15.02,1
+9addc053ba,ai,False,fashion accessory,everything,0,1
+9addc053ba,ai,False,bead,everything,0,1
+9addc053ba,ai,False,bead,everything,0,1
+9addc053ba,ai,False,Bead 3,ai,19.99,1
+02525c01b1,ai,False,Bear 2,ai,38.01,17
+02525c01b1,ai,False,Bear 2,ai,38.01,1
+02525c01b1,ai,False,Camera,ai,8.99,1
+0ba05f4e06,ai,False,person,everything,20.01,1
+0ba05f4e06,ai,False,belt,everything,0,1
+0ba05f4e06,ai,False,glove,everything,0,1
+0ba05f4e06,ai,False,crutch,everything,0,1
+7d07b5c9db,ai,False,Donkey,ai,37.0,1
+7d07b5c9db,ai,False,wagon,everything,3.0,1
+7d07b5c9db,ai,False,traffic sign,everything,0,1
+7b54acbea7,ai,False,Cow,ai,24.0,1
+6974736283,manual,False,Laptop,manual,19.0,8
+536c31a1a8,manual,False,Stop Sign,manual,22.02,9
+536c31a1a8,manual,False,Car,manual,14.99,13
+1ad6088d16,manual,False,Dog,manual,41.0,93
+1ad6088d16,manual,False,Shoe,manual,16.0,11
+d47b0b25a9,manual,False,Dog,manual,36.01,110
+c7494d7d33,manual,False,pillow,manual,21.0,12
+c7494d7d33,manual,False,pillow,manual,14.0,5
+c7494d7d33,manual,False,Bed,manual,30.0,22

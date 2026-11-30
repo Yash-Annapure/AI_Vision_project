@@ -1,0 +1,21 @@
+image,mode,warmup,kind,key,label,px,in_rule,iou,found,by
+candle_017.JPG,all,False,truth,candle/017/0,Damaged Corner of Packaging,2736,True,0.0,False,
+candle_017.JPG,all,False,truth,candle/017/1,Different Colour Spot,48,True,0.0,False,
+capsules_009.JPG,all,False,truth,capsules/009/0,Bubble,2242,True,0.773,True,ai
+cashew_084.JPG,all,False,truth,cashew/084/0,Small Scratches,2209,True,0.0,False,
+chewinggum_080.JPG,all,False,truth,chewinggum/080/0,Corner Missing,1305,True,0.0,False,
+chewinggum_080.JPG,all,False,truth,chewinggum/080/1,Similar Colour Spot,3772,True,0.826,True,ai
+chewinggum_080.JPG,all,False,truth,chewinggum/080/2,Small Cracks,244,True,0.0,False,
+macaroni1_097.JPG,all,False,truth,macaroni1/097/0,Small Scratches,72,True,0.0,False,
+macaroni1_097.JPG,all,False,truth,macaroni1/097/1,Small Scratches,550,True,0.0,False,
+macaroni1_097.JPG,all,False,truth,macaroni1/097/2,Small Scratches,91,True,0.0,False,
+macaroni2_007.JPG,all,False,truth,macaroni2/007/0,Breakage down the middle,251,True,0.259,False,
+macaroni2_007.JPG,all,False,truth,macaroni2/007/1,Small Scratches,280,True,0.168,False,
+macaroni2_007.JPG,all,False,truth,macaroni2/007/2,Small Scratches,54,True,0.048,False,
+macaroni2_007.JPG,all,False,extra,c772c6f62d,defect,970,,0.259,,ai
+pcb1_006.JPG,all,False,truth,pcb1/006/0,Bent,1512,True,0.775,True,ai
+pcb1_006.JPG,all,False,truth,pcb1/006/1,Bent,1334,True,0.758,True,ai
+pcb2_018.JPG,all,False,truth,pcb2/018/0,Melt,982,True,0.0,False,
+pcb2_018.JPG,all,False,truth,pcb2/018/1,Melt,2867,True,0.759,True,ai
+pcb3_022.JPG,all,False,truth,pcb3/022/0,Melt,3383,True,0.793,True,ai
+pcb4_011.JPG,all,False,truth,pcb4/011/0,Damage,10161,True,0.744,True,ai
