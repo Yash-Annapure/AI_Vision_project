@@ -1,0 +1,139 @@
+{
+ "rule": [
+  "Pick the defect images for the small-details timed test: one per VisA product on disk (10), the one with 1-3 defect",
+  "regions whose total defect area is closest to the product's median among such images (a typical defect: neither",
+  "near-invisible nor huge). Regions as in layer1-head-to-head (connected parts per defect type, at least 16 px)."
+ ],
+ "images": [
+  {
+   "product": "candle",
+   "image": "050.JPG",
+   "file": "candle_050.JPG",
+   "regions": [
+    {
+     "type": "weird candle wick",
+     "px": 2698
+    },
+    {
+     "type": "Different Colour Spot",
+     "px": 63
+    }
+   ]
+  },
+  {
+   "product": "capsules",
+   "image": "028.JPG",
+   "file": "capsules_028.JPG",
+   "regions": [
+    {
+     "type": "Bubble",
+     "px": 2235
+    }
+   ]
+  },
+  {
+   "product": "cashew",
+   "image": "003.JPG",
+   "file": "cashew_003.JPG",
+   "regions": [
+    {
+     "type": "Burnt",
+     "px": 2203
+    }
+   ]
+  },
+  {
+   "product": "chewinggum",
+   "image": "096.JPG",
+   "file": "chewinggum_096.JPG",
+   "regions": [
+    {
+     "type": "Similar Colour Spot",
+     "px": 5739
+    }
+   ]
+  },
+  {
+   "product": "macaroni1",
+   "image": "072.JPG",
+   "file": "macaroni1_072.JPG",
+   "regions": [
+    {
+     "type": "Small Cracks",
+     "px": 191
+    },
+    {
+     "type": "Small Cracks",
+     "px": 512
+    }
+   ]
+  },
+  {
+   "product": "macaroni2",
+   "image": "075.JPG",
+   "file": "macaroni2_075.JPG",
+   "regions": [
+    {
+     "type": "Small Cracks",
+     "px": 574
+    }
+   ]
+  },
+  {
+   "product": "pcb1",
+   "image": "098.JPG",
+   "file": "pcb1_098.JPG",
+   "regions": [
+    {
+     "type": "Scratch",
+     "px": 31
+    },
+    {
+     "type": "Scratch",
+     "px": 2776
+    }
+   ]
+  },
+  {
+   "product": "pcb2",
+   "image": "038.JPG",
+   "file": "pcb2_038.JPG",
+   "regions": [
+    {
+     "type": "Melt",
+     "px": 3274
+    },
+    {
+     "type": "Melt",
+     "px": 617
+    }
+   ]
+  },
+  {
+   "product": "pcb3",
+   "image": "085.JPG",
+   "file": "pcb3_085.JPG",
+   "regions": [
+    {
+     "type": "Scratch",
+     "px": 3374
+    }
+   ]
+  },
+  {
+   "product": "pcb4",
+   "image": "029.JPG",
+   "file": "pcb4_029.JPG",
+   "regions": [
+    {
+     "type": "Extra",
+     "px": 4576
+    },
+    {
+     "type": "Dirt",
+     "px": 5635
+    }
+   ]
+  }
+ ]
+}

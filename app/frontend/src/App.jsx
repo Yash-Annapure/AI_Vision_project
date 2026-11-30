@@ -980,7 +980,10 @@ function Project({ pid }) {
   if (!p) return <p className="muted">{error || "Loading…"}</p>;
   const done = p.images.filter((i) => i.done).length;
   const complete = p.images.length > 0 && done === p.images.length; // finished: the next step is the export
-  const next = p.images.find((i) => !i.done) || p.images[0];
+  // during a timed test, Start annotating opens the test's next image (in its order, so the warm-ups come first); before
+  // 2026-11-30 it opened the first image to do, and a test could be annotated without its clock
+  const testNext = p.test?.status === "running" && p.test.images.find((x) => !p.images.find((i) => i.id === x.id)?.done);
+  const next = (testNext && p.images.find((i) => i.id === testNext.id)) || p.images.find((i) => !i.done) || p.images[0];
   const pct = p.images.length ? Math.round((100 * done) / p.images.length) : 0;
   const shown = p.images.filter((i) => filter === "all" || (filter === "done") === !!i.done);
   const tick = (i, range) => {
