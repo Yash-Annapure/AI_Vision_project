@@ -1072,13 +1072,26 @@ def test_of(pid):
     return rjson(DATA / pid / "test.json", None)
 
 
+def abba(n, first, other):
+    """Modes for n images in ABBA order (forward, then reversed: A B B A A B B A ...), with the largest block from 5
+    down to 1 that gives both modes the same number of images (one apart when n is odd) and nearly the same average
+    place, so steady practice and tiredness fall on both alike (reverse counterbalancing). 10 images: blocks of 1
+    (a m m a a m m a a m), 20: blocks of 5. Plain alternation (A B A B) put AI's images 5 places later on average."""
+    for b in range(TEST_BLOCK, 0, -1):
+        modes = [first if (k // b) % 4 in (0, 3) else other for k in range(n)]
+        at = [[k for k, m in enumerate(modes) if m == x] for x in (first, other)]
+        if abs(len(at[0]) - len(at[1])) <= 1 and abs(np.mean(at[0]) - np.mean(at[1])) <= 1:
+            return b, modes
+    return 1, modes
+
+
 @app.post("/api/projects/{pid}/test/start")
 def test_start(pid: str, body: dict):
     """A timed test of manual vs AI-assisted work on the project's to-do images (decided 2026-11-30, after a look at
-    how such tests are run): the images shuffled, then alternating blocks of 5 (Manual, AI, ... from `first`; smaller
-    blocks when there are fewer than 10 images, so both modes get images), the first image of each mode an untimed
-    warm-up. The page switches AI off or on per image and times active work (a stretch of 30 s or more without input
-    drops out whole, as does time with the tab hidden). It ends when the last test image is marked done, or with stop."""
+    how such tests are run): the images shuffled, the modes in ABBA order from `first` (see abba), the first image of
+    each mode an untimed warm-up. The page switches AI off or on per image and times active work (a stretch of 30 s
+    or more without input drops out whole, as does time with the tab hidden). It ends when the last test image is
+    marked done, or with stop."""
     d = pdir(pid)
     running = test_of(pid)
     if running and running["status"] == "running":
@@ -1088,11 +1101,10 @@ def test_start(pid: str, body: dict):
         raise HTTPException(400, f"a timed test needs at least 4 images still to do: a warm-up and a timed image per mode ({len(todo)} now)")
     first = body.get("first") if body.get("first") in ("manual", "ai") else "manual"
     other, tid = ("ai" if first == "manual" else "manual"), uuid.uuid4().hex[:8]
-    block = min(TEST_BLOCK, len(todo) // 2)
+    block, modes = abba(len(todo), first, other)
     random.Random(tid).shuffle(todo)
     imgs, seen = [], set()
-    for k, iid in enumerate(todo):
-        mode = first if (k // block) % 2 == 0 else other
+    for k, (iid, mode) in enumerate(zip(todo, modes)):
         imgs.append(dict(id=iid, mode=mode, block=k // block, warmup=mode not in seen))
         seen.add(mode)
     t = dict(id=tid, status="running", started=time.time(), first=first, block=block, idle=TEST_IDLE_S, images=imgs)
@@ -1193,7 +1205,7 @@ def test_markdown(proj, t, s, rows_i):
         return "–" if v is None else f"{v}{unit}" + (f" [{c[0]}–{c[1]}]" if c else "")
     when = time.strftime("%Y-%m-%d %H:%M", time.localtime(t["started"]))
     lines = [f"# Timed test: {proj['name']}", "",
-             f"Started {when}; {len(t['images'])} images, shuffled, in alternating blocks of {t['block']} starting with "
+             f"Started {when}; {len(t['images'])} images, shuffled, in ABBA order (blocks of {t['block']}, forward then reversed, so practice and tiredness fall on both modes alike) starting with "
              f"{'Manual' if t['first'] == 'manual' else 'AI-assisted'}; the first image of each mode was an untimed warm-up. "
              f"Active time: any stretch of {t['idle']} s or more without mouse or keyboard input was left out whole, as was time with the tab hidden."
              + (" Stopped early: the report covers the images done by then." if t.get("stopped_early") else ""), "",

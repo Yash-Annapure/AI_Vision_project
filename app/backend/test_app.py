@@ -108,7 +108,7 @@ with TestClient(main.app) as c:
     assert all(p["label"] == "Car" or p["label"] in real for p in got) and not {"remove", "sky", "magic"} & {p["label"] for p in got}
     c.delete(f"/api/projects/{fe}")
     main.current.clear()
-    # timed test: the to-do images shuffled into alternating blocks (fewer than 10: blocks of half), the first image of
+    # timed test: the to-do images shuffled, the modes in ABBA order (6 images: blocks of 1, a m M A A M), the first image of
     # each mode a warm-up; active seconds sent with each save and done; it ends by itself after the last test image;
     # the report leaves the warm-ups out and gives medians, a speed-up, and md / csv downloads
     tt = c.post("/api/projects", json=dict(name="timed test", types=["dot"])).json()["id"]
@@ -121,7 +121,8 @@ with TestClient(main.app) as c:
     assert c.post(f"/api/projects/{tt}/test/stop").status_code == 400  # nothing running
     plan = c.post(f"/api/projects/{tt}/test/start", json=dict(first="ai")).json()
     modes = [i["mode"] for i in plan["images"]]
-    assert plan["block"] == 3 and modes == ["ai"] * 3 + ["manual"] * 3 and [i["warmup"] for i in plan["images"]] == [True, False, False, True, False, False]
+    assert plan["block"] == 1 and modes == ["ai", "manual", "manual", "ai", "ai", "manual"] and [i["warmup"] for i in plan["images"]] == [True, True, False, False, False, False]
+    assert [main.abba(10, "ai", "manual")[0], main.abba(20, "manual", "ai")[0], main.abba(7, "ai", "manual")[0]] == [1, 5, 1]
     assert c.get(f"/api/projects/{tt}").json()["test"]["status"] == "running"
     square = [[[5, 5], [30, 5], [30, 30], [5, 30]]]
     for k, i in enumerate(plan["images"]):

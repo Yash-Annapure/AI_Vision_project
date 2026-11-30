@@ -698,7 +698,7 @@ function Instructions({ pid, p, setP, setError }) {
 }
 
 // The timed test of manual vs AI-assisted work (decided 2026-11-30, from how such tests are run): the same person,
-// different images, alternating blocks so practice and tiredness hit both modes; untimed warm-ups; active time only
+// different images, ABBA order so practice and tiredness hit both modes alike; untimed warm-ups; active time only
 function TimedTest({ pid, p, setP, setError }) {
   const t = p.test;
   const [report, setReport] = useState(null);
@@ -733,7 +733,7 @@ function TimedTest({ pid, p, setP, setError }) {
         <p className="muted small">Measures how much time the AI saves on your own images. You annotate the images still to do; the app switches the AI off or on for each one and times you.</p>
         <ul className="howto">
           <li>
-            The images are shuffled and come in <b>blocks of 5</b> (smaller with under 10 images), alternating <b>Manual</b> (AI off, polygons only) and <b>AI assisted</b>, so practice and tiredness affect both
+            The images are shuffled and come in <b>ABBA order</b>: <b>Manual</b> (AI off, polygons only) and <b>AI assisted</b> forward, then reversed (blocks of up to 5), so practice and tiredness affect both
             modes alike.
           </li>
           <li>
