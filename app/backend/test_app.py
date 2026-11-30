@@ -139,6 +139,21 @@ with TestClient(main.app) as c:
     assert c.get(f"/api/projects/{tt}/test/report?format=objects.csv").text.startswith("image,mode,warmup")
     assert c.post(f"/api/projects/{tt}/test/start", json={}).status_code == 400  # every image done: nothing left to test
     c.delete(f"/api/projects/{tt}")
+    # delete images: each with its saved objects, their outline and feature files; refused for an image in a running
+    # timed test until it's stopped
+    dp = c.post("/api/projects", json=dict(name="delete images", types=["dot"])).json()["id"]
+    ids = [i["id"] for i in c.post(f"/api/projects/{dp}/images", files=pics).json()["images"]]
+    aid = c.post(f"/api/projects/{dp}/images/{ids[0]}/annotations", json=dict(type="dot", polygons=square, mode="manual")).json()["id"]
+    trial = c.post(f"/api/projects/{dp}/test/start", json=dict(first="manual")).json()
+    assert c.post(f"/api/projects/{dp}/images/delete", json=dict(ids=ids[:2])).status_code == 409
+    c.post(f"/api/projects/{dp}/test/stop")
+    files = [main.DATA / dp / "images" / i["file"] for i in c.get(f"/api/projects/{dp}").json()["images"] if i["id"] in ids[:2]]
+    assert len(files) == 2 and all(f.exists() for f in files) and trial["id"]
+    assert c.post(f"/api/projects/{dp}/images/delete", json=dict(ids=ids[:2])).json() == dict(images=2, objects=1)
+    left = c.get(f"/api/projects/{dp}").json()
+    assert {i["id"] for i in left["images"]} == set(ids[2:]) and left["annotations"] == 0
+    assert not any(f.exists() for f in files) and not (main.DATA / dp / "masks" / f"{aid}.png").exists() and not (main.DATA / dp / "emb" / f"{aid}.npy").exists()
+    c.delete(f"/api/projects/{dp}")
     # the sample project: 5 street photos with labels and instructions, ready to try
     s = c.post("/api/projects/sample").json()
     assert s["name"] == "Sample: street scenes" and len(s["images"]) == 5 and "car" in s["types"] and s["instructions"]

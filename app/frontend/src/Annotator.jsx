@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, goodUrl, imageUrl, typeColor } from "./api.js";
-import { aiMode, go, guard } from "./App.jsx";
+import { aiMode, DeleteImages, go, guard } from "./App.jsx";
 import { Tour } from "./tour.jsx";
 
 const pts = (poly) => poly.map(([x, y]) => `${x},${y}`).join(" ");
@@ -165,6 +165,7 @@ export default function Annotator({ pid, iid }) {
   const [drag, setDrag] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [removing, setRemoving] = useState(false); // the delete-image dialog (like CVAT's Delete frame)
   // what just happened to saved objects, e.g. "Deleted car 3" with an Undo button next to it; clears itself after 8 s
   const [notice, setNotice] = useState(null); // { text, undo }
   const noticeTimer = useRef(0);
@@ -766,6 +767,11 @@ export default function Annotator({ pid, iid }) {
               ✓ Done · Mark as to do
             </button>
           )}
+          {!slot && (
+            <button onClick={() => setRemoving(true)} title="Delete this image and its saved objects (asks first)">
+              Delete image
+            </button>
+          )}
           {neighbour(-1) && <button onClick={() => leave(() => go(pid, neighbour(-1).id))}>Previous</button>}
           <button className="primary" onClick={done} title="Done with this image (N)" data-tour="done">
             Done, next image
@@ -773,6 +779,22 @@ export default function Annotator({ pid, iid }) {
           <Tour screen="annotate" />
         </div>
       </header>
+      {removing && (
+        <DeleteImages
+          pid={pid}
+          images={[{ ...img, annotations: anns.length }]}
+          onClose={() => setRemoving(false)}
+          onDone={() => {
+            // on to the next image (the previous one at the end, the project page if none is left); the outline in
+            // progress went with the image, so the leave guard has nothing to hold
+            const next = neighbour(1) || neighbour(-1);
+            lastProject[pid] = { ...project, images: project.images.filter((x) => x.id !== iid) };
+            guard.unsaved = null;
+            carried.text = next ? `✓ Deleted ${img.name}` : "";
+            go(pid, next?.id);
+          }}
+        />
+      )}
       <div className="work">
         {/* the image fills the middle; tools float over it in a dock at the bottom (picked from three drafts: like Figma
             and tldraw), the active tool's options in a small bar just above, zoom at the bottom right. The overlays sit

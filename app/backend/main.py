@@ -24,7 +24,7 @@ import urllib.parse
 import uuid
 import zipfile
 import zlib
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -385,6 +385,34 @@ def upload(pid: str, files: list[UploadFile] = File(...)):
         threading.Thread(target=score_all, args=(pid,), daemon=True).start()
     log(pid, event="upload", images=len(new), skipped=len(stored) - len(new), duplicates=len(twice))
     return dict(project(pid), skipped=[f.filename for f, s, _ in stored if not s], duplicates=twice)
+
+
+@app.post("/api/projects/{pid}/images/delete")
+def delete_images(pid: str, body: dict):
+    """Delete images with their saved objects (asked 2026-11-30; the page asks first and names the counts, as Roboflow
+    and CVAT do: neither brings the objects back). Refused while the project trains (training reads the images) and
+    for images in a running timed test (its plan and report count on them). The log keeps their history."""
+    d, ids = pdir(pid), set(body.get("ids") or [])
+    if str(loop_status.get(pid, "")).startswith(("training", "preparing")):
+        raise HTTPException(409, "the project is training: delete images when that has finished")
+    t = test_of(pid)
+    if t and t["status"] == "running" and ids & {x["id"] for x in t["images"]}:
+        raise HTTPException(409, "part of the running timed test: stop the test first (Timed test tab)")
+    with VIEWS:
+        if current.get("key", ("", ""))[0] == pid and current["key"][1] in ids:
+            current.clear()
+    with FILES:
+        imgs, anns = rjson(d / "images.json", []), rjson(d / "annotations.json", [])
+        gone, dropped = [i for i in imgs if i["id"] in ids], [a for a in anns if a["image"] in ids]
+        wjson(d / "images.json", [i for i in imgs if i["id"] not in ids])
+        wjson(d / "annotations.json", [a for a in anns if a["image"] not in ids])
+    for f in [d / "images" / i["file"] for i in gone] + [d / s / f"{a['id']}.{x}" for a in dropped for s, x in (("masks", "png"), ("emb", "npy"))]:
+        with suppress(OSError):  # Windows: a file being served right now stays behind, unlisted
+            f.unlink(missing_ok=True)
+    for i in gone:
+        saved_undo.pop((pid, i["id"]), None)
+    log(pid, event="delete_images", images=[i["id"] for i in gone], objects=len(dropped))
+    return dict(images=len(gone), objects=len(dropped))
 
 
 @app.get("/api/projects/{pid}/images/{iid}/file")

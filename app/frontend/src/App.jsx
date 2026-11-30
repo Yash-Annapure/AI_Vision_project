@@ -131,6 +131,46 @@ function DeleteProject({ project, images, objects, onClose, onDone }) {
   );
 }
 
+// Deleting images: the same confirmation, naming the images and the saved objects that go with them (Roboflow and
+// CVAT ask first too, and neither brings the objects back). Used by the Images tab (ticked images) and the annotator.
+export function DeleteImages({ pid, images, onClose, onDone }) {
+  const [ref, props] = useDialog();
+  const [error, setError] = useState("");
+  const one = images.length === 1;
+  const objects = images.reduce((n, i) => n + (i.annotations || 0), 0);
+  const remove = () =>
+    api
+      .post(`/projects/${pid}/images/delete`, { ids: images.map((i) => i.id) })
+      .then((x) => {
+        ref.current.close();
+        onDone(x);
+      })
+      .catch((err) => setError(err.message));
+  return (
+    <dialog {...props} role="alertdialog" aria-labelledby="delimg-title" aria-describedby="delimg-what" onClose={onClose}>
+      <header>
+        <h2 id="delimg-title">Delete {one ? `“${images[0].name}”` : plural(images.length, "image")}?</h2>
+      </header>
+      <div className="content">
+        <p id="delimg-what">
+          {one ? "The image" : `The ${plural(images.length, "image")}`}
+          {objects ? ` and ${one ? "its" : "their"} ${plural(objects, "saved object")}` : ""} {one && !objects ? "is" : "are"} removed for good. This can't be
+          undone; back the project up first (Export tab) to be able to bring {one ? "it" : "them"} back.
+        </p>
+        {error && <p className="error">{error}</p>}
+      </div>
+      <footer>
+        <button type="button" className="ghost" onClick={() => ref.current.close()}>
+          Cancel
+        </button>
+        <button type="button" className="danger" onClick={remove}>
+          Delete {one ? "image" : plural(images.length, "image")}
+        </button>
+      </footer>
+    </dialog>
+  );
+}
+
 // ⋯ menu on a project card, the WAI-ARIA APG menu button: Enter / Space / ↓ open it on the first item, ↑ on the last;
 // arrows, Home and End move; Esc closes it and returns to the button; Tab or a click elsewhere closes it
 function CardMenu({ label, items }) {
@@ -868,6 +908,12 @@ function Project({ pid }) {
   const [name, setName] = useState(""); // the name field in Settings
   const [deleting, setDeleting] = useState(false);
   const [note, setNote] = useState(""); // after an upload: images left out because they were already in the project
+  // ticked images (Images tab), for deleting: a tick box on each thumbnail; once one is ticked a click on a thumbnail
+  // ticks it instead of opening it (GNOME HIG, selection mode) and Shift+click ticks the range from the last one
+  // (Google Photos); Esc or Cancel unticks all
+  const [ticked, setTicked] = useState([]);
+  const anchor = useRef(null);
+  const [removing, setRemoving] = useState(null); // the images the delete dialog asks about
   const picker = useRef(null);
   const folder = useRef(null);
   const load = () => api.get(`/projects/${pid}`).then(setP).catch((e) => setError(e.message));
@@ -923,12 +969,27 @@ function Project({ pid }) {
     localStorage.setItem(`ai:${pid}`, ai ? "off" : "on");
     setAi(!ai);
   };
+  useEffect(() => setTicked([]), [filter, tab]);
+  useEffect(() => {
+    if (!ticked.length || removing) return;
+    const esc = (e) => e.key === "Escape" && setTicked([]);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [ticked.length, removing]);
   if (!p) return <p className="muted">{error || "Loading…"}</p>;
   const done = p.images.filter((i) => i.done).length;
   const complete = p.images.length > 0 && done === p.images.length; // finished: the next step is the export
   const next = p.images.find((i) => !i.done) || p.images[0];
   const pct = p.images.length ? Math.round((100 * done) / p.images.length) : 0;
   const shown = p.images.filter((i) => filter === "all" || (filter === "done") === !!i.done);
+  const tick = (i, range) => {
+    const ids = shown.map((x) => x.id);
+    if (range && ids.includes(anchor.current)) {
+      const [a, b] = [ids.indexOf(anchor.current), ids.indexOf(i.id)].sort((x, y) => x - y);
+      setTicked((s) => [...new Set([...s, ...ids.slice(a, b + 1)])]);
+    } else setTicked((s) => (s.includes(i.id) ? s.filter((x) => x !== i.id) : [...s, i.id]));
+    anchor.current = i.id;
+  };
   return (
     <>
       <div className="crumb">
@@ -1053,19 +1114,51 @@ function Project({ pid }) {
               ))}
             </div>
           )}
-          <div className="thumbs">
+          {ticked.length > 0 && (
+            <div className="selbar" role="toolbar" aria-label="Ticked images">
+              <b>{ticked.length} ticked</b>
+              {ticked.length < shown.length && (
+                <button className="link" onClick={() => setTicked(shown.map((i) => i.id))}>
+                  Tick all {shown.length}
+                </button>
+              )}
+              <span className="grow" />
+              <button className="ghost" onClick={() => setTicked([])}>
+                Cancel <kbd>Esc</kbd>
+              </button>
+              <button className="danger" onClick={() => setRemoving(p.images.filter((i) => ticked.includes(i.id)))}>
+                Delete {plural(ticked.length, "image")}
+              </button>
+            </div>
+          )}
+          <div className={`thumbs ${ticked.length ? "picking" : ""}`}>
             {shown.map((i) => (
-              <a key={i.id} className="thumb" href={`#/p/${pid}/${i.id}`} title={i.name}>
-                <img src={imageUrl(pid, i.id)} loading="lazy" alt={i.name} />
-                <span className={`badge ${i.done ? "done" : ""}`}>
-                  {i.flagged ? "● " : ""}
-                  {i.done ? "✓ " : ""}
-                  {i.annotations ? `${i.annotations} object${i.annotations > 1 ? "s" : ""}` : i.done ? "nothing to annotate" : "to do"}
-                </span>
-              </a>
+              <div key={i.id} className={`thumb ${ticked.includes(i.id) ? "picked" : ""}`}>
+                <a href={`#/p/${pid}/${i.id}`} title={i.name} onClick={(e) => (ticked.length || e.shiftKey) && (e.preventDefault(), tick(i, e.shiftKey))}>
+                  <img src={imageUrl(pid, i.id)} loading="lazy" alt={i.name} />
+                  <span className={`badge ${i.done ? "done" : ""}`}>
+                    {i.flagged ? "● " : ""}
+                    {i.done ? "✓ " : ""}
+                    {i.annotations ? `${i.annotations} object${i.annotations > 1 ? "s" : ""}` : i.done ? "nothing to annotate" : "to do"}
+                  </span>
+                </a>
+                <input type="checkbox" className="tick" checked={ticked.includes(i.id)} onChange={(e) => tick(i, e.nativeEvent.shiftKey)} aria-label={`Tick ${i.name}`} />
+              </div>
             ))}
           </div>
           {p.images.length > 0 && !shown.length && <p className="muted">No images here.</p>}
+          {removing && (
+            <DeleteImages
+              pid={pid}
+              images={removing}
+              onClose={() => setRemoving(null)}
+              onDone={(x) => {
+                setTicked([]);
+                setNote(`Deleted ${plural(x.images, "image")}${x.objects ? ` and ${plural(x.objects, "saved object")}` : ""}.`);
+                load();
+              }}
+            />
+          )}
         </section>
       )}
       {tab === "labels" && <Labels pid={pid} p={p} setP={setP} setError={setError} />}

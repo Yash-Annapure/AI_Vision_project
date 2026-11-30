@@ -286,3 +286,13 @@ aside summary { cursor: pointer; }
 .report { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 10px; }
 .report th, .report td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .report th { color: var(--muted); font-weight: 600; }
+/* ticking images to delete them (Images tab) */
+.thumb > a { display: block; height: 100%; }
+.thumb .tick { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.thumb:hover .tick, .thumb .tick:focus-visible, .picking .tick { opacity: 1; }
+@media (hover: none) { .thumb .tick { opacity: 1; } }
+.thumb.picked { outline: 3px solid var(--accent); outline-offset: -3px; }
+.selbar { position: sticky; top: 62px; z-index: 4; display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 8px 12px; background: var(--surface2); border: 1px solid var(--accent); border-radius: 12px; }
+/* the delete dialog in the annotator, outside .main where the page's button styles live */
+.modal footer .ghost, .modal footer .danger { margin: 0; padding: 9px 16px; border-radius: 10px; }
+.modal footer .ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
