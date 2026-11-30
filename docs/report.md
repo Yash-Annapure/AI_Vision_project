@@ -218,7 +218,7 @@ The test ran on 20 photos, 10 per mode, the first of each untimed, in blocks of 
 
 ![Figure 7: Active seconds per timed image in each mode; the line is the median.](figures/timed_test.png){width=85%}
 
-With AI assistance each object took 9.4 seconds instead of 27.5, **2.9 times faster** (range 1.6 to 5.5), and each image 1.8 times faster (range 1.0 to 2.7). The per-image gain is smaller because AI mode also produced twice as many objects per image: Find everything suggested objects that were skipped when drawing by hand (Section 5.3), and 26 of the 33 AI-mode objects came from accepted suggestions. The prediction, written before the test, was at least 2 times faster per object, likely 1.5 to 4 times; the result is inside that range.
+With AI assistance each object took 9.4 seconds instead of 27.5, 2.9 times faster (range 1.6 to 5.5), and each image 1.8 times faster (range 1.0 to 2.7). The per-image gain is smaller because AI mode also produced twice as many objects per image: Find everything suggested objects that were skipped when drawing by hand (Section 5.3), and 26 of the 33 AI-mode objects came from accepted suggestions. The prediction, written before the test, was at least 2 times faster per object, likely 1.5 to 4 times; the result is inside that range.
 
 The app's report first gave a median of single objects' seconds (21.5 against 1.0, a 21-fold speed-up). That measure broke here: when several suggestions are accepted in a row, each accept after the first takes almost no time, so many AI-mode objects showed 0 to 1 second. The app now reports total time divided by objects, with ranges from resampling whole images, which is the measure used in this section; time per image was never affected.
 
@@ -235,7 +235,7 @@ The defect test used 10 images from fryum and pipe fryum, the two VisA products 
 | Seconds per image, median [95% range] | 16 [12, 26] | 17 [11, 20] |
 | Clicks per defect | 8.4 | 3.4 |
 
-On small defects the AI did not save time: 13 against 14 seconds per defect, 1.1 times faster with a range from 0.8 to 1.4, which includes no gain at all. That is what I predicted (about the same speed, 0.7 to 1.5 times): the Find buttons do not find defects, so every defect has to be spotted by eye, and small objects need several clicks. It took 2.5 times fewer clicks, and the outlines were better (Section 5.3). The sample is small, 5 defects per mode, so these numbers show a direction, not a precise size.
+On small defects the AI did not save time: 13 against 14 seconds per defect, 1.1 times faster with a range from 0.8 to 1.4, which includes no gain at all. That is what I predicted (about the same speed, 0.7 to 1.5 times): the Find buttons do not find defects, so every defect has to be spotted by eye, and small objects need several clicks. It took 2.5 times fewer clicks, and the outlines were better (Section 5.3). The sample is small, 5 defects per mode, so these numbers show the direction of the effect and leave its size uncertain.
 
 ### 5.3 Accuracy against the ground truth
 
@@ -250,7 +250,7 @@ Each saved outline was paired with at most one ground-truth outline (COCO's or V
 
 *Found: of the objects COCO outlines on those images (32 px or more, which the rule asks for), how many have a saved outline overlapping at least half. IoU of found objects: how close those outlines are (1 = identical). No COCO partner: outlines of things COCO does not label (trees, poles, signs) or smaller objects.*
 
-AI assistance was not bought with sloppiness: the outlines it produced were as close to COCO's as hand-drawn ones (0.92 against 0.90, both above the 0.8 I predicted). The bigger difference is coverage. By hand, I outlined about a third of the objects the rule asked for; with AI, about half, plus 15 objects COCO does not label at all. Drawing polygons is slow enough that objects get skipped, which is a cost the time per image does not show.
+The AI-assisted outlines were as close to COCO's as the hand-drawn ones (0.92 against 0.90, both above the 0.8 I predicted), so the speed did not cost accuracy. The bigger difference is coverage. By hand, I outlined about a third of the objects the rule asked for; with AI, about half, plus 15 objects COCO does not label at all. Drawing polygons is slow enough that objects get skipped, which is a cost the time per image does not show.
 
 | VisA defects (held out) | Manual (AI off) | AI assisted |
 |---|---|---|
@@ -313,7 +313,7 @@ Per-project calibration of the new-label threshold; "find similar" from one exam
 
 ## 8. Conclusion
 
-The project delivers a general annotation platform where a click becomes an outline, labels are suggested from the person's own work, and objects can be proposed by name or found without names. Twelve experiments on industrial defects chose each model by a rule written first, and the ideas that failed (heatmap handover, filters, clean-up, ONNX) are reported with the ones that worked. The check on everyday photos showed the methods transfer, and found two defaults that do not. The timed test answers the last research question: on everyday photos the AI made annotation about three times faster per object at the same accuracy, and on small defects it made outlines better rather than faster.
+The project delivers a general annotation platform where a click becomes an outline, labels are suggested from the person's own work, and objects can be proposed by name or found without names. Twelve experiments on industrial defects chose each model by a rule written first, and the ideas that failed (heatmap handover, filters, clean-up, ONNX) are reported with the ones that worked. The check on everyday photos showed the methods transfer, and found two defaults that do not. The timed test answers the last research question: on everyday photos the AI made annotation about three times faster per object at the same accuracy, and on small defects it saved no time but gave closer outlines with fewer clicks.
 
 ## References
 
