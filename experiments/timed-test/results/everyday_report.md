@@ -7,15 +7,14 @@ Started 2026-11-30 21:49; 20 images, shuffled, in ABBA order (blocks of 5, forwa
 | Timed images (warm-up left out) | 9 | 9 |
 | Total active time, timed images | 7 min 20 s | 5 min 10 s |
 | Objects saved | 16 | 33 |
-| Active seconds per object, median [95% CI] | 21.51 [16.0–28.0] | 1.01 [0.0–8.0] |
-| Active seconds per object, mean | 24.75 | 7.76 |
+| Active seconds per object (total ÷ objects) [95% CI] | 27.5 [22.4–35.15] | 9.39 [5.46–17.12] |
 | Active seconds per image, median [95% CI] | 48.0 [31.0–64.0] | 27.0 [19.0–40.0] |
 | Clicks per object | 31.9 | 1.5 |
 | Objects from accepted AI suggestions | 0 | 26 |
 | AI suggestions rejected | 0 | 9 |
 | Idle seconds (not counted) | 4.3 | 4.3 |
 
-**Speed-up, AI-assisted vs manual:** 21.3× [2.5–22032000000.0] per object, 1.78× [1.02–2.7] per image (median ratio, 95% bootstrap interval).
+**Speed-up, AI-assisted vs manual:** 2.93× [1.55–5.45] per object, 1.78× [1.02–2.7] per image (per object: total time ÷ objects; per image: median ratio; 95% bootstrap intervals over images).
 
 Notes: one annotator, so this shows the size of the effect on these images, not a general result. Objects that came from accepted AI suggestions were checked by the person but drawn by the AI; scoring the AI against them would be circular. Time per object depends on how many objects each mode found: compare time per image too.
 

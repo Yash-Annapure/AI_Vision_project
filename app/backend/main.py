@@ -1178,25 +1178,46 @@ def test_tables(pid, t):
     return rows_i, rows_o
 
 
+def per_object(ims):
+    """Seconds per object over a set of images: their active time ÷ the objects saved on them. Not a median of single
+    objects: accepting several AI suggestions in a row gives each about 0 s (seen in the everyday test, 2026-11-30:
+    the median fell to 1.0 s and the speed-up read 21x)."""
+    n = sum(r["objects"] for r in ims)
+    return sum(r["active_s"] for r in ims) / n if n else None
+
+
+def per_object_ci(sets, f, n=2000):
+    """95% bootstrap interval of f over per-mode sets of images, resampling whole images (seed 0)."""
+    if any(len(s) < 2 for s in sets):
+        return None
+    rng, out = np.random.default_rng(0), []
+    for _ in range(n):
+        v = f(*[[s[i] for i in rng.integers(0, len(s), len(s))] for s in sets])
+        if v is not None:
+            out.append(v)
+    return [round(float(np.percentile(out, 2.5)), 2), round(float(np.percentile(out, 97.5)), 2)] if out else None
+
+
 def test_summary(t, rows_i, rows_o):
     out = {}
+    timed = {m: [r for r in rows_i if r["mode"] == m and not r["warmup"]] for m in ("manual", "ai")}
     for mode in ("manual", "ai"):
-        ims = [r for r in rows_i if r["mode"] == mode and not r["warmup"]]
+        ims = timed[mode]
         obs = [r for r in rows_o if r["mode"] == mode and not r["warmup"]]
-        per_obj, per_img = [r["active_s"] for r in obs], [r["active_s"] for r in ims]
+        per_img, po = [r["active_s"] for r in ims], per_object(ims)
         out[mode] = dict(images=len(ims), objects=len(obs),
-                         s_per_object=round(float(np.median(per_obj)), 2) if per_obj else None, s_per_object_ci=ci(per_obj),
-                         s_per_object_mean=round(float(np.mean(per_obj)), 2) if per_obj else None,
+                         s_per_object=round(po, 2) if po else None, s_per_object_ci=per_object_ci([ims], per_object),
                          s_per_image=round(float(np.median(per_img)), 1) if per_img else None, s_per_image_ci=ci(per_img),
                          total_s=round(sum(per_img), 1),  # the same number of timed images per mode (ABBA), so totals compare
                          clicks_per_object=round(sum(r["clicks"] for r in obs) / len(obs), 1) if obs else None,
                          from_ai=sum(r["source"] in SUGGESTED for r in obs),
                          rejected=sum(r["rejected"] for r in ims), idle_s=round(sum(r["idle_s"] for r in ims), 1),
                          warmup_images=sum(1 for r in rows_i if r["mode"] == mode and r["warmup"]))
-    m, a = ([r["active_s"] for r in rows_o if r["mode"] == k and not r["warmup"]] for k in ("manual", "ai"))
-    mi, ai_ = ([r["active_s"] for r in rows_i if r["mode"] == k and not r["warmup"]] for k in ("manual", "ai"))
+    ratio = lambda a, b: per_object(a) / per_object(b) if per_object(a) and per_object(b) else None  # noqa: E731
+    mi, ai_ = ([r["active_s"] for r in timed[k]] for k in ("manual", "ai"))
     speed = lambda x, y: round(float(np.median(x) / max(np.median(y), 1e-9)), 2) if x and y else None  # noqa: E731
-    out["speedup_per_object"], out["speedup_per_object_ci"] = speed(m, a), ratio_ci(m, a)
+    r = ratio(timed["manual"], timed["ai"])
+    out["speedup_per_object"], out["speedup_per_object_ci"] = (round(r, 2) if r else None), per_object_ci([timed["manual"], timed["ai"]], ratio)
     out["speedup_per_image"], out["speedup_per_image_ci"] = speed(mi, ai_), ratio_ci(mi, ai_)
     return out
 
@@ -1215,15 +1236,14 @@ def test_markdown(proj, t, s, rows_i):
     row("Timed images (warm-up left out)", lambda m: cell(m["images"]))
     row("Total active time, timed images", lambda m: f"{round(m['total_s']) // 60} min {round(m['total_s']) % 60} s")
     row("Objects saved", lambda m: cell(m["objects"]))
-    row("Active seconds per object, median [95% CI]", lambda m: cell(m["s_per_object"], m["s_per_object_ci"]))
-    row("Active seconds per object, mean", lambda m: cell(m["s_per_object_mean"]))
+    row("Active seconds per object (total ÷ objects) [95% CI]", lambda m: cell(m["s_per_object"], m["s_per_object_ci"]))
     row("Active seconds per image, median [95% CI]", lambda m: cell(m["s_per_image"], m["s_per_image_ci"]))
     row("Clicks per object", lambda m: cell(m["clicks_per_object"]))
     row("Objects from accepted AI suggestions", lambda m: cell(m["from_ai"]))
     row("AI suggestions rejected", lambda m: cell(m["rejected"]))
     row("Idle seconds (not counted)", lambda m: cell(m["idle_s"]))
     lines += ["", f"**Speed-up, AI-assisted vs manual:** {cell(s['speedup_per_object'], s['speedup_per_object_ci'], '×')} per object, "
-              f"{cell(s['speedup_per_image'], s['speedup_per_image_ci'], '×')} per image (median ratio, 95% bootstrap interval).", "",
+              f"{cell(s['speedup_per_image'], s['speedup_per_image_ci'], '×')} per image (per object: total time ÷ objects; per image: median ratio; 95% bootstrap intervals over images).", "",
               "Notes: one annotator, so this shows the size of the effect on these images, not a general result. Objects that came "
               "from accepted AI suggestions were checked by the person but drawn by the AI; scoring the AI against them would be "
               "circular. Time per object depends on how many objects each mode found: compare time per image too.", "",

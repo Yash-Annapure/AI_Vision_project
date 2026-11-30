@@ -133,7 +133,7 @@ with TestClient(main.app) as c:
         assert c.get(f"/api/projects/{tt}").json()["test"]["status"] == ("finished" if k == 5 else "running")
     rep = c.get(f"/api/projects/{tt}/test/report").json()["summary"]
     assert rep["ai"]["images"] == 2 and rep["manual"]["images"] == 2 and rep["ai"]["warmup_images"] == 1
-    assert rep["ai"]["s_per_object"] == 4.0 and rep["manual"]["s_per_object"] == 10.0 and rep["speedup_per_object"] == 2.5
+    assert rep["ai"]["s_per_object"] == 5.0 and rep["manual"]["s_per_object"] == 11.0 and rep["speedup_per_object"] == 2.2  # image time ÷ objects (5 and 11 s, one object each)
     assert rep["manual"]["idle_s"] == 10.0  # 2 timed images x (16 wall - 11 active)
     assert rep["ai"]["total_s"] == 10.0 and rep["manual"]["total_s"] == 22.0  # 2 timed images x 5 and x 11 active seconds
     md = c.get(f"/api/projects/{tt}/test/report?format=md")

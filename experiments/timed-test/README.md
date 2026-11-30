@@ -56,12 +56,12 @@ Full tables: `results/summary.md` (per object = total active time ÷ objects, ra
 | Timed images | 9 | 9 | 4 | 4 |
 | Total active time | 7 min 20 s | 5 min 10 s | 70 s | 65 s |
 | Objects outlined | 16 | 33 | 5 | 5 |
-| Seconds per object (total ÷ objects) | 27.5 [22.5, 34.8] | 9.4 [5.5, 17.6] | 14.0 [12.7, 16.0] | 13.0 [10.3, 17.0] |
+| Seconds per object (total ÷ objects) | 27.5 [22.4, 35.1] | 9.4 [5.5, 17.1] | 14.0 [12.7, 16.0] | 13.0 [10.3, 17.0] |
 | Clicks per object | 31.9 | 1.5 | 8.4 | 3.4 |
 | Found against the ground truth (IoU ≥ 0.5) | 11 of 35 (31%) | 13 of 24 (54%) | 1 of 5 | 5 of 9 |
 | IoU of found objects, median | 0.90 | 0.92 | 0.63 | 0.73 |
 
-- **Everyday photos:** AI 2.9× faster per object [1.5, 5.4], 1.8× per image [1.0, 2.7]; prediction "at least 2×, likely 1.5–4×": right. As accurate (prediction about 0.8 in both: both higher) and more of COCO's objects covered (prediction right).
+- **Everyday photos:** AI 2.9× faster per object [1.6, 5.5], 1.8× per image [1.0, 2.7]; prediction "at least 2×, likely 1.5–4×": right. As accurate (prediction about 0.8 in both: both higher) and more of COCO's objects covered (prediction right).
 - **VisA defects (held out):** 1.1× per object [0.8, 1.4]; prediction "about the same, 0.7–1.5×": right. Accuracy 0.73 vs 0.63 (prediction 0.6–0.7, manual similar or lower: right); "the same defects found in both modes": wrong, AI matched more at the 0.5 bar. Small sample (5 and 9 defects).
 - **The app's median seconds per object is not used:** accepting several suggestions in a row gives each about 0 s, so the median collapsed (21.5 vs 1.0 s on the everyday photos); total time ÷ objects and time per image are unaffected.
 - **Sets dropped on the way:** the first VisA set was annotated without the test running (Start annotating opened the images outside it; fixed); the second came from the ten products the zoom and first-click settings were tuned on (tuning leakage), so the defect test moved to the held-out fryum and pipe fryum (`fetch_heldout.py`, `pick_visa.py heldout`, `visa_heldout.json`).

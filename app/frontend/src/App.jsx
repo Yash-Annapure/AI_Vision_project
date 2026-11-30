@@ -790,7 +790,7 @@ function TestReport({ pid, r }) {
     ["Timed images (warm-ups left out)", (m) => m.images],
     ["Total active time, timed images", (m) => `${Math.floor(Math.round(m.total_s) / 60)} min ${Math.round(m.total_s) % 60} s`],
     ["Objects saved", (m) => m.objects],
-    ["Seconds per object, median (95% range)", (m) => cell(m.s_per_object, m.s_per_object_ci)],
+    ["Seconds per object: total ÷ objects (95% range)", (m) => cell(m.s_per_object, m.s_per_object_ci)],
     ["Seconds per image, median (95% range)", (m) => cell(m.s_per_image, m.s_per_image_ci)],
     ["Clicks per object", (m) => cell(m.clicks_per_object)],
     ["Objects from accepted AI suggestions", (m) => m.from_ai],
@@ -823,7 +823,7 @@ function TestReport({ pid, r }) {
         {cell(s.speedup_per_image && `${s.speedup_per_image}×`, s.speedup_per_image_ci)} per image
       </p>
       <p className="muted small">
-        Medians with 95% bootstrap ranges. One annotator: this shows the size of the effect on these images, not a general result. Objects from accepted AI suggestions were
+        Seconds per object: all active time ÷ objects saved; per image: medians; 95% bootstrap ranges. One annotator: this shows the size of the effect on these images, not a general result. Objects from accepted AI suggestions were
         checked by you but drawn by the AI.
       </p>
       <div className="pair">

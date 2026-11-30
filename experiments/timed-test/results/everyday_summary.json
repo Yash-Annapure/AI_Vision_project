@@ -5,12 +5,11 @@
   "manual": {
    "images": 9,
    "objects": 16,
-   "s_per_object": 21.51,
+   "s_per_object": 27.5,
    "s_per_object_ci": [
-    16.0,
-    28.0
+    22.4,
+    35.15
    ],
-   "s_per_object_mean": 24.75,
    "s_per_image": 48.0,
    "s_per_image_ci": [
     31.0,
@@ -26,12 +25,11 @@
   "ai": {
    "images": 9,
    "objects": 33,
-   "s_per_object": 1.01,
+   "s_per_object": 9.39,
    "s_per_object_ci": [
-    0.0,
-    8.0
+    5.46,
+    17.12
    ],
-   "s_per_object_mean": 7.76,
    "s_per_image": 27.0,
    "s_per_image_ci": [
     19.0,
@@ -44,10 +42,10 @@
    "idle_s": 4.3,
    "warmup_images": 1
   },
-  "speedup_per_object": 21.3,
+  "speedup_per_object": 2.93,
   "speedup_per_object_ci": [
-   2.5,
-   22032000000.0
+   1.55,
+   5.45
   ],
   "speedup_per_image": 1.78,
   "speedup_per_image_ci": [

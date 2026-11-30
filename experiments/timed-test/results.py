@@ -51,8 +51,9 @@ for ax, (title, rows, s) in zip(axes[0], done):
     imgs = [r for r in csv.DictReader(open(out / f"{key}_images.csv", encoding="utf-8")) if r["warmup"] == "False"]
     by = {m: [(float(r["active_s"]), int(r["objects"])) for r in imgs if r["mode"] == m] for m, _, _ in MODES}
     boot = lambda f: np.percentile([f({m: [v[i] for i in rng.integers(0, len(v), len(v))] for m, v in by.items()}) for _ in range(2000)], [2.5, 97.5]).round(1)
-    po = {m: (round(per_obj(by[m]), 1), boot(lambda d, m=m: per_obj(d[m]))) for m in by}
-    sp, sp_ci = round(per_obj(by["manual"]) / per_obj(by["ai"]), 2), boot(lambda d: per_obj(d["manual"]) / per_obj(d["ai"]))
+    # the app's own numbers (total time ÷ objects, ranges over images since 2026-11-30), so every file agrees
+    po = {m: (round(s[m]["s_per_object"], 1), [round(x, 1) for x in s[m]["s_per_object_ci"]]) for m in by}
+    sp, sp_ci = s["speedup_per_object"], [round(x, 1) for x in s["speedup_per_object_ci"]]
     lines += [f"## {title}", "", "| | Manual (AI off) | AI assisted |", "|---|---|---|",
               f"| Timed images | {len(by['manual'])} | {len(by['ai'])} |",
               f"| Total active time | {s['manual']['total_s']:.0f} s | {s['ai']['total_s']:.0f} s |",
@@ -61,7 +62,7 @@ for ax, (title, rows, s) in zip(axes[0], done):
               f"| Seconds per image, median [range] | {s['manual']['s_per_image']} {s['manual']['s_per_image_ci']} | {s['ai']['s_per_image']} {s['ai']['s_per_image_ci']} |",
               f"| Clicks per object | {s['manual']['clicks_per_object']} | {s['ai']['clicks_per_object']} |",
               f"| Objects from accepted AI suggestions / rejected | {s['manual']['from_ai']} / {s['manual']['rejected']} | {s['ai']['from_ai']} / {s['ai']['rejected']} |", "",
-              f"Speed-up with AI: **{sp}× per object** [{sp_ci[0]}, {sp_ci[1]}]; {s['speedup_per_image']}× per image {s['speedup_per_image_ci']} (median ratio, the app's report).", ""]
+              f"Speed-up with AI: **{sp}× per object** [{sp_ci[0]}, {sp_ci[1]}]; {s['speedup_per_image']}× per image {s['speedup_per_image_ci']} (per image: median ratio).", ""]
     for x, (m, label, colour) in enumerate(MODES):
         v = np.array([a for a, _ in by[m]])
         ax.scatter(x + rng.uniform(-0.12, 0.12, len(v)), v, s=30, color=colour, alpha=0.8, edgecolor="white", linewidth=0.5,

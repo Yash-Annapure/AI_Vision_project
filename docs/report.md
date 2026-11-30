@@ -11,7 +11,7 @@ The app was first designed for industrial defects (the VisA dataset), the hardes
 
 Every design choice went through a rule written before its result was known. Twelve experiments on 2,623 VisA defects chose SAM 2.1 tiny for outlines (0.539 IoU after 5 clicks, 0.06 s per click on a laptop CPU), added a zoom for small objects (0.553 to 0.688), and chose DINOv2 for label suggestions (87% of shown suggestions right per label). Anomaly heatmaps could not hand reliable outlines to SAM (no rule reached 70% near-correct), so that idea was dropped. On everyday photos, a click reaches 0.85 IoU after 5 clicks and label suggestions are 85% right.
 
-A timed test inside the app compares manual drawing with AI assistance on the same person, in ABBA order with active time only. On 20 everyday photos, AI assistance made each object 2.9 times faster (9.4 against 27.5 seconds; range 1.5 to 5.4) while producing twice as many objects, with outlines as close to COCO's as hand-drawn ones (IoU 0.92 against 0.90). On small defects from two held-out VisA products it saved no time (1.1 times, range 0.8 to 1.4) but took 2.5 times fewer clicks and gave closer outlines (0.73 against 0.63). One annotator ran both tests, so they show the size of the effect on these images.
+A timed test inside the app compares manual drawing with AI assistance on the same person, in ABBA order with active time only. On 20 everyday photos, AI assistance made each object 2.9 times faster (9.4 against 27.5 seconds; range 1.6 to 5.5) while producing twice as many objects, with outlines as close to COCO's as hand-drawn ones (IoU 0.92 against 0.90). On small defects from two held-out VisA products it saved no time (1.1 times, range 0.8 to 1.4) but took 2.5 times fewer clicks and gave closer outlines (0.73 against 0.63). One annotator ran both tests, so they show the size of the effect on these images.
 
 ## Code, data and model availability
 
@@ -98,7 +98,7 @@ The clock counts active time only. A stretch of 30 seconds or more without mouse
 
 Each dataset has one written rule, the same in both modes and shown in the annotator. The large datasets choose their level of detail on purpose: COCO labels every instance up to a crowd cap, KITTI does not score objects under 25 pixels, and Cityscapes has a fine level (over 1.5 hours per image) and a coarse one (under 7 minutes). The everyday photos follow COCO's style: every object the person can name of at least about 32 pixels, things rather than surfaces, each object on its own, and at most 10 alike in a group. The VisA defects follow the style of MVTec AD and VisA: every defect however small, pixel-exact. The everyday project uses the Whole objects setting, where a first click keeps SAM's most confident mask; the VisA project uses Small details, which keeps the smallest mask, as tuned on defects in layer 1.
 
-The report leaves the warm-ups out and gives, per mode, the total active time, the median seconds per object and per image with 95% bootstrap ranges, clicks per object, and how many objects were taken from AI suggestions or rejected. The speed-up is the median manual time divided by the median AI time. Accuracy is checked afterwards: each saved outline is paired with at most one ground-truth object, best IoU first, and an object counts as found at IoU 0.5 or more. Only objects the rule asks for count. On outlines copied from COCO itself, this check found all 43 at a median IoU of 0.97, which is the ceiling for the same polygon drawn twice.
+The report leaves the warm-ups out and gives, per mode, the total active time, the seconds per object (all active time divided by the objects saved) and the median seconds per image, with 95% bootstrap ranges over images, clicks per object, and how many objects were taken from AI suggestions or rejected. The speed-up per object is the manual seconds per object divided by the AI seconds per object; per image it is the ratio of the medians. Accuracy is checked afterwards: each saved outline is paired with at most one ground-truth object, best IoU first, and an object counts as found at IoU 0.5 or more. Only objects the rule asks for count. On outlines copied from COCO itself, this check found all 43 at a median IoU of 0.97, which is the ceiling for the same polygon drawn twice.
 
 ## 4. Experiments
 
@@ -209,7 +209,7 @@ The test ran on 20 photos, 10 per mode, the first of each untimed, in blocks of 
 | Timed images | 9 | 9 |
 | Total active time | 7 min 20 s | 5 min 10 s |
 | Objects outlined (per image) | 16 (1.8) | 33 (3.7) |
-| Seconds per object (total time ÷ objects) [95% range] | 27.5 [22.5, 34.8] | 9.4 [5.5, 17.6] |
+| Seconds per object (total time ÷ objects) [95% range] | 27.5 [22.4, 35.1] | 9.4 [5.5, 17.1] |
 | Seconds per image, median [95% range] | 48 [31, 64] | 27 [19, 40] |
 | Clicks per object | 31.9 | 1.5 |
 | Objects taken from AI suggestions / suggestions rejected | | 26 / 9 |
@@ -218,9 +218,9 @@ The test ran on 20 photos, 10 per mode, the first of each untimed, in blocks of 
 
 ![Figure 7: Active seconds per timed image in each mode; the line is the median.](figures/timed_test.png){width=85%}
 
-With AI assistance each object took 9.4 seconds instead of 27.5, **2.9 times faster** (range 1.5 to 5.4), and each image 1.8 times faster (range 1.0 to 2.7). The per-image gain is smaller because AI mode also produced twice as many objects per image: Find everything suggested objects that were skipped when drawing by hand (Section 5.3), and 26 of the 33 AI-mode objects came from accepted suggestions. The prediction, written before the test, was at least 2 times faster per object, likely 1.5 to 4 times; the result is inside that range.
+With AI assistance each object took 9.4 seconds instead of 27.5, **2.9 times faster** (range 1.6 to 5.5), and each image 1.8 times faster (range 1.0 to 2.7). The per-image gain is smaller because AI mode also produced twice as many objects per image: Find everything suggested objects that were skipped when drawing by hand (Section 5.3), and 26 of the 33 AI-mode objects came from accepted suggestions. The prediction, written before the test, was at least 2 times faster per object, likely 1.5 to 4 times; the result is inside that range.
 
-One number from the app's own report needs a warning. Its median seconds per object (21.5 against 1.0, a 21-fold speed-up) is not usable here: when several suggestions are accepted in a row, each accept after the first takes almost no time, so many AI-mode objects show 0 to 1 second and the median collapses. Total time divided by objects avoids that, and so does time per image, which is why the report uses them.
+The app's report first gave a median of single objects' seconds (21.5 against 1.0, a 21-fold speed-up). That measure broke here: when several suggestions are accepted in a row, each accept after the first takes almost no time, so many AI-mode objects showed 0 to 1 second. The app now reports total time divided by objects, with ranges from resampling whole images, which is the measure used in this section; time per image was never affected.
 
 ### 5.2 Timed test: small defects
 
