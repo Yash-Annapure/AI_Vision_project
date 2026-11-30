@@ -1,0 +1,18 @@
+# With an NVIDIA GPU:   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+# Builds the image with CUDA PyTorch and hands the GPU to the container; the app then runs its models on the GPU (the
+# top bar shows "GPU"). Needs the NVIDIA driver; on Linux also the NVIDIA Container Toolkit (Docker Desktop on Windows
+# passes the GPU through WSL 2). Without a GPU, use plain `docker compose up`: the CPU image, everything still works.
+services:
+  app:
+    image: ai_vision_project-app:gpu  # its own tag: the CPU image stays as it is
+    build:
+      args:
+        TORCH: "torch==2.14.1+cu132 torchvision==0.29.1+cu132"
+        TORCH_INDEX: https://download.pytorch.org/whl/cu132
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

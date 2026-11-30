@@ -210,6 +210,10 @@ function CardMenu({ label, items }) {
 
 // the app frame on every page but the annotation screen: brand bar, then the page
 function Shell({ screen, children }) {
+  const [sys, setSys] = useState(null); // where the AI runs: the GPU when there is one, otherwise the CPU
+  useEffect(() => {
+    api.get("/system").then(setSys).catch(() => {});
+  }, []);
   return (
     <div className="shell">
       <div className="topbar">
@@ -221,6 +225,14 @@ function Shell({ screen, children }) {
           AI Annotation
         </a>
         <span className="grow" />
+        {sys && (
+          <span
+            className={`device ${sys.device === "cuda" ? "gpu" : ""}`}
+            title={sys.device === "cuda" ? `The AI runs on the GPU: ${sys.gpu}` : "The AI runs on the CPU: no NVIDIA GPU visible to PyTorch. Slower, the same results (README: GPU install)"}
+          >
+            {sys.device === "cuda" ? `GPU · ${sys.gpu.replace(/^NVIDIA (GeForce )?/, "")}` : "CPU only"}
+          </span>
+        )}
         <Tour key={screen} screen={screen} />
       </div>
       <main className="main">{children}</main>

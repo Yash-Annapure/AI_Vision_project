@@ -47,6 +47,7 @@ FILES = threading.Lock()  # read-modify-write of the json files
 
 @asynccontextmanager
 async def lifespan(_app):
+    print(f"AI runs on: {f'GPU ({ai.GPU_NAME})' if ai.GPU_NAME else 'CPU (no GPU visible to PyTorch: slower, same results)'}", flush=True)
     threading.Thread(target=lambda: [ai.model(n) for n in ("sam", "dino")], daemon=True).start()  # warm up
     for f in DATA.glob("*/annotations.json"):  # objects saved before numbers were permanent get theirs once, in list order
         anns = rjson(f, [])
@@ -165,6 +166,12 @@ class NewProject(BaseModel):
     name: str
     types: list[str] = []
     detail: str = "whole"  # what a first click outlines: "whole" objects or "small" details (ai.FIRST)
+
+
+@app.get("/api/system")
+def system():
+    """Where the AI runs, for the page's top bar: an NVIDIA GPU when PyTorch sees one, otherwise the CPU."""
+    return dict(device=ai.DEVICE, gpu=ai.GPU_NAME)
 
 
 @app.get("/api/projects")

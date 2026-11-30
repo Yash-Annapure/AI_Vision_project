@@ -23,19 +23,25 @@ The professor clarified on 2026-11-27 that the tool must be general-purpose (any
 
 ## Run it
 
-With Docker (CPU):
+**GPU first, CPU as the fallback.** The app runs its models on an NVIDIA GPU when PyTorch sees one, and on the CPU otherwise (slower, the same results); the top bar shows which ("GPU · …" or "CPU only"), and the server prints it at start.
+
+With Docker:
 
 ```
-docker compose up --build
+docker compose up --build                                                   # CPU, any machine
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build   # NVIDIA GPU (CUDA 13.2 PyTorch)
 ```
 
-Open http://localhost:8000. Projects stay in `app_data/` and model weights in `weights/` on your disk (mounted into the container), so they survive restarts and match a local run.
+Open http://localhost:8000. Projects stay in `app_data/` and model weights in `weights/` on your disk (mounted into the container), so they survive restarts and match a local run. The GPU variant needs the NVIDIA driver (and on Linux the NVIDIA Container Toolkit; Docker Desktop on Windows passes the GPU through WSL 2).
 
-Locally, with Python 3.11+ and Node 22 (versions pinned in `app/requirements.txt`):
+Locally, with Python 3.11+ and Node 22 (versions pinned in `app/requirements.txt`; PyTorch is installed first, in the build that fits the machine):
 
 ```
 python -m venv .venv
 .venv/Scripts/pip install setuptools wheel   # Linux/Mac: .venv/bin/pip
+# with an NVIDIA GPU (driver for CUDA 13.2 or newer):
+.venv/Scripts/pip install torch==2.14.1+cu132 torchvision==0.29.1+cu132 --index-url https://download.pytorch.org/whl/cu132
+# or without one (CPU):
 .venv/Scripts/pip install torch==2.15.0+cpu torchvision==0.29.2+cpu --index-url https://download.pytorch.org/whl/cpu
 .venv/Scripts/pip install --no-build-isolation -r app/requirements.txt   # sam2 builds against the torch above
 cd app/frontend && npm install && npm run build && cd ../..
@@ -46,7 +52,7 @@ New here? **Try a sample project** (Projects page: five street photos with label
 
 Everything is saved as you work (each object on Save, each image on Done) under `app_data/`. A finished project is exported from its Export tab (COCO or YOLO, split 70/20/10; an image keeps its part across exports). To keep a whole project or move it to another computer: **Download backup** (Export tab, or Back up in the project card's menu) and **Import backup** on the Projects page.
 
-Open http://localhost:8000. Model weights download on first use (SAM 2.1 tiny to `weights/`, DINOv2 and WideResNet-50 through timm from Hugging Face; Grounding DINO, 658 MB, only the first time someone presses "Find my labels"). A GPU is used when present; everything runs on a CPU. Data is stored under `app_data/`.
+Open http://localhost:8000. Model weights download on first use (SAM 2.1 tiny to `weights/`, DINOv2 and WideResNet-50 through timm from Hugging Face; Grounding DINO, 658 MB, only the first time someone presses "Find my labels"; YOLOE, 38 MB, the first time someone presses "Find everything"). Data is stored under `app_data/`.
 
 ## Repository
 

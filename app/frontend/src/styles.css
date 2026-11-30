@@ -274,3 +274,5 @@ aside summary { cursor: pointer; }
 .health li.warn span { color: #ffb020; }
 .health li.info span { color: var(--accent); }
 .health p.ok { margin: 6px 0 0; }
+.device { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.device.gpu { color: var(--ok); border-color: rgba(60, 207, 145, 0.4); }
