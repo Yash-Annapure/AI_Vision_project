@@ -135,6 +135,7 @@ with TestClient(main.app) as c:
     assert rep["ai"]["images"] == 2 and rep["manual"]["images"] == 2 and rep["ai"]["warmup_images"] == 1
     assert rep["ai"]["s_per_object"] == 4.0 and rep["manual"]["s_per_object"] == 10.0 and rep["speedup_per_object"] == 2.5
     assert rep["manual"]["idle_s"] == 10.0  # 2 timed images x (16 wall - 11 active)
+    assert rep["ai"]["total_s"] == 10.0 and rep["manual"]["total_s"] == 22.0  # 2 timed images x 5 and x 11 active seconds
     md = c.get(f"/api/projects/{tt}/test/report?format=md")
     assert md.status_code == 200 and "Speed-up" in md.text and "warm-up" in md.text
     assert c.get(f"/api/projects/{tt}/test/report?format=objects.csv").text.startswith("image,mode,warmup")

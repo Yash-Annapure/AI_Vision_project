@@ -1188,6 +1188,7 @@ def test_summary(t, rows_i, rows_o):
                          s_per_object=round(float(np.median(per_obj)), 2) if per_obj else None, s_per_object_ci=ci(per_obj),
                          s_per_object_mean=round(float(np.mean(per_obj)), 2) if per_obj else None,
                          s_per_image=round(float(np.median(per_img)), 1) if per_img else None, s_per_image_ci=ci(per_img),
+                         total_s=round(sum(per_img), 1),  # the same number of timed images per mode (ABBA), so totals compare
                          clicks_per_object=round(sum(r["clicks"] for r in obs) / len(obs), 1) if obs else None,
                          from_ai=sum(r["source"] in SUGGESTED for r in obs),
                          rejected=sum(r["rejected"] for r in ims), idle_s=round(sum(r["idle_s"] for r in ims), 1),
@@ -1212,6 +1213,7 @@ def test_markdown(proj, t, s, rows_i):
              "| | Manual | AI-assisted |", "|---|---|---|"]
     row = lambda name, f: lines.append(f"| {name} | {f(s['manual'])} | {f(s['ai'])} |")  # noqa: E731
     row("Timed images (warm-up left out)", lambda m: cell(m["images"]))
+    row("Total active time, timed images", lambda m: f"{round(m['total_s']) // 60} min {round(m['total_s']) % 60} s")
     row("Objects saved", lambda m: cell(m["objects"]))
     row("Active seconds per object, median [95% CI]", lambda m: cell(m["s_per_object"], m["s_per_object_ci"]))
     row("Active seconds per object, mean", lambda m: cell(m["s_per_object_mean"]))

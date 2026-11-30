@@ -788,6 +788,7 @@ function TestReport({ pid, r }) {
   const cell = (v, c) => (v == null ? "–" : c ? `${v} (${c[0]}–${c[1]})` : v);
   const rows = [
     ["Timed images (warm-ups left out)", (m) => m.images],
+    ["Total active time, timed images", (m) => `${Math.floor(Math.round(m.total_s) / 60)} min ${Math.round(m.total_s) % 60} s`],
     ["Objects saved", (m) => m.objects],
     ["Seconds per object, median (95% range)", (m) => cell(m.s_per_object, m.s_per_object_ci)],
     ["Seconds per image, median (95% range)", (m) => cell(m.s_per_image, m.s_per_image_ci)],
