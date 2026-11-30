@@ -315,7 +315,7 @@ Writing the rule before each result was harder than I expected, mostly because I
 
 The change of scope three days before the deadline was stressful, but it showed which parts were solid: the ones that assumed nothing about the data. The timed test then went wrong twice before it went right. My first defect run happened without the test running at all, and the second set came from the products we had tuned the zoom and first-click settings on. I only caught that by asking whether it was leakage. My own notes listed leakage as something I needed to work on, so I am glad that catch came from me. The results surprised me too: the AI saved the most time on everyday photos, while on small defects it saved no time but gave closer outlines with fewer clicks.
 
-If I started again, I would test on two kinds of images from the first week and keep the held-out products for the final timed test from day one. I would also run that test with more than one person, so the result says something about people in general and not only about me.
+If I started again, I would test on two kinds of images from the first week and keep the held-out products for the final timed test from day one. We had planned to run the timed test with four or more classmates, but that study was cut for time, so the test has one annotator, me. With more time, that is the first thing I would add, so the result says something about people in general and not only about me.
 
 ## 8. Conclusion
 
