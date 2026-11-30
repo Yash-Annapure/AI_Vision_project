@@ -11,7 +11,7 @@ The app was first designed for industrial defects (the VisA dataset), the hardes
 
 Every design choice went through a rule written before its result was known. Twelve experiments on 2,623 VisA defects chose SAM 2.1 tiny for outlines (0.539 IoU after 5 clicks, 0.06 s per click on a laptop CPU), added a zoom for small objects (0.553 to 0.688), and chose DINOv2 for label suggestions (87% of shown suggestions right per label). Anomaly heatmaps could not hand reliable outlines to SAM (no rule reached 70% near-correct), so that idea was dropped. On everyday photos, a click reaches 0.85 IoU after 5 clicks and label suggestions are 85% right.
 
-A timed test inside the app compares manual drawing with AI assistance on the same person, in ABBA order with active time only. [TT-ABSTRACT: everyday photos: AI assisted x faster per object (range), total active time manual vs AI; VisA defects: x; accuracy against the ground truth.]
+A timed test inside the app compares manual drawing with AI assistance on the same person, in ABBA order with active time only. On 20 everyday photos, AI assistance made each object 2.9 times faster (9.4 against 27.5 seconds; range 1.5 to 5.4) while producing twice as many objects, with outlines as close to COCO's as hand-drawn ones (IoU 0.92 against 0.90). On small defects from two held-out VisA products it saved no time (1.1 times, range 0.8 to 1.4) but took 2.5 times fewer clicks and gave closer outlines (0.73 against 0.63). One annotator ran both tests, so they show the size of the effect on these images.
 
 ## Code, data and model availability
 
@@ -224,9 +224,18 @@ One number from the app's own report needs a warning. Its median seconds per obj
 
 ### 5.2 Timed test: small defects
 
-[TT-VISA-TABLE]
+The defect test used 10 images from fryum and pipe fryum, the two VisA products held out from every decision, because the zoom rule and the first-click setting had been chosen on the other ten. Two earlier sets from those ten were dropped: one was annotated without the test running, the other for that reason. With 10 images, the modes alternate every image after the warm-ups (a m M A A M M A A M), so 4 images per mode are timed.
 
-[TT-VISA-TEXT: against the prediction (about the same speed, 0.7 to 1.5 times).]
+| VisA defects (held out) | Manual (AI off) | AI assisted |
+|---|---|---|
+| Timed images | 4 | 4 |
+| Total active time | 70 s | 65 s |
+| Defects outlined (per image) | 5 (1.2) | 5 (1.2) |
+| Seconds per defect (total time ÷ defects) [95% range] | 14.0 [12.7, 16.0] | 13.0 [10.3, 17.0] |
+| Seconds per image, median [95% range] | 16 [12, 26] | 17 [11, 20] |
+| Clicks per defect | 8.4 | 3.4 |
+
+On small defects the AI did not save time: 13 against 14 seconds per defect, 1.1 times faster with a range from 0.8 to 1.4, which includes no gain at all. That is what I predicted (about the same speed, 0.7 to 1.5 times): the Find buttons do not find defects, so every defect has to be spotted by eye, and small objects need several clicks. It took 2.5 times fewer clicks, and the outlines were better (Section 5.3). The sample is small, 5 defects per mode, so these numbers show a direction, not a precise size.
 
 ### 5.3 Accuracy against the ground truth
 
@@ -243,11 +252,18 @@ Each saved outline was paired with at most one ground-truth outline (COCO's or V
 
 AI assistance was not bought with sloppiness: the outlines it produced were as close to COCO's as hand-drawn ones (0.92 against 0.90, both above the 0.8 I predicted). The bigger difference is coverage. By hand, I outlined about a third of the objects the rule asked for; with AI, about half, plus 15 objects COCO does not label at all. Drawing polygons is slow enough that objects get skipped, which is a cost the time per image does not show.
 
-[TT-VISA-ACCURACY]
+| VisA defects (held out) | Manual (AI off) | AI assisted |
+|---|---|---|
+| Defects on the timed images | 5 | 9 |
+| Found (IoU 0.5 or more) | 1 (20%) | 5 (56%) |
+| IoU of found defects, median | 0.63 | 0.73 |
+| Outlines with no defect partner | 4 | 0 |
+
+On defects the difference in quality is larger than on everyday photos. Four of the five hand-drawn polygons overlapped their defect by less than half, probably because a polygon around a defect a few dozen pixels wide is hard to place by hand; with the AI, five of nine defects were matched and none of its outlines missed. Its outlines (0.73) land where the zoom experiment put SAM on these kinds of defects (0.688 after 5 clicks on the tuning products). The prediction that both modes would find the same defects was wrong: with AI, more of them were caught at the 0.5 bar.
 
 ### 5.4 Effort without a stopwatch
 
-Before the timed test, effort was estimated by counting actions on the test bench's 102 objects: the clicks the app needed to reach 85% IoU against the fewest polygon points a perfect manual annotator would need for the same overlap (the true outline simplified as far as it allows; a lower bound that favours manual drawing). No prediction was written before this count. The app needed 1.4 times fewer actions overall: 3.8 times fewer on large objects and 1.5 times fewer on medium ones, but more on small objects (0.7 times) and more overall at a 90% bar. An action is not a second: a click is a rough point, while a polygon point must sit on the edge. This matches where the AI helps in the timed test [TT-LINK].
+Before the timed test, effort was estimated by counting actions on the test bench's 102 objects: the clicks the app needed to reach 85% IoU against the fewest polygon points a perfect manual annotator would need for the same overlap (the true outline simplified as far as it allows; a lower bound that favours manual drawing). No prediction was written before this count. The app needed 1.4 times fewer actions overall: 3.8 times fewer on large objects and 1.5 times fewer on medium ones, but more on small objects (0.7 times) and more overall at a 90% bar. An action is not a second: a click is a rough point, while a polygon point must sit on the edge. This matches the timed test: the AI saved most on everyday objects, and on small defects it saved clicks but not time.
 
 ## 6. Prototype
 
@@ -259,7 +275,7 @@ The backend is one FastAPI process that serves the React frontend and keeps each
 
 The Projects page lists projects with a cover, labels and progress, a sample project to try, and import of backups. A project page has tabs for images (upload by drag and drop or a whole folder, duplicates left out, images ticked and deleted), labels, the learning loop, the timed test and export (COCO, YOLO segmentation or YOLO detection, with checks before export such as labels with fewer than 10 objects). The annotation screen follows CVAT's layout: the image in the middle, a floating tool dock (hand, click, box, erase, polygon, the two Find buttons), and a side bar with the project's instructions, the label with its suggestion, saved objects and proposals. Each screen offers a short tour the first time. Everything saves as the person works.
 
-![Figure 6: The annotation screen with the timed-test clock.](figures/app_annotator.png){width=95%}
+![Figure 6: The annotation screen: saved objects with their labels, the tool dock, and the side bar with the project's labels.](figures/app_annotator.png){width=95%}
 
 ### 6.3 Honesty features
 
@@ -297,7 +313,7 @@ Per-project calibration of the new-label threshold; "find similar" from one exam
 
 ## 8. Conclusion
 
-The project delivers a general annotation platform where a click becomes an outline, labels are suggested from the person's own work, and objects can be proposed by name or found without names. Twelve experiments on industrial defects chose each model by a rule written first, and the ideas that failed (heatmap handover, filters, clean-up, ONNX) are reported with the ones that worked. The check on everyday photos showed the methods transfer, and found two defaults that do not. [TT-CONCLUSION: the timed test's answer to research question 5.]
+The project delivers a general annotation platform where a click becomes an outline, labels are suggested from the person's own work, and objects can be proposed by name or found without names. Twelve experiments on industrial defects chose each model by a rule written first, and the ideas that failed (heatmap handover, filters, clean-up, ONNX) are reported with the ones that worked. The check on everyday photos showed the methods transfer, and found two defaults that do not. The timed test answers the last research question: on everyday photos the AI made annotation about three times faster per object at the same accuracy, and on small defects it made outlines better rather than faster.
 
 ## References
 
@@ -346,7 +362,7 @@ The project delivers a general annotation platform where a click becomes an outl
 | 4.6 | `experiments/onnx-bench/README.md` |
 | 4.7 | `experiments/proposals-look/README.md`, `docs/app_notes.md` (Find everything) |
 | 4.8, 4.9, 5.4 | `experiments/app-testbench/README.md`, `results.md` |
-| 5.1 to 5.3 | `experiments/timed-test/results/` [TT-FILES] |
+| 5.1 to 5.3 | `experiments/timed-test/results/summary.md`, `everyday_report.md`, `visa_report.md`, `*_images.csv`, `*_objects.csv`, `39ed1a42_accuracy.md`, `c91b97bb_accuracy.md` |
 | 6 | `docs/app_notes.md`, `README.md` |
 
 ### C. Glossary
@@ -368,4 +384,4 @@ The project delivers a general annotation platform where a click becomes an outl
 4. Label suggestions in the replayed work queue (`layer3_choice_queue.png`)
 5. Finds by name on everyday photos and defects (`proposals_look_everyday.png`)
 6. The annotation screen (`app_annotator.png`)
-7. [TT-FIGURES]
+7. Active seconds per timed image in each mode (`timed_test.png`)

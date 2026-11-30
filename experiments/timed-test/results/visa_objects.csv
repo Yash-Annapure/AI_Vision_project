@@ -1,0 +1,13 @@
+image,mode,warmup,label,source,active_s,clicks
+fb251e3935,ai,True,defect,ai,12.04,1
+e34f362e4c,manual,True,defect,manual,25.01,14
+d043db43ec,manual,False,defect,manual,15.0,16
+d043db43ec,manual,False,defect,manual,8.01,7
+c28f4fd8f6,ai,False,defect,ai,9.0,1
+46bb310dcc,ai,False,defect,ai,8.51,5
+46bb310dcc,ai,False,defect,ai,8.51,1
+1ba3da847d,manual,False,defect,manual,13.01,4
+35495da65f,manual,False,defect,manual,10.01,5
+b99b8d7a9e,ai,False,defect,ai,14.01,3
+c8e86f79e4,ai,False,defect,ai,15.02,7
+2533668104,manual,False,defect,manual,13.0,10

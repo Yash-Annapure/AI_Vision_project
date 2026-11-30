@@ -2,7 +2,7 @@
 
 SRH Hochschule Heidelberg, AI-Vision. A web app for annotating images with exact outlines and labels, where AI models help while you work. Any images, your own labels per project, export to COCO or YOLO, split 70/20/10 into train / valid / test.
 
-> **Status (2026-11-30):** the app runs locally and with `docker compose up`, is tested end to end (`app/backend/test_app.py`), and every feature was measured on everyday photos through its own API (`experiments/app-testbench`). The timed manual-vs-assisted test is built into the app; still to come before the deadline (30 November 2026): running it, the report and the demo video. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
+> **Status (2026-11-30):** the app runs locally and with `docker compose up`, is tested end to end (`app/backend/test_app.py`), and every feature was measured on everyday photos through its own API (`experiments/app-testbench`). The timed manual-vs-assisted test is built into the app and was run on two datasets (`experiments/timed-test`): on 20 everyday photos the AI made each object 2.9× faster (9.4 s vs 27.5 s) at the same accuracy against COCO; on small defects from two held-out VisA products it saved no time (1.1×) but took 2.5× fewer clicks and gave closer outlines. The report is `docs/report.md` / `docs/report.docx`; the exported dataset is `dataset/everyday_20_coco.zip`. Decisions and their reasons are logged per experiment (`experiments/*/README.md`) and in `docs/app_notes.md`.
 
 ## What the AI does
 
@@ -79,6 +79,7 @@ Every experiment has a notebook and a `README.md` with its rule, prediction, res
 | `proposals-look` | Can objects be found from the label names alone? | Grounding DINO: 18 of 21 everyday objects found, 1 of 13 defects (a look on 12 photos) |
 | `onnx-bench` | Faster on a CPU with ONNX / INT8? | No: ONNX no faster, INT8 slower for SAM and changes answers; PyTorch kept |
 | `app-testbench` | Every feature through the app's own API, on everyday photos (COCO) and odd files | Click IoU 0.61 → 0.85 after 5 clicks; box 0.79; Find my labels finds 69% of medium and large objects; label suggestions 85% right; export identical; learning loop weak on labels new to its model. Fixed: TIFF and 16-bit uploads, YOLO `data.yaml`, a training crash closing the app |
+| `timed-test` | How much time does the AI save a person, at what accuracy? (in-app timed test, ABBA order, active time) | Everyday photos (COCO): 2.9× faster per object (range 1.5–5.4), IoU against COCO 0.92 vs 0.90; held-out VisA defects: 1.1× (0.8–1.4), 2.5× fewer clicks, IoU 0.73 vs 0.63; one annotator |
 
 ## Credits and licences
 

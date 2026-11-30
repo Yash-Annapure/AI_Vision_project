@@ -46,3 +46,22 @@ Asked: "i was thinking i'll outlne as much as possible or whats the standard sho
 After the test: `python experiments/timed-test/score.py <project id> coco|visa`. Each saved outline is paired with at most one ground-truth object (best IoU first); found = IoU of 0.5 or more; only the objects the rule asks for count (COCO 32 × 32 px or more, every VisA defect region); outlines with no partner count as extra (COCO has no trees, poles or signs' backs). Warm-ups are left out, as in the app's report.
 
 Checked before the test (predictions first): on the test bench's Test D project, whose 43 outlines were saved from COCO's own polygons, every one is found with no extras, median IoU 0.97 (lowest 0.93, small dogs): drawing the same polygon twice differs at the edge pixels, so about 0.97 is the ceiling (`results/2acc29a8_accuracy.*`). The VisA path, on a made-up project holding one of candle 017's two defect regions as its only outline: 1 of 2 found, IoU 1.00.
+
+## Results (2026-11-30, one annotator)
+
+Full tables: `results/summary.md` (per object = total active time ÷ objects, ranges from resampling images), the app's reports `results/everyday_report.md` and `results/visa_report.md`, per image and per object CSVs, and the accuracy files `results/39ed1a42_accuracy.md` (everyday) and `results/c91b97bb_accuracy.md` (VisA). Figure: `docs/figures/timed_test.png`.
+
+| | Everyday photos, manual | Everyday photos, AI | VisA defects, manual | VisA defects, AI |
+|---|---|---|---|---|
+| Timed images | 9 | 9 | 4 | 4 |
+| Total active time | 7 min 20 s | 5 min 10 s | 70 s | 65 s |
+| Objects outlined | 16 | 33 | 5 | 5 |
+| Seconds per object (total ÷ objects) | 27.5 [22.5, 34.8] | 9.4 [5.5, 17.6] | 14.0 [12.7, 16.0] | 13.0 [10.3, 17.0] |
+| Clicks per object | 31.9 | 1.5 | 8.4 | 3.4 |
+| Found against the ground truth (IoU ≥ 0.5) | 11 of 35 (31%) | 13 of 24 (54%) | 1 of 5 | 5 of 9 |
+| IoU of found objects, median | 0.90 | 0.92 | 0.63 | 0.73 |
+
+- **Everyday photos:** AI 2.9× faster per object [1.5, 5.4], 1.8× per image [1.0, 2.7]; prediction "at least 2×, likely 1.5–4×": right. As accurate (prediction about 0.8 in both: both higher) and more of COCO's objects covered (prediction right).
+- **VisA defects (held out):** 1.1× per object [0.8, 1.4]; prediction "about the same, 0.7–1.5×": right. Accuracy 0.73 vs 0.63 (prediction 0.6–0.7, manual similar or lower: right); "the same defects found in both modes": wrong, AI matched more at the 0.5 bar. Small sample (5 and 9 defects).
+- **The app's median seconds per object is not used:** accepting several suggestions in a row gives each about 0 s, so the median collapsed (21.5 vs 1.0 s on the everyday photos); total time ÷ objects and time per image are unaffected.
+- **Sets dropped on the way:** the first VisA set was annotated without the test running (Start annotating opened the images outside it; fixed); the second came from the ten products the zoom and first-click settings were tuned on (tuning leakage), so the defect test moved to the held-out fryum and pipe fryum (`fetch_heldout.py`, `pick_visa.py heldout`, `visa_heldout.json`).
