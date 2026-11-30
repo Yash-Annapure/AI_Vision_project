@@ -1,0 +1,352 @@
+{
+ "rule": "Left out first (they would decide the test's time on their own): COCO crowd photos, photos with more than 12 objects,\nand photos with no object of at least 32 x 32 px (nothing worth outlining). Then the most different photos by look:\nDINOv2 features of the whole photo (the app's own layer 3 model), farthest-point picking from the most typical photo.\nCheck: categories covered and look-alike pairs, against 2,000 random sets of 30 from the same photos.\nWrites photos.json here and copies the photos to data/timed_test/everyday_30.",
+ "photos": [
+  {
+   "file": "000000045728.jpg",
+   "crowd": false,
+   "objects": 2,
+   "big": 2,
+   "cats": [
+    "fork",
+    "knife"
+   ]
+  },
+  {
+   "file": "000000050828.jpg",
+   "crowd": false,
+   "objects": 4,
+   "big": 3,
+   "cats": [
+    "bed",
+    "chair",
+    "remote",
+    "suitcase"
+   ]
+  },
+  {
+   "file": "000000052591.jpg",
+   "crowd": false,
+   "objects": 2,
+   "big": 2,
+   "cats": [
+    "person",
+    "skis"
+   ]
+  },
+  {
+   "file": "000000069213.jpg",
+   "crowd": false,
+   "objects": 8,
+   "big": 6,
+   "cats": [
+    "motorcycle",
+    "person"
+   ]
+  },
+  {
+   "file": "000000071756.jpg",
+   "crowd": false,
+   "objects": 2,
+   "big": 2,
+   "cats": [
+    "bear"
+   ]
+  },
+  {
+   "file": "000000082807.jpg",
+   "crowd": false,
+   "objects": 4,
+   "big": 4,
+   "cats": [
+    "cake",
+    "chair",
+    "dining table",
+    "dog"
+   ]
+  },
+  {
+   "file": "000000085329.jpg",
+   "crowd": false,
+   "objects": 2,
+   "big": 2,
+   "cats": [
+    "person",
+    "tie"
+   ]
+  },
+  {
+   "file": "000000092091.jpg",
+   "crowd": false,
+   "objects": 9,
+   "big": 7,
+   "cats": [
+    "boat",
+    "chair",
+    "couch",
+    "person",
+    "teddy bear",
+    "toothbrush",
+    "tv"
+   ]
+  },
+  {
+   "file": "000000130465.jpg",
+   "crowd": false,
+   "objects": 2,
+   "big": 2,
+   "cats": [
+    "clock"
+   ]
+  },
+  {
+   "file": "000000139872.jpg",
+   "crowd": false,
+   "objects": 4,
+   "big": 4,
+   "cats": [
+    "dog",
+    "frisbee",
+    "person"
+   ]
+  },
+  {
+   "file": "000000146825.jpg",
+   "crowd": false,
+   "objects": 10,
+   "big": 1,
+   "cats": [
+    "clock",
+    "handbag",
+    "person",
+    "train"
+   ]
+  },
+  {
+   "file": "000000193743.jpg",
+   "crowd": false,
+   "objects": 5,
+   "big": 5,
+   "cats": [
+    "person",
+    "tennis racket"
+   ]
+  },
+  {
+   "file": "000000210915.jpg",
+   "crowd": false,
+   "objects": 2,
+   "big": 2,
+   "cats": [
+    "person",
+    "surfboard"
+   ]
+  },
+  {
+   "file": "000000232563.jpg",
+   "crowd": false,
+   "objects": 5,
+   "big": 5,
+   "cats": [
+    "handbag",
+    "person",
+    "umbrella"
+   ]
+  },
+  {
+   "file": "000000261061.jpg",
+   "crowd": false,
+   "objects": 5,
+   "big": 4,
+   "cats": [
+    "baseball bat",
+    "person",
+    "potted plant"
+   ]
+  },
+  {
+   "file": "000000283038.jpg",
+   "crowd": false,
+   "objects": 6,
+   "big": 2,
+   "cats": [
+    "car",
+    "stop sign",
+    "traffic light",
+    "truck"
+   ]
+  },
+  {
+   "file": "000000312192.jpg",
+   "crowd": false,
+   "objects": 11,
+   "big": 9,
+   "cats": [
+    "bottle",
+    "bowl",
+    "dining table",
+    "fork",
+    "person",
+    "pizza",
+    "wine glass"
+   ]
+  },
+  {
+   "file": "000000369771.jpg",
+   "crowd": false,
+   "objects": 10,
+   "big": 6,
+   "cats": [
+    "bowl",
+    "broccoli",
+    "dining table",
+    "fork",
+    "sandwich"
+   ]
+  },
+  {
+   "file": "000000375278.jpg",
+   "crowd": false,
+   "objects": 6,
+   "big": 6,
+   "cats": [
+    "book",
+    "cat",
+    "dog",
+    "person",
+    "suitcase"
+   ]
+  },
+  {
+   "file": "000000384513.jpg",
+   "crowd": false,
+   "objects": 1,
+   "big": 1,
+   "cats": [
+    "horse"
+   ]
+  },
+  {
+   "file": "000000411953.jpg",
+   "crowd": false,
+   "objects": 3,
+   "big": 3,
+   "cats": [
+    "person",
+    "tie"
+   ]
+  },
+  {
+   "file": "000000412887.jpg",
+   "crowd": false,
+   "objects": 1,
+   "big": 1,
+   "cats": [
+    "cow"
+   ]
+  },
+  {
+   "file": "000000446574.jpg",
+   "crowd": false,
+   "objects": 3,
+   "big": 1,
+   "cats": [
+    "bottle",
+    "toilet"
+   ]
+  },
+  {
+   "file": "000000447187.jpg",
+   "crowd": false,
+   "objects": 7,
+   "big": 5,
+   "cats": [
+    "baseball bat",
+    "baseball glove",
+    "person",
+    "sports ball"
+   ]
+  },
+  {
+   "file": "000000460929.jpg",
+   "crowd": false,
+   "objects": 2,
+   "big": 2,
+   "cats": [
+    "bottle",
+    "hot dog"
+   ]
+  },
+  {
+   "file": "000000465180.jpg",
+   "crowd": false,
+   "objects": 12,
+   "big": 11,
+   "cats": [
+    "elephant",
+    "person"
+   ]
+  },
+  {
+   "file": "000000479126.jpg",
+   "crowd": false,
+   "objects": 8,
+   "big": 7,
+   "cats": [
+    "chair",
+    "laptop",
+    "person",
+    "wine glass"
+   ]
+  },
+  {
+   "file": "000000482436.jpg",
+   "crowd": false,
+   "objects": 9,
+   "big": 5,
+   "cats": [
+    "bottle",
+    "bowl",
+    "cup",
+    "dining table",
+    "person",
+    "refrigerator"
+   ]
+  },
+  {
+   "file": "000000494869.jpg",
+   "crowd": false,
+   "objects": 9,
+   "big": 4,
+   "cats": [
+    "bottle",
+    "bowl",
+    "dog",
+    "person",
+    "spoon"
+   ]
+  },
+  {
+   "file": "000000527784.jpg",
+   "crowd": false,
+   "objects": 8,
+   "big": 8,
+   "cats": [
+    "bottle",
+    "dining table",
+    "fork",
+    "sandwich",
+    "vase"
+   ]
+  }
+ ],
+ "left_out": {
+  "000000073326.jpg": "14 objects",
+  "000000085682.jpg": "crowd",
+  "000000089556.jpg": "15 objects",
+  "000000118405.jpg": "nothing 32 px or bigger",
+  "000000161044.jpg": "nothing 32 px or bigger",
+  "000000209530.jpg": "23 objects",
+  "000000229659.jpg": "crowd",
+  "000000407614.jpg": "13 objects"
+ }
+}
